@@ -8222,7 +8222,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.51'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.52'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -33110,24 +33110,38 @@ function stkDireCarton(){
 }
 // ── 23.64 « Tu l'as acheté comment ? » ──
 var _STC_MOTS=['carton','sac','bidon','casier','paquet'],_STC_TAILLES={carton:[6,12,24,48],sac:[10,25,50],bidon:[5,10,20,25],casier:[12,20,24],paquet:[6,10,12,20]};
+// ⭐ 24.52 — AU KILO, AU LITRE AUSSI. Sa capture du 28/11 : « Ajouter au
+// stock », Riz (kg), « Quantité reçue (kg) » et les puces 5 · 10 · 25 ·
+// 50 kg — « moi je veux ajouter par gros par exemple ou en détail ». La
+// question « Tu l'as acheté comment ? » était coupée pour tout ce qui se
+// mesure : un sac de riz de 50 kg ne pouvait pas se dire. Les mots et les
+// tailles suivent l'unité (sac de 25 kg, bidon de 20 L) ; « Au kilo » /
+// « Au litre » remplace « À la pièce » pour celui qui achète en vrac.
+function _stcMesure(p){
+  if(!p||!estMesure(p))return null;
+  var u=String(uniteArt(p)||'').toLowerCase(),litre=/^(l|litres?|cl|ml)$/.test(u);
+  return litre?{mots:['bidon','carton','seau'],tailles:{bidon:[5,10,20,25],carton:[6,12,24],seau:[5,10,20]},vrac:'litre',puces:[1,5,10,20]}
+              :{mots:['sac','carton','seau'],tailles:{sac:[5,10,25,50],carton:[10,20,25],seau:[5,10,20]},vrac:'kilo',puces:[5,10,25,50]};
+}
 var _stcMot='';
 function _stcCible(){return artStkVarCours||artStkCours;}
 function _stkCommentRendre(p,sc){
   var z=document.getElementById('stk-comment');if(!z)return false;
   var c=_stcCible();
-  var montrer=!!p&&!(sc>0)&&!estMesure(p)&&!(c&&c.achatPiece)&&!(p&&p.achatPiece);
+  var montrer=!!p&&!(sc>0)&&!(c&&c.achatPiece)&&!(p&&p.achatPiece);
+  var M=_stcMesure(p);
   z.style.display=montrer?'block':'none';
   // La question remplace « Quantité reçue » le temps d'y répondre : la feuille
   // doit tenir dans un écran de 360 × 740 sans défiler (t252).
   var _lq=document.getElementById('lbl-qte-recu');if(_lq)_lq.style.display=montrer?'none':'';
   if(!montrer){z.innerHTML='';return false;}
   var fr=(lang==='fr'),probable=txtNorm(_motContenant(p,artStkVarCours||null)||'carton');
-  var mots=_STC_MOTS.slice();var k=mots.indexOf(probable);if(k>0){mots.splice(k,1);mots.unshift(probable);}else if(k<0&&probable){mots.unshift(probable);mots=mots.slice(0,5);}
+  var mots=M?M.mots.slice():_STC_MOTS.slice();var k=mots.indexOf(probable);if(k>0){mots.splice(k,1);mots.unshift(probable);}else if(k<0&&probable&&!M){mots.unshift(probable);mots=mots.slice(0,5);}
   _stcMot='';
   z.innerHTML='<div class="stc-t">'+(fr?'Tu l\'as acheté comment ?':'How did you buy it?')+'</div>'
     +'<div class="stc-g">'+mots.map(function(m,i){
       return '<button type="button" class="stc-b'+(i===0?' stc-1':'')+'" onclick="stcChoisir('+jsStr(m)+')"><span class="stc-ic">'+_iconeCont(m)+'</span><b>'+escH(fr?('Par '+m):('By '+m))+'</b></button>';}).join('')
-    +'<button type="button" class="stc-b stc-piece" onclick="stcPiece()"><span class="stc-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M9 7V5.5h6V7"/></svg></span><b>'+(fr?'À la pièce':'Each')+'</b></button></div>'
+    +'<button type="button" class="stc-b stc-piece" onclick="stcPiece()"><span class="stc-ic">'+(M?'<svg viewBox="0 0 24 24" aria-hidden="true">'+_ICO.balance+'</svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M9 7V5.5h6V7"/></svg>')+'</span><b>'+(M?(fr?('Au '+M.vrac):('By the '+(M.vrac==='kilo'?'kilo':'litre'))):(fr?'À la pièce':'Each'))+'</b></button></div>'
     +'<div id="stc-n" class="stc-n" style="display:none"></div>';
   return true;
 }
@@ -33137,7 +33151,7 @@ function stcChoisir(mot){
   var u=(p.umNom?_uniteMot(p):uniteArt(p)),z=document.getElementById('stc-n');if(!z)return;
   z.style.display='block';
   z.innerHTML='<div class="stc-q">'+(fr?('Combien de '+escH(u)+' dans 1 '+escH(mot)+' ?'):('How many '+escH(u)+' in 1 '+escH(mot)+'?'))+'</div>'
-    +'<div class="stc-ch">'+(_STC_TAILLES[txtNorm(mot)]||[6,12,24]).map(function(n){return '<button type="button" class="shct" onclick="stcPoser('+n+')">'+n+'</button>';}).join('')+'</div>'
+    +'<div class="stc-ch">'+((_stcMesure(p)&&_stcMesure(p).tailles[txtNorm(mot)])||_STC_TAILLES[txtNorm(mot)]||[6,12,24]).map(function(n){return '<button type="button" class="shct" onclick="stcPoser('+n+')">'+n+(estMesure(p)?' '+escH(uniteArt(p)):'')+'</button>';}).join('')+'</div>'
     +'<div class="stc-l"><input class="pi" type="number" inputmode="numeric" id="stc-inp" placeholder="'+(fr?'autre':'other')+'"><button type="button" class="bnxt" onclick="stcPoser()">OK</button></div>';
 }
 function stcPoser(n){
@@ -33149,20 +33163,21 @@ function stcPoser(n){
   save();
   var _lq0=document.getElementById('lbl-qte-recu');if(_lq0)_lq0.style.display='';var z=document.getElementById('stk-comment');if(z){z.style.display='none';z.innerHTML='';}
   var chips=document.getElementById('stk-shcts');
-  if(chips)chips.innerHTML=[1,2,5,10].map(function(k){return '<button class="shct" onclick="setSQ('+(k*n)+')">'+k+' '+_stcMot+(k>1?'s':'')+' = '+fmtQ(k*n)+'</button>';}).join('');
+  var _uM=estMesure(p)?(' '+uniteArt(p)):'';
+  if(chips)chips.innerHTML=[1,2,5,10].map(function(k){return '<button class="shct" onclick="setSQ('+(k*n)+')">'+k+' '+_stcMot+(k>1?'s':'')+' = '+fmtQ(k*n)+_uM+'</button>';}).join('');
   try{stkSens('in');}catch(e){}
   // Il achète au bidon : il paie au bidon. Le prix connu à l'unité devient
   // celui du bidon (900 × 20), qu'il corrige s'il a payé autre chose.
   try{var _pu=Number(c.pa||p.pa)||0;stkPaMode('c');var _i=document.getElementById('inp-spa');if(_i&&_pu>0)_i.value=Math.round(_pu*n);}catch(e){}
   try{majApercuStk();}catch(e){}
-  showToast('📦 1 '+_stcMot+' = '+fmtQ(n)+(fr?' — je m\'en souviendrai':' — remembered'));
+  showToast('📦 1 '+_stcMot+' = '+fmtQ(n)+_uM+(fr?' — je m\'en souviendrai':' — remembered'));
   setTimeout(function(){try{var q=document.getElementById('inp-scont');if(q&&q.offsetParent)q.focus();}catch(e){}},150);
 }
 function stcPiece(){
   var c=_stcCible();if(!c)return;c.achatPiece=true;save();
   var _lq0=document.getElementById('lbl-qte-recu');if(_lq0)_lq0.style.display='';var z=document.getElementById('stk-comment');if(z){z.style.display='none';z.innerHTML='';}
-  var chips=document.getElementById('stk-shcts');
-  if(chips)chips.innerHTML=[6,12,24,48].map(function(n){return '<button class="shct" onclick="setSQ('+n+')">'+n+'</button>';}).join('');
+  var chips=document.getElementById('stk-shcts'),M=_stcMesure(artStkCours);
+  if(chips)chips.innerHTML=(M?M.puces:[6,12,24,48]).map(function(n){return '<button class="shct" onclick="setSQ('+n+')">'+n+(M?' '+escH(uniteArt(artStkCours)):'')+'</button>';}).join('');
   setTimeout(function(){try{document.getElementById('inp-sqte').focus();}catch(e){}},100);
 }
 function stkPoserCarton(){
