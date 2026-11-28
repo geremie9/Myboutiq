@@ -51,6 +51,9 @@ const r2 = await p.evaluate(() => ({ toast: window.__toasts.join(' / '), sec: lo
 t(/Téléphone plein/.test(r2.toast) && /Ne ferme pas/.test(r2.toast), `hors ligne, téléphone plein : « ${r2.toast.slice(0, 110)} » (avant : « gardé en ligne seulement », sans réseau)`);
 t(v1.v && r2.sec.includes(v1.v.id), 'la vente est gardée de côté, dans une petite clé à part');
 const v2 = await vendre(p, { lignes: [[3, 1]] });
+// L'écriture de la vente peut finir après le retour de vendre() quand la
+// machine est chargée (vu une fois au banc 24.46) : on attend le message.
+await p.waitForFunction(() => /Téléphone plein/.test(window.__toasts.join(' ')), null, { timeout: 4000 }).catch(() => {});
 t(/Téléphone plein/.test(await p.evaluate(() => window.__toasts.join(' '))), 'la vente suivante le redit (avant : une fois par minute)');
 // Le téléphone redémarre, toujours plein de la même façon : rien n'est perdu.
 const r3 = await p.evaluate(([a, b2]) => { const d = loadDB(); return { a: d.ventes.some(v => v.id === a), b: d.ventes.some(v => v.id === b2) }; }, [v1.v.id, v2.v.id]);

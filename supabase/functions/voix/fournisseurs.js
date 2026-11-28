@@ -116,13 +116,17 @@ export function catalogue(cat) {
     const id = propre(a.id, 24); if (!/^[A-Za-z0-9_.-]+$/.test(id)) continue;
     const s = (Array.isArray(a.s) ? a.s : []).slice(0, 20).map(x => ({ id: propre(x && x.id, 24), nm: propre(x && x.nm, 30) }))
       .filter(x => x.id && /^[A-Za-z0-9_.-]+$/.test(x.id) && x.nm);
-    out.push({ id, nm: propre(a.nm, 40), s, m: !!a.m });
+    // 24.47 — le contenant de l'article (« casier de 12 ») : « un casier de 33 »
+    // = 12 bouteilles, pas une.
+    let c = null;
+    if (a.c && a.c.mot && Number(a.c.n) > 1 && Number(a.c.n) <= 1000) c = { mot: propre(a.c.mot, 16).toLowerCase(), n: Math.round(Number(a.c.n)) };
+    out.push({ id, nm: propre(a.nm, 40), s, m: !!a.m, c });
     if (out.length >= 200) break;
   }
   return out;
 }
 export function catalogueTexte(cat) {
-  return cat.map(a => a.id + ' | ' + a.nm + (a.m ? ' (au poids/mesure)' : '') + (a.s.length ? (' — sortes : ' + a.s.map(x => x.id + ' ' + x.nm).join(', ')) : '')).join('\n');
+  return cat.map(a => a.id + ' | ' + a.nm + (a.m ? ' (au poids/mesure)' : '') + (a.c ? ' (se vend aussi par ' + a.c.mot + ' de ' + a.c.n + ')' : '') + (a.s.length ? (' — sortes : ' + a.s.map(x => x.id + ' ' + x.nm).join(', ')) : '')).join('\n');
 }
 // Ce que le modèle rend, revérifié contre le catalogue.
 export function lignesValides(brut, cat) {
@@ -134,16 +138,29 @@ export function lignesValides(brut, cat) {
     let sorte = null;
     if (l.sorte != null && a.s.length) { const x = a.s.find(s => s.id === String(l.sorte)); if (x) sorte = x.id; }
     const q = Number(l.qte), m = Number(l.montant);
-    lignes.push({ id: a.id, sorte, qte: (q > 0 && q <= 500) ? Math.round(q * 1000) / 1000 : null, montant: (m > 0 && m <= 1e6) ? Math.round(m) : null });
+    // 24.47 — ajouter, enlever ou remplacer ; l'unité dite ; le contenant
+    // seulement si l'article en a un. Tout le reste retombe sur « ajouter ».
+    const action = ACTIONS.includes(String(l.action)) ? String(l.action) : 'ajouter';
+    const unite = UNITES.includes(String(l.unite)) ? String(l.unite) : null;
+    lignes.push({ id: a.id, sorte, action, unite, contenant: !!(l.contenant && a.c),
+      qte: (q > 0 && q <= 500) ? Math.round(q * 1000) / 1000 : null, montant: (m > 0 && m <= 1e6) ? Math.round(m) : null });
   }
   const inconnus = (brut && Array.isArray(brut.inconnus) ? brut.inconnus : []).slice(0, 5).map(x => propre(x, 40)).filter(Boolean);
   return { lignes, inconnus };
 }
+const ACTIONS = ['ajouter', 'enlever', 'remplacer'];
+const UNITES = ['piece', 'kg', 'g', 'L', 'cl'];
 const CONSIGNE = 'Tu aides la caisse d\'une boutique au Cameroun. On te donne le catalogue (numéro | nom) et ce que le client a dit. '
-  + 'Réponds UNIQUEMENT en JSON : {"lignes":[{"id":"<numéro>","sorte":"<numéro de sorte ou null>","qte":<nombre ou null>,"montant":<francs ou null>}],"inconnus":["<ce qui n\'est pas au catalogue>"]}. '
+  + 'Réponds UNIQUEMENT en JSON : {"lignes":[{"id":"<numéro>","sorte":"<numéro de sorte ou null>","action":"ajouter|enlever|remplacer","qte":<nombre ou null>,"unite":"piece|kg|g|L|cl ou null","contenant":<true|false>,"montant":<francs ou null>}],"inconnus":["<ce qui n\'est pas au catalogue>"]}. '
   + 'Règles : n\'utilise QUE les numéros du catalogue ; une quantité non dite vaut 1 ; « pour 200 » ou « 200 francs de » = montant 200 ; '
   + 'les nombres peuvent être dits en lettres (deux, trois, une dizaine = 10) ; si un article a des sortes et que la sorte n\'est pas dite, sorte = null ; '
-  + 'ce qui n\'est pas au catalogue va dans inconnus ; n\'invente rien. Le client peut parler français, pidgin ou camfranglais.';
+  + 'ce qui n\'est pas au catalogue va dans inconnus ; n\'invente rien. Le client peut parler français, pidgin ou camfranglais. '
+  + 'Une phrase peut contenir plusieurs commandes (« 3 coca 2 sprite 1 nido ») : une ligne par article, dans l\'ordre. '
+  + '« un casier de », « deux paquets de », « un carton de » (le contenant indiqué au catalogue) = contenant true et qte = nombre de contenants. '
+  + '« 250 grammes » = qte 250, unite g ; « 2 kilos » = qte 2, unite kg ; « un demi-litre » = qte 0.5, unite L ; sinon unite piece. '
+  + '« enlève », « retire », « moins » = action enlever (qte null = tout l\'article). '
+  + 'Si le client se corrige (« non pas trois coca, quatre », « plutôt quatre », « finalement quatre ») : UNE ligne action remplacer avec la quantité finale. '
+  + 'Les mots de politesse ou de fin (« donne-moi », « c\'est tout », « merci ») ne sont pas des articles et ne vont pas dans inconnus.';
 
 export async function comprendre(cle, texte, cat, { delai = 6000, modeles = MODELES_COMPRENDRE } = {}) {
   if (!cle) throw new Error('cle-absente');

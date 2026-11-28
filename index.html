@@ -8202,7 +8202,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.46'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.47'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -35969,12 +35969,93 @@ function _qteDansMorceau(seg,nom){
     var tailles=_ecNorm(nom).match(/\b\d+(?: \d+)?\s*(?:cl|l|kg|g|ml)\b/g)||[];
     tailles.forEach(function(t){var re=new RegExp('\\b'+t.replace(/(\d)([a-z])/,'$1 $2').replace(/\s+/g,'\\s*')+'\\b','g');x=x.replace(re,' ');});
   }
+  // ⚠️ 24.47 — « un casier de 33 export » : le 33 est le NOM, pas 33 bouteilles.
+  if(nom){_ecNorm(nom).split(' ').forEach(function(t){if(/^\d+$/.test(t))x=(' '+x+' ').replace(' '+t+' ',' ').trim();});}
   var w=x.split(' ');
   for(var i=0;i<w.length;i++){
     if(/^\d{1,3}$/.test(w[i]))return Math.min(200,parseInt(w[i],10));
     if(_NB_DITS[w[i]])return _NB_DITS[w[i]];
   }
   return 1;
+}
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 24.47 — LA VOIX, ÉTAPE 1 : CE QUE LE BANC A MONTRÉ (« joue la voix au
+//  banc avec des cas complexes », le patron, 28/11). Sur 20 commandes, 11
+//  justes ; et les fautes étaient SÛRES D'ELLES, donc jamais envoyées au
+//  serveur : « un casier de 33 export » → 1 bouteille (700 F au lieu de
+//  8 000), « deux cent cinquante grammes de sucre » → 2 kg, « deux paquets
+//  de Omo » → 2 pièces, « non pas trois coca, quatre coca » → 7 Coca,
+//  « enlève un pain » → un pain de PLUS, « 3 coca 2 sprite 1 nido » → rien,
+//  « un cube » → pas trouvé (l'article s'appelle « Cube Maggi »), « la même
+//  chose » → rien, « c'est tout » → « je n'ai pas trouvé : c'est tout ».
+// ══════════════════════════════════════════════════════════════════
+// Un nombre dit en chiffres ou en lettres, à partir du mot i : {n, fin} ou null.
+function _nbLu(w,i){
+  var tot=0,cur=0,vu=false,j=i;
+  for(;j<w.length;j++){
+    var m=w[j];
+    if(/^\d+(\.\d+)?$/.test(m)){cur+=parseFloat(m);vu=true;continue;}
+    if(_NB_DITS[m]){cur+=_NB_DITS[m];vu=true;continue;}
+    if(m==='soixante'){cur+=60;vu=true;continue;}
+    if(m==='cent'||m==='cents'){cur=(cur||1)*100;vu=true;continue;}
+    if(m==='mille'){tot+=(cur||1)*1000;cur=0;vu=true;continue;}
+    if(m==='et'&&vu&&_NB_DITS[w[j+1]])continue;
+    break;
+  }
+  return vu?{n:tot+cur,fin:j}:null;
+}
+// « 250 grammes », « deux cent cinquante grammes », « 2 kilos et demi »,
+// « 33 cl », « un litre et demi » → dans l'unité de l'article (kg ou L).
+function _qteMesureDite(seg){
+  var w=_ecNorm(seg).replace(/(\d)(kg|g|l|cl|ml)\b/g,'$1 $2').split(' ');
+  var U={g:0.001,gr:0.001,gramme:0.001,grammes:0.001,kg:1,kilo:1,kilos:1,kilogramme:1,kilogrammes:1,l:1,litre:1,litres:1,cl:0.01,centilitre:0.01,centilitres:0.01,ml:0.001};
+  for(var i=0;i<w.length;i++){
+    if(U[w[i]]===undefined)continue;
+    // le nombre juste avant l'unité
+    var deb=i;while(deb>0&&(/^\d+(\.\d+)?$/.test(w[deb-1])||_NB_DITS[w[deb-1]]||/^(cent|cents|mille|soixante|et)$/.test(w[deb-1])))deb--;
+    var r=_nbLu(w,deb),n=(r&&r.fin===i)?r.n:(deb===i?1:0);
+    // « un demi-kilo », « un quart de litre », « trois quarts de litre »
+    if(deb===i&&i>0&&/^demie?$/.test(w[i-1]))n=0.5;
+    if(deb===i&&i>0&&/^quarts?$/.test(w[i-1])){var r4=(i>1)?_nbLu(w,i-2):null;n=(r4&&r4.fin===i-1&&w[i-2]!=='un')?r4.n*0.25:0.25;}
+    if(deb===i&&i>1&&/^quarts?$/.test(w[i-2])&&/^(de|d)$/.test(w[i-1])){var r5=(i>2)?_nbLu(w,i-3):null;n=(r5&&r5.fin===i-2&&w[i-3]!=='un')?r5.n*0.25:0.25;}
+    if(!(n>0))continue;
+    var q=n*U[w[i]];
+    if(w[i+1]==='et'&&(w[i+2]==='demi'||w[i+2]==='demie'))q+=0.5*U[w[i]];
+    return Math.round(q*1000)/1000;
+  }
+  return 0;
+}
+// « un casier de », « deux paquets de », « un carton de » : le contenant de
+// l'article (celui qu'il connaît), et combien.
+var _VOIX_CONT=/\b(casiers?|cartons?|paquets?|sacs?|plateaux?|boites?|bidons?|douzaines?|fardeaux?|palettes?|cageots?|seaux?)\b/;
+function _contenantDit(p,v,seg){
+  if(!_VOIX_CONT.test(_ecNorm(seg)))return null;
+  var g=null;try{g=_grosDe(p,v||null);}catch(e){}
+  return (g&&g.n>1)?{n:g.n,mot:g.mot}:null;
+}
+// Les mots qui ne commandent rien (« donne-moi », « c'est tout », « merci »…).
+var _VOIX_RIEN={c:1,est:1,tout:1,merci:1,bon:1,voila:1,ca:1,suffit:1,svp:1,stp:1,s:1,il:1,te:1,vous:1,plait:1,euh:1,heu:1,hein:1,donne:1,donnez:1,moi:1,mets:1,met:1,mettez:1,ajoute:1,ajouter:1,je:1,veux:1,voudrais:1,me:1,faut:1,aussi:1,ici:1,oui:1,ok:1,accord:1,maman:1,mama:1,papa:1,tantine:1,tonton:1,ma:1,mon:1,soeur:1,frere:1,massa:1,mami:1,please:1,give:1,so:1,alors:1,bien:1,glace:1,glacee:1,glaces:1,glacees:1,froid:1,froide:1,frais:1,fraiche:1};
+function _segVide(seg){
+  return _ecNorm(seg).split(' ').every(function(w){return !w||w.length<2||_VOIX_RIEN[w]||_EC_VIDES[w]||_NB_DITS[w]||/^\d+$/.test(w);});
+}
+// « 3 coca 2 sprite 1 nido », « trois pains chargés deux sardines » : une
+// coupure devant chaque quantité qui suit un nom.
+function _voixCouper(txt){
+  var T=String(txt||'').split(/\s+/),out=[];
+  // « deux Pampers 3 », « Taille 4 » : un chiffre qui fait partie d'un NOM
+  // d'article ne commence pas une nouvelle commande.
+  var noms={};try{(DB.articles||[]).forEach(function(p){var w=_ecNorm(p.nm+' '+(p.vr||[]).map(function(v){return v.nm;}).join(' ')).split(' ');for(var j=1;j<w.length;j++)if(/^\d/.test(w[j]))noms[w[j-1]+' '+w[j]]=1;});}catch(e){}
+  // Pas de coupure après un verbe (« enlève un pain », « mets deux coca ») :
+  // le verbe dit ce qu'il faut faire du morceau qui suit.
+  var pasAvant=/^(pour|de|des|du|d|a|à|et|plus|cent|cents|mille|vingt|soixante|quatre|le|la|les|au|en|non|pas|enleve|enlever|enlevez|retire|retirer|retirez|supprime|supprimer|moins|annule|annuler|plutot|finalement|lieu|remplace|mets|met|mettez|donne|donnez|ajoute|ajoutez|rajoute|encore|moi|veux|voudrais|faut)$/;
+  var pasApres=/^(kg|g|gr|l|cl|ml|grammes?|kilos?|kilogrammes?|litres?|centilitres?|cents?|mille|quarts?|demie?|francs?|f|fcfa)$/;
+  for(var i=0;i<T.length;i++){
+    var w=_ecNorm(T[i]),av=_ecNorm(T[i-1]||''),ap=_ecNorm(T[i+1]||'');
+    var nb=/^\d+([.,]\d+)?$/.test(w)||!!_NB_DITS[w];
+    if(i>0&&nb&&av&&!noms[av+' '+w]&&!pasAvant.test(av)&&!_NB_DITS[av]&&!/^\d/.test(av)&&ap&&!pasApres.test(ap))out.push(',');
+    out.push(T[i]);
+  }
+  return out.join(' ').replace(/\s+,/g,',');
 }
 // La sorte nommée dans le morceau (« savon ROSE »), sinon null.
 function _sorteDite(p,seg){
@@ -36004,18 +36085,74 @@ function _sorteDite(p,seg){
   return {choix:true};
 }
 // Rend ce qui a été fait : {ajoutes:[{p,v,q}], aChoisir:[p], absents:[texte]}
+var _voixDerniere=null;
+// Retirer q d'une ligne (tout si q vaut 0) ; la remettre à zéro.
+function _voixRetirer(p,v,cle,q,R){
+  var avant=panier[cle]||0;if(!(avant>0))return;
+  var nq=(q>0)?Math.max(0,Math.round((avant-q)*1000)/1000):0;
+  if(nq>0)panier[cle]=nq;else delete panier[cle];
+  try{_oublierGros(cle);}catch(e){}
+  try{updatePUI(p.id);}catch(e){}
+  (R.retires=R.retires||[]).push({p:p,v:v,q:Math.round((avant-nq)*1000)/1000});
+}
+function _voixAZero(p,cle){
+  if(!(panier[cle]>0))return;
+  delete panier[cle];try{_oublierGros(cle);}catch(e){}try{updatePUI(p.id);}catch(e){}
+}
 function _voixPanier(txt){
-  var R={ajoutes:[],aChoisir:[],absents:[]};
+  var R={ajoutes:[],aChoisir:[],absents:[],retires:[]};
+  // 24.47 — « la même chose » / « pareil » : la dernière commande dite, encore.
+  var _tn=' '+_ecNorm(txt)+' ';
+  if(/ (la )?meme chose | pareil /.test(_tn)&&_voixDerniere&&_voixDerniere.length){
+    _voixDerniere.forEach(function(x){
+      var p=(DB.articles||[]).find(function(a){return a.id===x.pid;});if(!p)return;
+      var v=x.vid!=null?(p.vr||[]).find(function(a){return a.id==x.vid;}):null,cle=v?p.id+'-'+v.id:p.id+'-0',av=panier[cle]||0;
+      // le casier redit en casier (son prix de gros), pas en 12 bouteilles
+      var G=null;if(x.cont){try{G=_grosDe(p,v);}catch(e){}if(!(G&&G.n>1))G=null;}
+      if(G){if(v)_ajouterLotVariante(p,v,G.n,G.mot,false,x.cont.k);else _ajouterLot(p,G.n,G.mot,false,x.cont.k);}
+      else if(seVendAuDetail(p)){_qteRemplace=null;_qteArt=p;_qteVar=v;ajouterQteMesure(x.q);}else for(var i=0;i<x.q;i++)addPanier(p,v);
+      var pr=(panier[cle]||0)-av;if(pr>0)R.ajoutes.push({p:p,v:v,q:Math.round(pr*1000)/1000,cont:G?x.cont:null});
+    });
+    return R;
+  }
+  var _remplacer={};
   // ⚠️ 23.97 — « coca cola 1,5 L » : la virgule de 1,5 coupait la phrase en
   // deux (« coca cola 1 » et « 5 L »). Le nombre à virgule est gardé entier.
-  var morceaux=String(txt||'').replace(/(\d),(\d)/g,'$1.$2').split(/\s*(?:,|;|\bet\b|\bpuis\b|\bplus\b|\bavec\b)\s*/i).map(function(x){return x.trim();}).filter(Boolean);
+  var morceaux=_voixCouper(String(txt||'').replace(/(\d),(\d)/g,'$1.$2')).split(/\s*(?:,|;|\bet\b|\bpuis\b|\bplus\b|\bavec\b)\s*/i).map(function(x){return x.trim();}).filter(Boolean);
   morceaux.forEach(function(seg){
     var ids=_articlesEntendus(seg);
-    if(!ids.length){if(/[a-zà-ÿ]{3,}/i.test(seg))R.absents.push(seg);return;}
+    if(!ids.length){
+      if(/[a-zà-ÿ]{3,}/i.test(seg)&&!_segVide(seg)){
+        // « donne une Mutzig » → on redit « Mutzig », pas « donne une ».
+        var nu=seg.split(/\s+/).filter(function(w){var n=_ecNorm(w);return n&&!_VOIX_RIEN[n]&&!_EC_VIDES[n]&&n!=='un'&&n!=='une';}).join(' ');
+        R.absents.push(nu||seg);
+      }
+      return;
+    }
     var p=(DB.articles||[]).find(function(x){return x.id===ids[0];});if(!p)return;
     var s=_sorteDite(p,seg),q=_qteDansMorceau(seg,p.nm+' '+((s&&s.v&&s.v.nm)||''));
     if(s.choix){R.aChoisir.push(p);return;}
     var v=s.v||null,cleL=v?p.id+'-'+v.id:p.id+'-0',avant=panier[cleL]||0;
+    var _sn=' '+_ecNorm(seg)+' ';
+    // 24.47 — « non pas trois coca » : ce n'est pas une commande ; la suivante
+    // du même article REMPLACE (« …, quatre coca » → 4, pas 7).
+    if(/ (pas|non) /.test(_sn)){_remplacer[cleL]=1;return;}
+    // 24.47 — « enlève un pain », « retire deux coca » : on retire.
+    if(/ (enleve|enlever|enlevez|retire|retirer|retirez|supprime|supprimer|moins|annule|annuler) /.test(_sn)){
+      _voixRetirer(p,v,cleL,q,R);
+      return;
+    }
+    // « plutôt 4 », « finalement 4 », « au lieu de… » : la quantité REMPLACE.
+    if(_remplacer[cleL]||/ (plutot|finalement|remplace|lieu) /.test(_sn)){
+      _voixAZero(p,cleL);avant=0;
+    }
+    // 24.47 — « un casier de 33 export », « deux paquets de Omo » : le contenant.
+    var C=_contenantDit(p,v,seg);
+    if(C){
+      if(v)_ajouterLotVariante(p,v,C.n,C.mot,false,q);else _ajouterLot(p,C.n,C.mot,false,q);
+      var prC=(panier[cleL]||0)-avant;if(prC>0)R.ajoutes.push({p:p,v:v,q:prC,cont:{k:q,mot:C.mot}});
+      return;
+    }
     // 23.91 — « pour 200 de riz » : un montant, pas 200 kilos.
     // 24.00 — et « pour 200 de riz BRISÉ » aussi (une sorte d'une famille au kilo).
     var mesure=seVendAuDetail(p),pxL=Number((v||p).px)||0;
@@ -36033,15 +36170,28 @@ function _voixPanier(txt){
       if(Mp>=25){var np=Math.floor(Mp/pxL+1e-9);
         if(np<1||Math.abs(np*pxL-Mp)>0.5){(R.prix||(R.prix=[])).push({p:p,v:v,M:Mp});return;}
         q=np;}}
-    if(mesure){var fq=_fractionDite(seg);if(fq>0)q=fq;_qteRemplace=null;_qteArt=p;_qteVar=v;ajouterQteMesure(q);}
+    if(mesure){var mq=_qteMesureDite(seg),fq=_fractionDite(seg);if(mq>0)q=mq;else if(fq>0)q=fq;_qteRemplace=null;_qteArt=p;_qteVar=v;ajouterQteMesure(q);}
     else for(var i=0;i<q;i++)addPanier(p,v);
     var pris=(panier[v?p.id+'-'+v.id:p.id+'-0']||0)-avant;
     if(pris>0)R.ajoutes.push({p:p,v:v,q:Math.round(pris*1000)/1000});
   });
+  // Ce qu'il reste de la commande (ajouts − retraits), pour « la même chose ».
+  if(R.ajoutes.length){
+    var net={},ord=[];
+    R.ajoutes.forEach(function(x){var k=x.p.id+'-'+(x.v?x.v.id:0);if(!net[k]){net[k]={pid:x.p.id,vid:x.v?x.v.id:null,q:0,cont:x.cont||null};ord.push(k);}else net[k].cont=null;net[k].q+=x.q;});
+    R.retires.forEach(function(x){var k=x.p.id+'-'+(x.v?x.v.id:0);if(net[k]){net[k].q-=x.q;net[k].cont=null;}});
+    var l=ord.map(function(k){return net[k];}).filter(function(x){return x.q>0;});
+    if(l.length)_voixDerniere=l;
+  }
   return R;
 }
 function _voixNomLigne(x,dite){
   var fr=(lang==='fr'),nm=x.v?(x.p.nm+' '+x.v.nm):x.p.nm;
+  // 24.47 — « 1 casier de 33 Export », pas « 12 33 Export » : on redit ce
+  // qu'il a DIT, le contenant.
+  if(x.cont&&x.cont.k>0){var cm=String(x.cont.mot||''),cn=x.v?(x.v.nm||nm):nm;
+    if(x.cont.k>1&&!/[sx]$/.test(cm))cm+=(/au$/.test(cm)?'x':'s');
+    return x.cont.k+' '+cm+' '+(fr?(/^[aeiouyhéèêœ]/i.test(cn)?'d\'':'de '):'of ')+cn;}
   if(x.mt)return (x.v?(x.v.nm||nm):nm)+(fr?' pour ':' for ')+(dite?(_nombreParlable(x.mt)+' francs'):fmt(x.mt));
   // 23.95 — à l'oreille : « un quart de kilo de riz », pas « 0,25 kg Riz ».
   if(dite&&!x.v)return _qteNomDit(x.p,x.q,nm);
@@ -36068,6 +36218,7 @@ function _parlerCommande(t){
 function _voixPanierDire(R){
   var fr=(lang==='fr'),msg=[];
   if(R.ajoutes.length)msg.push('🛒 '+R.ajoutes.map(_voixNomLigne).join(', '));
+  if(R.retires&&R.retires.length)msg.push('➖ '+R.retires.map(_voixNomLigne).join(', '));
   if(R.absents.length)msg.push((fr?'Pas trouvé : ':'Not found: ')+R.absents.join(', '));
   // 24.19 — un montant qui ne fait pas un nombre rond de pièces : le prix.
   var _px=(R.prix||[]).map(function(x){var nm=x.v?(x.v.nm||x.p.nm):x.p.nm;return {e:nm+' : '+fmt(Number((x.v||x.p).px)||0)+(fr?' la pièce':' each'),d:nm+(fr?' coûte ':' costs ')+_nombreParlable(Number((x.v||x.p).px)||0)+' francs'};});
@@ -36075,6 +36226,7 @@ function _voixPanierDire(R){
   if(msg.length)showToast(msg.join(' · '));
   try{
     var dit=R.ajoutes.map(function(x){return _voixNomLigne(x,true).replace(/FCFA|F\b/g,fr?'francs':'francs');}).join(', ');
+    if(R.retires&&R.retires.length)dit=(dit?dit+'. ':'')+(fr?'Retiré : ':'Removed: ')+R.retires.map(function(x){return _voixNomLigne(x,true);}).join(', ');
     if(dit){var tot=0;try{tot=calcAPayer();}catch(e){tot=calcTotal();}
       dit+=' : '+(fr?'total ':'total ')+_nombreParlable(tot)+' francs';}
     if(R.aChoisir.length)dit+=(dit?'. ':'')+(fr?('Quelle sorte de '+R.aChoisir[0].nm+' ?'):('Which '+R.aChoisir[0].nm+'?'));
@@ -36082,7 +36234,7 @@ function _voixPanierDire(R){
     if(_px.length)dit+=(dit?'. ':'')+_px.map(function(x){return x.d;}).join('. ');
     _parlerCommande(dit);
   }catch(e){}
-  if(R.ajoutes.length&&!R.aChoisir.length){try{ouvrirPanier();}catch(e){}}
+  if((R.ajoutes.length||(R.retires&&R.retires.length))&&!R.aChoisir.length){try{ouvrirPanier();}catch(e){}}
   if(R.aChoisir.length){
     var p=R.aChoisir[0],c=document.getElementById('pc-'+p.id);
     // ⚠️ 24.20 — « QUELLE SORTE ? »… ET RIEN À L'ÉCRAN. Vu par l'agent
@@ -36100,9 +36252,14 @@ function _voixPanierDire(R){
 // compris partent au serveur, avec le catalogue de la boutique ; il rend des
 // lignes revérifiées (numéros du catalogue seulement). 6 s au plus : une
 // vente n'attend pas un serveur.
-function _voixCatalogue(){
-  return ((DB&&DB.articles)||[]).slice().sort(function(a,b){return (Number(b.vd)||0)-(Number(a.vd)||0);}).slice(0,200).map(function(p){
-    var o={id:String(p.id),nm:String(p.nm||'')};
+function _voixCatalogue(texte){
+  // 24.47 — les articles DITS d'abord (une grosse boutique dépasse 200), puis
+  // les plus vendus.
+  var dits={};try{if(texte)_ecNorm(texte).split(' ').forEach(function(w){if(w.length>=3)dits[w]=1;});}catch(e){}
+  var score=function(p){var n=0;try{_ecNorm(p.nm+' '+(p.vr||[]).map(function(v){return v.nm;}).join(' ')).split(' ').forEach(function(w){if(dits[w]||(w.length>=4&&Object.keys(dits).some(function(d){return d.length>=4&&(w.indexOf(d)===0||d.indexOf(w)===0);})))n++;});}catch(e){}return n;};
+  return ((DB&&DB.articles)||[]).map(function(p){return {p:p,s:score(p)};}).sort(function(a,b){return (b.s-a.s)||((Number(b.p.vd)||0)-(Number(a.p.vd)||0));}).slice(0,200).map(function(x){
+    var p=x.p,o={id:String(p.id),nm:String(p.nm||'')};
+    try{var g=_grosDe(p,null);if(g&&g.n>1&&g.mot)o.c={mot:String(g.mot),n:g.n};}catch(e){}
     var vs=(p.vr||[]).filter(function(v){try{return v&&v.nm&&!_estGrosDeVariante(v);}catch(e){return !!(v&&v.nm);}});
     if(vs.length)o.s=vs.map(function(v){return {id:String(v.id),nm:String(v.nm)};});
     if(seVendAuDetail(p))o.m=1;
@@ -36114,27 +36271,43 @@ async function _voixComprendre(texte){
     if(!voixProDispo()||!texte)return null;
     var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){try{ctl&&ctl.abort();}catch(e){}},6000);
     var r=await fetch(VOIX_URL,{method:'POST',headers:await _voixEntetes(true),signal:ctl?ctl.signal:undefined,
-      body:JSON.stringify({action:'comprendre',code:String(DB.cfg.code),pin:_voixPin(),texte:String(texte).slice(0,300),articles:_voixCatalogue()})});
+      body:JSON.stringify({action:'comprendre',code:String(DB.cfg.code),pin:_voixPin(),texte:String(texte).slice(0,300),articles:_voixCatalogue(texte)})});
     clearTimeout(tm);
     var d={};try{d=await r.json();}catch(e){}
     return (d&&d.ok)?d:null;
   }catch(e){return null;}
 }
+// 24.47 — chaque ligne dit quoi faire : ajouter, enlever, remplacer ; en
+// quelle unité (« 250 g » → 0,25 kg) ; au contenant (« un casier »). Tout est
+// revérifié ici contre l'article : un contenant qu'il n'a pas n'existe pas.
+function _voixQteLigne(p,l){
+  var q=Number(l.qte)>0?Number(l.qte):0;
+  if(q&&seVendAuDetail(p)){if(l.unite==='g')q=q/1000;else if(l.unite==='cl')q=q/100;}
+  return Math.round(q*1000)/1000;
+}
 function _voixAppliquer(lignes,R){
-  var fr=(lang==='fr');
+  var fr=(lang==='fr');R.retires=R.retires||[];
   (lignes||[]).forEach(function(l){
     var p=(DB.articles||[]).find(function(x){return String(x.id)===String(l.id);});if(!p)return;
+    var act=(l.action==='enlever'||l.action==='remplacer')?l.action:'ajouter';
     var vs=(p.vr||[]).filter(function(v){try{return !_estGrosDeVariante(v);}catch(e){return true;}});
     var v=(l.sorte!=null)?vs.find(function(x){return String(x.id)===String(l.sorte);})||null:null;
+    // « enlève le savon » : la seule sorte de savon déjà au panier.
+    if(act!=='ajouter'&&vs.length&&!v){var ks=Object.keys(panier).filter(function(k){return k.split('-')[0]==String(p.id);});if(ks.length===1)v=vs.find(function(x){return p.id+'-'+x.id===ks[0];})||null;}
     if(vs.length&&!v){if(vs.length===1)v=vs[0];else{if(R.aChoisir.indexOf(p)<0)R.aChoisir.push(p);return;}}
-    var key=v?p.id+'-'+v.id:p.id+'-0',avant=panier[key]||0,mt=0;
-    if(!v&&seVendAuDetail(p)){
+    var key=v?p.id+'-'+v.id:p.id+'-0',avant=panier[key]||0,mt=0,lq=_voixQteLigne(p,l);
+    var G=null;if(l.contenant){try{G=_grosDe(p,v);}catch(e){}if(!(G&&G.n>1))G=null;}
+    if(act==='enlever'){_voixRetirer(p,v,key,G?lq*G.n:lq,R);return;}
+    if(act==='remplacer'){_voixAZero(p,key);avant=0;}
+    var cont=null;
+    if(G){var nf=Math.max(1,Math.min(50,Math.round(lq||1)));cont={k:nf,mot:G.mot};if(v)_ajouterLotVariante(p,v,G.n,G.mot,false,nf);else _ajouterLot(p,G.n,G.mot,false,nf);}
+    else if(!v&&seVendAuDetail(p)){
       _qteRemplace=null;
       if(Number(l.montant)>0&&Number(p.px)>0){mt=Math.round(l.montant);_ajouterMesure(p,Math.round(mt/p.px*1000)/1000,mt,(fr?'pour ':'for ')+fmt(mt));}
-      else{_qteArt=p;ajouterQteMesure(Number(l.qte)>0?Number(l.qte):1);}
-    }else{var q=Math.max(1,Math.min(200,Math.round(Number(l.qte)||1)));for(var i=0;i<q;i++)addPanier(p,v);}
+      else{_qteArt=p;ajouterQteMesure(lq>0?lq:1);}
+    }else{var q=Math.max(1,Math.min(200,Math.round(lq||1)));for(var i=0;i<q;i++)addPanier(p,v);}
     var pris=(panier[key]||0)-avant;
-    if(pris>0)R.ajoutes.push({p:p,v:v,q:Math.round(pris*1000)/1000,mt:mt});
+    if(pris>0)R.ajoutes.push({p:p,v:v,q:Math.round(pris*1000)/1000,mt:mt,cont:cont});
   });
 }
 // 23.92 — UNE phrase entendue, UN traitement, d'où qu'elle vienne (la voix
@@ -36153,28 +36326,49 @@ function _sansRepetition(q){
   }
   return String(q||'');
 }
+function _voixDifficile(q){
+  return / (enleve|enlever|enlevez|retire|retirer|retirez|supprime|moins|annule|plutot|finalement|lieu|remplace|non|pas) /.test(' '+_ecNorm(q)+' ');
+}
 function _voixTraiterTexte(q){
     try{_micPouceFin();}catch(e){}
     if(!q)return;
     q=_sansRepetition(q);
     // 23.83 — « … » ou « Sous-titrage » : le service a entendu le silence.
     if(!/[a-z0-9à-ÿ]{2,}/i.test(q)||/sous-titr|amara\.org|merci d.avoir regard/i.test(q)){showToast('🎤 '+(lang==='fr'?'Je n\'ai rien entendu. Réessaie.':'Heard nothing. Try again.'));return;}
+    // ⭐ 24.47 — ÉTAPE 2 : une phrase qui se corrige ou retire (« non pas
+    // trois, quatre », « enlève un pain », « plutôt… ») part ENTIÈRE au
+    // serveur quand il y a internet : il comprend la phrase d'un bloc. Le
+    // téléphone revérifie chaque ligne (_voixAppliquer) et reste le secours
+    // — pas de réseau, pas de réponse en 6 s, ou rien compris : on comprend
+    // ici. Une phrase simple reste ici : rien à payer, rien à attendre.
+    if(voixProDispo()&&_voixDifficile(q)){
+      try{showToast('🎤 …');}catch(e){}
+      _voixComprendre(q).then(function(d){
+        if(d&&d.lignes&&d.lignes.length){
+          var R2={ajoutes:[],aChoisir:[],absents:(d.inconnus||[]).slice(),retires:[]};
+          _voixAppliquer(d.lignes,R2);
+          if(R2.ajoutes.length||R2.retires.length||R2.aChoisir.length){_voixPanierDire(R2);return;}
+        }
+        var R3=_voixPanier(q);_voixPanierDire(R3);
+      });
+      return;
+    }
     // 23.83 — les articles dits vont dans le panier ; sinon, c'est une recherche.
     var R=_voixPanier(q);
     // 23.91 — ce qui n'a pas été compris part au serveur (couche 3) ; ce qui
     // l'a été est déjà au panier et n'y repart pas.
     var _prixDit=!!(R.prix&&R.prix.length);   // 24.19 — « pour 500 de savon » : compris, le prix va être dit
-    var reste=R.absents.length?R.absents.join(', '):((R.ajoutes.length||R.aChoisir.length||_prixDit)?'':q);
+    var reste=R.absents.length?R.absents.join(', '):((R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length))?'':q);
     if(reste&&voixProDispo()){
       _voixComprendre(reste).then(function(d){
         if(d&&d.lignes&&d.lignes.length){R.absents=[];_voixAppliquer(d.lignes,R);(d.inconnus||[]).forEach(function(x){R.absents.push(x);});}
-        if(R.ajoutes.length||R.aChoisir.length||_prixDit){_voixPanierDire(R);return;}
+        if(R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length)){_voixPanierDire(R);return;}
         var mots=_ecNorm(q).split(' ').filter(function(w){return w&&!_EC_VIDES[w]&&!_NB_DITS[w]&&!/^\d+$/.test(w)&&!/^(donne|moi|veux|voudrais|mets|ajoute|stp|svp)$/.test(w);});
         var c=document.getElementById('src-c');if(c){c.value=mots.join(' ')||q;filtrC(c.value);}
       });
       return;
     }
-    if(R.ajoutes.length||R.aChoisir.length||_prixDit){_voixPanierDire(R);return;}
+    if(R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length)){_voixPanierDire(R);return;}
     // Rien de sûr (« un savon » quand il y en a trois) : la recherche, sans
     // les petits mots ni la quantité — la grille montre les savons, il touche.
     var mots=_ecNorm(q).split(' ').filter(function(w){return w&&!_EC_VIDES[w]&&!_NB_DITS[w]&&!/^\d+$/.test(w)&&!/^(donne|moi|veux|voudrais|mets|ajoute|stp|svp)$/.test(w);});
@@ -36497,6 +36691,13 @@ function _articlesEntendus(txt){
   I.ent.forEach(function(e,n){
     if(plein[n])return;
     var k=e.k.filter(function(w){return w.length>=5&&!_EC_GENERIQUES[w]&&(I.freq[w]||0)<=2;});
+    for(var i=0;i<k.length;i++)if(dans(k[i])){c.push({id:e.id,k:[k[i]],n:n,faible:1});break;}
+  });
+  // 24.47 — « un cube » : un mot du nom qui n'appartient qu'à UN article de
+  // la boutique suffit (« Cube Maggi »), même un mot courant.
+  if(!c.length)I.ent.forEach(function(e,n){
+    if(plein[n])return;
+    var k=e.k.filter(function(w){return w.length>=3&&(I.freq[w]||0)===1;});
     for(var i=0;i<k.length;i++)if(dans(k[i])){c.push({id:e.id,k:[k[i]],n:n,faible:1});break;}
   });
   c.sort(function(a,b){return (b.k.length-a.k.length)||((a.faible?1:0)-(b.faible?1:0))||(a.n-b.n);});

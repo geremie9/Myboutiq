@@ -122,5 +122,25 @@ r = await comp({ code: 'MARI0001', pin: '4321', texte: 'deux mutzig', articles: 
 t(r.j.ok && r.j.lignes.length === 0, 'une réponse illisible du modèle : aucune ligne, jamais une erreur au comptoir');
 r = await comp({ code: 'MARI0001', pin: '4321', texte: '', articles: CAT });
 t(r.s === 400, 'une phrase vide ne part pas chez le fournisseur');
+// ── 24.47 — la phrase entière : ajouter / enlever / remplacer, unités, contenants ──
+const CAT2 = [{ id: '2', nm: '33 Export', c: { mot: 'casier', n: 12 } }, { id: '12', nm: 'Sucre', m: 1 }, { id: '7', nm: 'Pain' }, { id: '9', nm: 'Coca', c: { mot: 'casier<script>', n: 99999 } }];
+chat = { lignes: [
+  { id: '2', action: 'ajouter', qte: 1, contenant: true },
+  { id: '12', action: 'ajouter', qte: 250, unite: 'g' },
+  { id: '7', action: 'enlever', qte: 1 },
+  { id: '9', action: 'remplacer', qte: 4, contenant: true },
+  { id: '7', action: 'detruire', unite: 'tonne', qte: 2 },
+] };
+reseau.length = 0;
+r = await comp({ code: 'MARI0001', pin: '4321', texte: 'un casier de 33, 250 grammes de sucre, enlève un pain, non pas trois coca quatre', articles: CAT2 });
+const L2 = r.j.lignes || [];
+t(L2[0] && L2[0].contenant === true && L2[0].qte === 1 && L2[0].action === 'ajouter', '« un casier de 33 » : contenant, 1 casier');
+t(L2[1] && L2[1].unite === 'g' && L2[1].qte === 250, '« 250 grammes de sucre » : 250, unité g (le téléphone convertit en kg)');
+t(L2[2] && L2[2].action === 'enlever' && L2[3] && L2[3].action === 'remplacer', '« enlève » → enlever ; « non pas trois, quatre » → remplacer');
+t(L2[3] && L2[3].contenant === false, 'un contenant piégé (« casier<script> » de 99 999) n\'est pas cru : pas de contenant');
+t(L2[4] && L2[4].action === 'ajouter' && L2[4].unite === null, 'une action ou une unité inventée retombe sur « ajouter », sans unité');
+const env2 = JSON.parse(reseau.find(x => x.url.includes('/chat/completions')).i.body);
+t(/2 \| 33 Export \(se vend aussi par casier de 12\)/.test(env2.messages[1].content) && !/<script>/.test(env2.messages[1].content), 'le modèle sait que la 33 se vend par casier de 12');
+t(/remplacer/.test(env2.messages[0].content) && /enlever/.test(env2.messages[0].content), 'la consigne explique enlever et remplacer');
 console.log(`voix : ${ok} ✅ · ${ko} ❌`);
 process.exit(ko ? 1 : 0);

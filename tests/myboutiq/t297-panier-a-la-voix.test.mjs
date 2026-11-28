@@ -43,7 +43,7 @@ t(r.q === '', 'la recherche n\'est pas remplie : ce n\'était pas une recherche'
 await p.evaluate(() => viderPanier());
 r = await dire('3 mutzig, une sardine'); // « sardine » n'existe pas dans cette boutique
 t(r.panier['40-0'] === 3, `« 3 mutzig » (sans tréma) : 3 Mützig (${r.panier['40-0'] || 0})`);
-t(r.toasts.some(x => /Pas trouvé : une sardine/.test(x)), 'ce qui n\'existe pas est dit (« Pas trouvé »), jamais ajouté au hasard');
+t(r.toasts.some(x => /Pas trouvé : (une )?sardine/.test(x)), 'ce qui n\'existe pas est dit (« Pas trouvé »), jamais ajouté au hasard');
 
 // ── 3. Une famille à plusieurs sortes : on ne devine pas ──
 await p.evaluate(() => viderPanier());
