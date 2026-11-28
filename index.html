@@ -2253,6 +2253,12 @@ body:has(#annul-chip.show) .micp{bottom:148px}
 /* ── PANIER ── */
 .plst{padding:5px 19px}
 .pit{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--BG)}
+/* 24.49 — ce que la voix vient de poser s'allume ; ce qu'elle a fait se défait d'un geste */
+.pit-voix{animation:pitVoix 1.4s ease-out 2;border-radius:12px}
+@keyframes pitVoix{0%{background:#FDE68A;box-shadow:inset 0 0 0 3px #F59E0B}100%{background:transparent;box-shadow:none}}
+.pan-annul{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 36px);min-height:50px;margin:2px 18px 10px;box-sizing:border-box;border:2px solid var(--O);background:#FFF7ED;color:var(--O);border-radius:14px;font-weight:800;font-size:16px;font-family:inherit;cursor:pointer}
+.pan-annul[hidden]{display:none}
+.pan-annul b{background:var(--O);color:#fff;border-radius:10px;padding:1px 8px;font-size:13px}
 .piemo{font-size:32px;flex-shrink:0}.piemo-img{width:38px;height:38px;object-fit:cover;border-radius:9px;flex-shrink:0;box-shadow:0 2px 5px rgba(0,0,0,.1)}.piinf{flex:1}
 .pinm{font-size:13px;font-weight:700;color:var(--T)}.piun{font-size:11px;color:var(--M);font-weight:600}.pisub{font-size:13px;font-weight:800;color:var(--B)}
 .qctl{display:flex;align-items:center;gap:5px;background:var(--BG);border-radius:10px;padding:3px}
@@ -5741,6 +5747,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
 <div class="ov" id="ov-pan" onclick="closeOv(event,'ov-pan')">
   <div class="bsht"><div class="shndl"></div>
     <div class="shhdr"><div class="shtit" id="ov-pan-t">🛒 Mon Panier</div><button class="bcl" onclick="closeSheet('ov-pan')">✕</button></div>
+    <button class="pan-annul" id="pan-annul" hidden onclick="voixAnnuler()"></button>
     <div class="plst" id="pan-lst"></div>
     <div class="pftr">
       <div class="loyalty-box" style="margin:0 0 11px">
@@ -8202,7 +8209,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.48'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.49'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -11698,7 +11705,7 @@ function _arreterCanauxBoutique(){
 function _resetEtatSession(){
   // ⚠️ Montants libres, gros et prix négociés AUSSI : sinon la « Recharge
   // 5 000 » de la boutique A attend dans le panier de la boutique B.
-  panier={};varQtys={};negEnCours=null;
+  try{_voixPile=[];_voixNeuf=null;_voixDernierLigne=null;}catch(e){}panier={};varQtys={};negEnCours=null;
   try{panierLibre=[];_grosPanier={};_negoLigne={};}catch(e){}
   clientVente=null;remisePoints=0;remiseVente=0;
   artCours=null;artCtx=null;artStkCours=null;varArtCours=null;cliCours=null;
@@ -23340,8 +23347,11 @@ function retirerMontantLibre(id){
 }
 function ouvrirPanier(){
   var l=document.getElementById('pan-lst');l.innerHTML='';var has=false;
+  try{var _ba=document.getElementById('pan-annul');if(_ba){var _nA=_voixPile.length;_ba.hidden=!_nA;
+    if(_nA)_ba.innerHTML=ico('retour',18)+'<span>'+(lang==='fr'?'Annuler ce que j\'ai dit':'Undo what I said')+'</span>'+(_nA>1?'<b>'+_nA+'</b>':'');}}catch(x){}
   Object.entries(panier).forEach(function(e){var key=e[0],qty=e[1];if(!qty)return;var parts=key.split('-');var pid=parts[0],vid=parts[1];var p=DB.articles.find(function(x){return x.id==pid;});if(!p)return;var v=vid&&vid!=='0'?p.vr.find(function(x){return x.id==vid;}):null;has=true;var px=v?v.px:p.px;
     var d=document.createElement('div');d.className='pit';
+    try{if(_voixNeuf&&Date.now()-_voixNeuf.t<5000&&_voixNeuf.k[key])d.classList.add('pit-voix');}catch(x){}
     var step=(estMesure(p)&&!v)?0.5:1;
     var _mg=_mentionGros(key,qty);
     var _mo=_ligneMontant(key,p,v,qty);
@@ -24682,7 +24692,7 @@ function encaisser(){
   }
   DB.ventes.push({id:genVenteId(),total,ben,lignes,h,date:new Date().toLocaleDateString('fr-FR'),annulee:false,paiement:paiement});
   save();dernierRecu={boutique:DB.cfg.nom,lignes,total,h,date:new Date().toLocaleDateString('fr-FR'),paiement:paiement};
-  panier={};closeSheet('ov-calc');document.getElementById('fcart').classList.add('hide');
+  try{_voixPile=[];_voixNeuf=null;_voixDernierLigne=null;}catch(e){}panier={};closeSheet('ov-calc');document.getElementById('fcart').classList.add('hide');
   renderProd(DB.articles);renderStock(DB.articles);updateStats();updateObjBar();updateNotifBadge();
   document.getElementById('succ-amt').textContent=fmt(total);
   var sc=document.getElementById('succ');sc.classList.add('show');if(navigator.vibrate)navigator.vibrate([50,30,50]);
@@ -36090,6 +36100,48 @@ function _sorteDite(p,seg){
 }
 // Rend ce qui a été fait : {ajoutes:[{p,v,q}], aChoisir:[p], absents:[texte]}
 var _voixDerniere=null;
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 24.49 — CE QUE LA VOIX A FAIT SE DÉFAIT EN UN GESTE
+//  Le patron, le 28/11 : « est-ce une bonne idée que l'app mette ou retire
+//  instantanément les articles dans le panier pour attendre la validation ? »
+//  — oui : le panier n'est pas la vente, il se vérifie avec les yeux (la
+//  photo, le chiffre) et l'oreille (la relecture). Mais une phrase mal
+//  comprise se retirait ligne par ligne. Chaque phrase dite garde ce qu'elle
+//  a CHANGÉ (ligne par ligne, avant → après) ; « Annuler ce que j'ai dit »
+//  défait la dernière, puis celle d'avant (« et si je dicte trois commandes
+//  avant de valider ? »). On défait l'ÉCART, pas l'état : un « + » touché
+//  entre-temps sur une autre ligne, ou sur la même, reste.
+// ══════════════════════════════════════════════════════════════════
+var _voixPile=[],_voixNeuf=null,_voixDernierLigne=null;
+function _voixPhoto(){
+  var g={};try{g=JSON.parse(JSON.stringify(_grosPanier||{}));}catch(e){}
+  return {p:JSON.parse(JSON.stringify(panier||{})),g:g,der:_voixDerniere};
+}
+function _voixRetenir(av){
+  var k={},n=0;
+  Object.keys(av.p).concat(Object.keys(panier)).forEach(function(x){if(!k[x]&&(av.p[x]||0)!==(panier[x]||0)){k[x]=1;n++;}});
+  if(!n)return;
+  var d={k:k,avant:{},apres:{},gros:{},der:av.der,t:Date.now()};
+  Object.keys(k).forEach(function(x){d.avant[x]=av.p[x]||0;d.apres[x]=panier[x]||0;d.gros[x]=av.g[x]||null;});
+  _voixPile.push(d);if(_voixPile.length>5)_voixPile.shift();
+  _voixNeuf={k:k,t:Date.now()};
+}
+function voixAnnuler(){
+  var d=_voixPile.pop();if(!d)return;
+  var fr=(lang==='fr');
+  Object.keys(d.k).forEach(function(x){
+    var ecart=(d.apres[x]||0)-(d.avant[x]||0),q=Math.round(((panier[x]||0)-ecart)*1000)/1000;
+    if(q>0)panier[x]=q;else delete panier[x];
+    try{if(d.gros[x])_grosPanier[x]=d.gros[x];else _oublierGros(x);}catch(e){}
+    try{updatePUI(x.split('-')[0]);}catch(e){}
+  });
+  _voixDerniere=d.der;_voixNeuf=null;_voixDernierLigne=null;
+  showToast('↩ '+(fr?'Annulé : ce que tu as dit est retiré':'Undone: what you said is removed'));
+  var tot=0;try{tot=calcAPayer();}catch(e){try{tot=calcTotal();}catch(x){}}
+  try{_parlerCommande((fr?'Annulé. Total ':'Undone. Total ')+_nombreParlable(tot)+' francs');}catch(e){}
+  if(!Object.keys(panier).length&&!panierLibre.length){try{closeSheet('ov-pan');}catch(e){}}
+  else{try{ouvrirPanier();}catch(e){}}
+}
 // Les mots de correction → une marque « ¤ » devant ce qui corrige.
 // (« oooh pardon », « ah non », « euh non », « en fait », « je veux dire »…)
 function _voixMarquerCorrections(t){
@@ -36149,7 +36201,9 @@ function _voixPanier(txt){
     });
     return R;
   }
-  var _remplacer={},dernier=null;
+  // 24.49 — « oh pardon, deux kilos » dit dans la phrase SUIVANTE corrige
+  // encore la dernière ligne comprise (2 minutes au plus).
+  var _remplacer={},dernier=(_voixDernierLigne&&Date.now()-_voixDernierLigne.t<120000)?{p:_voixDernierLigne.p,v:_voixDernierLigne.v,cle:_voixDernierLigne.cle,ajoute:_voixDernierLigne.ajoute,cont:_voixDernierLigne.cont,idx:-1}:null,_dUse=false;
   // ⚠️ 23.97 — « coca cola 1,5 L » : la virgule de 1,5 coupait la phrase en
   // deux (« coca cola 1 » et « 5 L »). Le nombre à virgule est gardé entier.
   // ⭐ 24.48 — « un pain et un kilogramme de sucre, oooh pardon, deux
@@ -36162,13 +36216,16 @@ function _voixPanier(txt){
   var morceaux=_voixCouper(_voixMarquerCorrections(String(txt||'').replace(/(\d),(\d)/g,'$1.$2'))).split(/\s*(?:,|;|\+|\bet\b(?!\s+(?:demie?|quarts?)\b)|\bpuis\b|\bplus\b|\bavec\b)\s*/i).map(function(x){return x.trim();}).filter(Boolean);
   var corr=false,file=morceaux.slice();
   var annuler=function(d){
-    if(d.avant>0)panier[d.cle]=d.avant;else delete panier[d.cle];
+    var q=Math.round(((panier[d.cle]||0)-(d.ajoute||0))*1000)/1000;
+    if(q>0)panier[d.cle]=q;else delete panier[d.cle];
     try{_oublierGros(d.cle);}catch(e){}try{updatePUI(d.p.id);}catch(e){}
     if(d.idx>=0)R.ajoutes[d.idx]=null;
+    _dUse=true;
   };
   var noter=function(p,v,cle,avant,cont){
     var i=R.ajoutes.length-1,x=R.ajoutes[i];
-    dernier={p:p,v:v,cle:cle,avant:avant,cont:cont||null,idx:(x&&x.p===p&&x.v===v)?i:-1};
+    dernier={p:p,v:v,cle:cle,ajoute:Math.round(((panier[cle]||0)-avant)*1000)/1000,cont:cont||null,idx:(x&&x.p===p&&x.v===v)?i:-1};
+    _dUse=false;
   };
   while(file.length){
     var seg=file.shift();
@@ -36202,7 +36259,8 @@ function _voixPanier(txt){
     var _sn=' '+_ecNorm(seg)+' ';
     // 24.47 — « non pas trois coca » : ce n'est pas une commande ; la suivante
     // du même article REMPLACE (« …, quatre coca » → 4, pas 7).
-    if(/ (pas|non) /.test(_sn)){_remplacer[cleL]=1;dernier=null;return;}
+    // « non pas trois coca, quatre » : le « quatre » tout seul va au coca.
+    if(/ (pas|non) /.test(_sn)){_remplacer[cleL]=1;dernier={p:p,v:v,cle:cleL,ajoute:0,cont:null,idx:-1};corr=true;return;}
     // 24.47 — « enlève un pain », « retire deux coca » : on retire.
     if(/ (enleve|enlever|enlevez|retire|retirer|retirez|supprime|supprimer|moins|annule|annuler) /.test(_sn)){
       _voixRetirer(p,v,cleL,q,R);
@@ -36245,6 +36303,8 @@ function _voixPanier(txt){
     })(seg,ids);
   }
   R.ajoutes=R.ajoutes.filter(Boolean);
+  if(dernier&&dernier.idx>=0)_voixDernierLigne={p:dernier.p,v:dernier.v,cle:dernier.cle,ajoute:dernier.ajoute,cont:dernier.cont,t:Date.now()};
+  else if(_dUse)_voixDernierLigne=null;
   // Ce qu'il reste de la commande (ajouts − retraits), pour « la même chose ».
   if(R.ajoutes.length){
     var net={},ord=[];
@@ -36396,33 +36456,19 @@ function _sansRepetition(q){
   }
   return String(q||'');
 }
-function _voixDifficile(q){
-  return / (enleve|enlever|enlevez|retire|retirer|retirez|supprime|moins|annule|plutot|finalement|lieu|remplace|non|pas|pardon|en fait|veux dire|voulais dire|trompe|correction) /.test(' '+_ecNorm(q)+' ');
-}
 function _voixTraiterTexte(q){
     try{_micPouceFin();}catch(e){}
     if(!q)return;
     q=_sansRepetition(q);
     // 23.83 — « … » ou « Sous-titrage » : le service a entendu le silence.
     if(!/[a-z0-9à-ÿ]{2,}/i.test(q)||/sous-titr|amara\.org|merci d.avoir regard/i.test(q)){showToast('🎤 '+(lang==='fr'?'Je n\'ai rien entendu. Réessaie.':'Heard nothing. Try again.'));return;}
-    // ⭐ 24.47 — ÉTAPE 2 : une phrase qui se corrige ou retire (« non pas
-    // trois, quatre », « enlève un pain », « plutôt… ») part ENTIÈRE au
-    // serveur quand il y a internet : il comprend la phrase d'un bloc. Le
-    // téléphone revérifie chaque ligne (_voixAppliquer) et reste le secours
-    // — pas de réseau, pas de réponse en 6 s, ou rien compris : on comprend
-    // ici. Une phrase simple reste ici : rien à payer, rien à attendre.
-    if(voixProDispo()&&_voixDifficile(q)){
-      try{showToast('🎤 …');}catch(e){}
-      _voixComprendre(q).then(function(d){
-        if(d&&d.lignes&&d.lignes.length){
-          var R2={ajoutes:[],aChoisir:[],absents:(d.inconnus||[]).slice(),retires:[]};
-          _voixAppliquer(d.lignes,R2);
-          if(R2.ajoutes.length||R2.retires.length||R2.aChoisir.length){_voixPanierDire(R2);return;}
-        }
-        var R3=_voixPanier(q);_voixPanierDire(R3);
-      });
-      return;
-    }
+    // ⚠️ 24.49 — PLUS D'ATTENTE. En 24.47, une phrase qui se corrigeait
+    // attendait le serveur jusqu'à 6 s avant de rien montrer. Le téléphone
+    // comprend maintenant seul les reprises (t364, t365) : le panier se
+    // remplit TOUT DE SUITE, et seul ce qui reste « pas trouvé » part au
+    // serveur — plus vite, et moins de voix payante consommée.
+    var _ph=_voixPhoto();
+    var dire=function(R){try{_voixRetenir(_ph);}catch(e){}_voixPanierDire(R);};
     // 23.83 — les articles dits vont dans le panier ; sinon, c'est une recherche.
     var R=_voixPanier(q);
     // 23.91 — ce qui n'a pas été compris part au serveur (couche 3) ; ce qui
@@ -36432,13 +36478,13 @@ function _voixTraiterTexte(q){
     if(reste&&voixProDispo()){
       _voixComprendre(reste).then(function(d){
         if(d&&d.lignes&&d.lignes.length){R.absents=[];_voixAppliquer(d.lignes,R);(d.inconnus||[]).forEach(function(x){R.absents.push(x);});}
-        if(R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length)){_voixPanierDire(R);return;}
+        if(R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length)){dire(R);return;}
         var mots=_ecNorm(q).split(' ').filter(function(w){return w&&!_EC_VIDES[w]&&!_NB_DITS[w]&&!/^\d+$/.test(w)&&!/^(donne|moi|veux|voudrais|mets|ajoute|stp|svp)$/.test(w);});
         var c=document.getElementById('src-c');if(c){c.value=mots.join(' ')||q;filtrC(c.value);}
       });
       return;
     }
-    if(R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length)){_voixPanierDire(R);return;}
+    if(R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length)){dire(R);return;}
     // Rien de sûr (« un savon » quand il y en a trois) : la recherche, sans
     // les petits mots ni la quantité — la grille montre les savons, il touche.
     var mots=_ecNorm(q).split(' ').filter(function(w){return w&&!_EC_VIDES[w]&&!_NB_DITS[w]&&!/^\d+$/.test(w)&&!/^(donne|moi|veux|voudrais|mets|ajoute|stp|svp)$/.test(w);});
@@ -36770,6 +36816,13 @@ function _articlesEntendus(txt){
     var k=e.k.filter(function(w){return w.length>=3&&(I.freq[w]||0)===1;});
     for(var i=0;i<k.length;i++)if(dans(k[i])){c.push({id:e.id,k:[k[i]],n:n,faible:1});break;}
   });
+  // 24.49 — « un casier de 33 » : le nombre d'un NOM (« 33 Export »), s'il
+  // n'est qu'à un seul article et qu'il n'est pas suivi d'une unité.
+  if(!c.length){
+    var nb={};
+    ((DB&&DB.articles)||[]).forEach(function(p){if(!p||!p.nm)return;(_ecNorm(p.nm).replace(/\b\d+([,.]\d+)?\s*(cl|l|kg|g|ml)\b/g,' ').match(/\b\d{2,}\b/g)||[]).forEach(function(n){(nb[n]=nb[n]||[]).indexOf(p.id)<0&&nb[n].push(p.id);});});
+    for(var ti=0;ti<T.length;ti++)if(nb[T[ti]]&&nb[T[ti]].length===1&&!/^(kg|g|l|cl|ml|grammes?|kilos?|litres?|francs?|f|fcfa)$/.test(T[ti+1]||''))return [nb[T[ti]][0]];
+  }
   // 24.48 — dernier recours, la voix basse : « un pin » → Pain, si UN seul
   // article sonne en entier comme ce qui a été entendu.
   if(!c.length){
@@ -40837,7 +40890,7 @@ var _logoutBase=logout;logout=function(){clientVente=null;remisePoints=0;remiseV
 // Recharge 5 000 », 🗑️ Vider, le panier disparaît… puis un savon à 500 F
 // s'encaisse à 5 500 F. Le montant était resté caché, et même sauvé sur le
 // téléphone pour revenir au prochain démarrage.
-viderPanier=function(){panier={};panierLibre=[];varQtys={};_grosPanier={};_negoLigne={};remisePoints=0;remiseVente=0;consignePrises=0;consigneRendues=0;renderProd(DB.articles);updateClientVenteUI();document.getElementById('fcart').classList.add('hide');closeSheet('ov-pan');try{_panierOublier();}catch(e){}try{_guidePanier();}catch(e){}};
+viderPanier=function(){try{_voixPile=[];_voixNeuf=null;_voixDernierLigne=null;}catch(e){}panier={};panierLibre=[];varQtys={};_grosPanier={};_negoLigne={};remisePoints=0;remiseVente=0;consignePrises=0;consigneRendues=0;renderProd(DB.articles);updateClientVenteUI();document.getElementById('fcart').classList.add('hide');closeSheet('ov-pan');try{_panierOublier();}catch(e){}try{_guidePanier();}catch(e){}};
 // 23.76 — son visage devant son nom (et le nom échappé : il arrive par la synchro).
 function renderClientVenteList(){var c=document.getElementById('client-vente-list');if(!c||!DB)return;c.innerHTML=DB.clients.length?DB.clients.map(function(cl){majNiveauClient(cl);return '<div class="hist-sale" onclick="choisirClientVente('+(Number(cl.id)||0)+')"><div class="hist-h" style="align-items:center;gap:12px">'+_cliAvatar(cl)+'<div style="flex:1;min-width:0"><div class="hist-d">'+escH(cl.nm||'')+'</div><div class="hist-s fid-seul">'+escH(cl.niveau||'')+' · '+(Number(cl.points)||0)+' pts</div></div><div class="hist-t">'+fmt(cl.credit||0)+'</div></div></div>';}).join(''):'<div class="dash-empty">Aucun client enregistré</div>'; }
 // ⚠️⚠️ « LE CARNET EST VIDE » — MESURÉ DANS L'ÉTUDE DE PARCOURS :
@@ -41244,7 +41297,7 @@ encaisser=function(){
   // 24.03 — varQtys aussi : il est rangé par numéro de SORTE (1, 2, 3… les mêmes
   // dans toutes les familles) ; laissé plein après la vente, chaque famille
   // affichait « 1 ✕ » sur sa sorte n°1 (agent « supermarché », 25 familles).
-  panier={};panierLibre=[];varQtys={};remisePoints=0;remiseVente=0;clientVente=null;consignePrises=0;consigneRendues=0;closeSheet('ov-calc');document.getElementById('fcart').classList.add('hide');
+  try{_voixPile=[];_voixNeuf=null;_voixDernierLigne=null;}catch(e){}panier={};panierLibre=[];varQtys={};remisePoints=0;remiseVente=0;clientVente=null;consignePrises=0;consigneRendues=0;closeSheet('ov-calc');document.getElementById('fcart').classList.add('hide');
   renderProd(DB.articles);_apresImage(function(){renderStock(DB.articles);renderClients();});recalcTotaux();updateObjBar();updateNotifBadge();updateClientVenteUI();
   // ⚠️⚠️ 24.03 — LA MONNAIE OUBLIAIT LA CONSIGNE. Mesuré (agent « dépôt »,
   // revérifié) : 3 bières à 650 + 3 bouteilles consignées à 100, il donne

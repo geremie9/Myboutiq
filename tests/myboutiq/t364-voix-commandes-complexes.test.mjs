@@ -95,34 +95,38 @@ const dire = async (phrase, avant) => {
 demandes = [];
 r = await dire('3 coca 2 sprite 1 nido');
 t(demandes.length === 0 && r.panier['1-1'] === 3 && r.panier['10-0'] === 1, 'une phrase simple reste sur le téléphone : aucun appel payant');
-// Une correction part ENTIÈRE ; le serveur rend remplacer / enlever / contenant / grammes.
+// ⚠️ 24.49 — une phrase qui se corrige ne fait plus attendre le serveur
+// (6 s au plus en 24.47) : le téléphone la comprend seul, tout de suite.
+demandes = []; reponse = { ok: true, lignes: [], inconnus: [] };
+r = await dire('non pas trois coca, quatre, enlève un pain, un casier de 33 et 250 grammes de sucre, deux cartons de spaghetti', [[1, 1, 3], [7, 0, 2]]);
+t(demandes.length === 0, `la phrase qui se corrige est comprise sur le téléphone, sans attendre le serveur (${demandes.length} appel)`);
+t(r.panier['1-1'] === 4 && r.panier['7-0'] === 1 && r.panier['2-0'] === 12 && r.panier['12-0'] === 0.25 && r.panier['15-0'] === 2,
+  `4 Coca (pas 3 + 4), 2 pains − 1, 1 casier de 33 (le 33 tout seul suffit), 0,25 kg de sucre, 2 spaghetti (pas de carton) → ${JSON.stringify(r.panier)}`);
+t(/Retiré/.test(r.dit) && /1 casier de 33 Export/.test(r.dit) && !/12 33 Export/.test(r.dit), `la relecture redit le contenant et ce qui a été retiré : « ${r.dit.slice(0, 140)} »`);
+// Ce que le téléphone ne trouve pas part au serveur — et seulement cela ; ses
+// lignes (remplacer / enlever / contenant / grammes) sont revérifiées.
 demandes = [];
 reponse = { ok: true, lignes: [
-  { id: '1', sorte: '1', action: 'remplacer', qte: 4 },
-  { id: '7', action: 'enlever', qte: 1 },
   { id: '2', action: 'ajouter', qte: 1, contenant: true },
   { id: '12', action: 'ajouter', qte: 250, unite: 'g' },
+  { id: '7', action: 'enlever', qte: 1 },
   { id: '15', action: 'ajouter', qte: 2, contenant: true },
+  { id: '1', sorte: '1', action: 'remplacer', qte: 5 },
 ], inconnus: [] };
-r = await dire('non pas trois coca, quatre, enlève un pain, un casier de 33 et 250 grammes de sucre, deux cartons de spaghetti', [[1, 1, 3], [7, 0, 2]]);
+r = await dire('deux fanta et le machin bizarre là', [[1, 1, 3], [7, 0, 2]]);
 const env = demandes[0] || {};
-t(demandes.length === 1 && /non pas trois coca/.test(env.texte) && /casier de 33/.test(env.texte), `la phrase qui se corrige part entière au serveur (« ${String(env.texte).slice(0, 50)}… »)`);
+t(demandes.length === 1 && /machin bizarre/.test(env.texte) && !/fanta/.test(env.texte), `seul le morceau pas compris part au serveur (« ${env.texte} »)`);
 t((env.articles || []).some(a => a.id === '2' && a.c && a.c.mot === 'casier' && a.c.n === 12) && (env.articles || []).some(a => a.id === '13' && a.c && a.c.n === 10), 'le catalogue envoyé dit les contenants (casier de 12, paquet de 10)');
-t(r.panier['1-1'] === 4, `« remplacer » : 4 Coca, pas 3 + 4 (${r.panier['1-1']})`);
+t(r.panier['1-2'] === 2, `les 2 Fanta comprises sur place (${r.panier['1-2']})`);
+t(r.panier['1-1'] === 5, `« remplacer » : 5 Coca, pas 3 + 5 (${r.panier['1-1']})`);
 t(r.panier['7-0'] === 1, `« enlever » : 2 pains − 1 = ${r.panier['7-0']}`);
 t(r.panier['2-0'] === 12, `« contenant » : 1 casier = 12 bouteilles (${r.panier['2-0']})`);
 t(r.panier['12-0'] === 0.25, `« 250 g » converti en 0,25 kg (${r.panier['12-0']})`);
 t(r.panier['15-0'] === 2, `un contenant que l'article n'a pas (spaghetti) n'existe pas : 2 pièces (${r.panier['15-0']})`);
-t(/Retiré/.test(r.dit) && /Pain/.test(r.dit), `la relecture dit aussi ce qui a été retiré : « ${r.dit.slice(0, 140)} »`);
-t(/1 casier de 33 Export/.test(r.dit) && !/12 33 Export/.test(r.dit), 'la relecture redit le contenant : « 1 casier de 33 Export », pas « 12 33 Export »');
-// Le serveur en panne : le téléphone comprend seul, la commande passe.
+// Le serveur en panne : ce qui a été compris reste, rien ne casse.
 reponse = { ok: false, status: 502 };
-r = await dire('mets deux pains, enlève un pain');
-t(r.panier['7-0'] === 1 && /Pain/.test(r.dit), `serveur en panne : le téléphone comprend seul (1 pain) — « ${r.dit.slice(0, 60)} »`);
-// Le serveur répond sans rien comprendre : le téléphone aussi reprend.
-reponse = { ok: true, lignes: [], inconnus: [] };
-r = await dire('non pas trois coca, quatre coca');
-t(r.panier['1-1'] === 4, `serveur sans réponse utile : le téléphone corrige seul (4 Coca)`);
+r = await dire('mets deux pains et le machin bizarre');
+t(r.panier['7-0'] === 2 && /Pain/.test(r.dit) && /machin bizarre/i.test(r.dit), `serveur en panne : les 2 pains restent, « machin bizarre » est dit pas trouvé — « ${r.dit.slice(0, 80)} »`);
 t(!errs.length, `aucune erreur JavaScript (${errs.slice(0, 2).join(' / ')})`);
 await b.close(); s.close();
 fin();
