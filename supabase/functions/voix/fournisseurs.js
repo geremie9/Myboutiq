@@ -167,7 +167,7 @@ export async function comprendre(cle, texte, cat, { delai = 6000, modeles = MODE
   const C = catalogue(cat);
   if (!C.length) return { lignes: [], inconnus: [], modele: null };
   const corps = (modele) => JSON.stringify({
-    model: modele, temperature: 0, max_tokens: 400, response_format: { type: 'json_object' },
+    model: modele, temperature: 0, max_tokens: 700,   // 24.47 — plus de champs par ligne : « 3 coca 2 sprite 1 nido… » ne doit pas être coupé response_format: { type: 'json_object' },
     messages: [{ role: 'system', content: CONSIGNE }, { role: 'user', content: 'Catalogue :\n' + catalogueTexte(C) + '\n\nLe client a dit : « ' + propre(texte, 300) + ' »' }],
   });
   let dernier = 'aucun-modele';
