@@ -166,6 +166,59 @@ const CONSIGNE = 'Tu aides la caisse d\'une boutique au Cameroun. On te donne le
   + 'Les « euh », « hmm », « oooh », « voilà » ne sont rien. La phrase peut être dans le désordre (« sucre deux kilos et pain un ») ou avoir perdu des mots (« pain sucre deux kilos »). '
   + 'Dictée à voix basse : un mot peut être déformé (« pin » pour « pain ») ; prends l\'article du catalogue qui sonne pareil s\'il n\'y a pas de doute.';
 
+// ═══════════════════════════════════════════════════════════════════
+//  ⭐ 24.51 — CLAUDE HAIKU COMPREND D'ABORD (le patron, 28/11 : « est-ce
+//  qu'une autre intelligence artificielle, même Claude, donnerait plus de
+//  fiabilité à la voix ? » — puis « go ajoute Claude Haiku »).
+//  Il ne remplace que la COMPRÉHENSION (l'entendre reste Whisper ou le
+//  téléphone : Claude lit du texte, il n'écoute pas). Les mêmes garde-fous :
+//  la même consigne, le catalogue de LA boutique, et tout ce qu'il rend
+//  repasse par lignesValides. La sortie structurée (json_schema) garantit
+//  un JSON lisible ; effort « low » : une commande de comptoir n'a pas
+//  besoin de réfléchir longtemps, et une vente n'attend pas.
+//  Prix (novembre 2026) : 0,10 $ / 0,50 $ le million de jetons, soit
+//  ≈ 0,2 F pour un catalogue de 200 articles — moins que Llama chez Groq.
+//  Le client Anthropic est donné par index.ts : ce fichier reste sans
+//  dépendance (il sert aussi au comparateur et au banc).
+// ═══════════════════════════════════════════════════════════════════
+export const MODELE_CLAUDE = 'claude-haiku-5-5';
+const OU_NUL = (t) => ({ anyOf: [t, { type: 'null' }] });
+export const SCHEMA_LIGNES = {
+  type: 'object',
+  properties: {
+    lignes: { type: 'array', items: { type: 'object', properties: {
+      id: { type: 'string' },
+      sorte: OU_NUL({ type: 'string' }),
+      action: { type: 'string', enum: ACTIONS },
+      qte: OU_NUL({ type: 'number' }),
+      unite: OU_NUL({ type: 'string', enum: UNITES }),
+      contenant: { type: 'boolean' },
+      montant: OU_NUL({ type: 'number' }),
+    }, required: ['id', 'sorte', 'action', 'qte', 'unite', 'contenant', 'montant'], additionalProperties: false } },
+    inconnus: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['lignes', 'inconnus'],
+  additionalProperties: false,
+};
+export async function comprendreClaude(client, texte, cat, { delai = 3500, modele = MODELE_CLAUDE } = {}) {
+  if (!client) throw new Error('cle-absente');
+  const C = catalogue(cat);
+  if (!C.length) return { lignes: [], inconnus: [], modele: null };
+  const r = await client.messages.create({
+    model: modele,
+    max_tokens: 2000,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA_LIGNES } },
+    system: CONSIGNE,
+    messages: [{ role: 'user', content: 'Catalogue :\n' + catalogueTexte(C) + '\n\nLe client a dit : « ' + propre(texte, 300) + ' »' }],
+  }, { timeout: delai, maxRetries: 0 });
+  // Un refus ou une réponse coupée : Llama prend le relais (index.ts).
+  if (!r || r.stop_reason === 'refusal' || r.stop_reason === 'max_tokens') throw new Error('claude-' + (r ? r.stop_reason : 'vide'));
+  let brut = {};
+  const t = (r.content || []).find((b) => b && b.type === 'text');
+  try { brut = JSON.parse(t ? String(t.text || '{}') : '{}'); } catch { brut = {}; }
+  return { ...lignesValides(brut, C), modele };
+}
+
 export async function comprendre(cle, texte, cat, { delai = 6000, modeles = MODELES_COMPRENDRE } = {}) {
   if (!cle) throw new Error('cle-absente');
   const C = catalogue(cat);

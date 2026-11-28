@@ -143,5 +143,47 @@ const env2 = JSON.parse(reseau.find(x => x.url.includes('/chat/completions')).i.
 t(/2 \| 33 Export \(se vend aussi par casier de 12\)/.test(env2.messages[1].content) && !/<script>/.test(env2.messages[1].content), 'le modèle sait que la 33 se vend par casier de 12');
 t(/remplacer/.test(env2.messages[0].content) && /enlever/.test(env2.messages[0].content), 'la consigne explique enlever et remplacer');
 t(/oh pardon, deux kilos/.test(env2.messages[0].content) && /pin/.test(env2.messages[0].content), 'la consigne explique « oh pardon, deux kilos » et la voix basse (« pin » pour « pain »)');
+// ── 24.51 — Claude Haiku comprend d'abord, Llama en secours ──
+const CL = globalThis.__claude = { appels: [], clients: [], reponse: null, panne: null };
+const repClaude = (o, stop = 'end_turn') => ({ id: 'msg_x', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: stop, content: [{ type: 'text', text: JSON.stringify(o) }] });
+ENV.VOIX_CLE_ANTHROPIC = 'CLE-ANTHROPIC-SECRETE';
+CL.reponse = repClaude({ lignes: [
+  { id: '12', sorte: null, action: 'remplacer', qte: 2, unite: 'kg', contenant: false, montant: null },
+  { id: '999', sorte: null, action: 'ajouter', qte: 1, unite: null, contenant: false, montant: null },
+  { id: '2', sorte: null, action: 'ajouter', qte: 1, unite: null, contenant: true, montant: null },
+], inconnus: ['mutzig'] });
+reseau.length = 0;
+r = await comp({ code: 'MARI0001', pin: '4321', texte: 'un kilo de sucre oh pardon deux kilos, un casier de 33 et une mutzig', articles: CAT2 });
+const ap = CL.appels[0] || {}, cb = ap.corps || {};
+t(r.s === 200 && r.j.modele === 'claude-haiku-5-5' && !reseau.some(x => x.url.includes('/chat/completions')), `avec sa clé, Claude Haiku comprend d'abord ; Llama n'est pas appelé (${r.j.modele})`);
+t(cb.model === 'claude-haiku-5-5' && cb.output_config && cb.output_config.effort === 'low' && cb.output_config.format && cb.output_config.format.type === 'json_schema' && /lignes/.test(JSON.stringify(cb.output_config.format.schema)),
+  'la requête : Claude Haiku 5.5, effort « low », réponse JSON imposée par un schéma');
+t(/caisse d'une boutique/.test(cb.system) && /oh pardon, deux kilos/.test(cb.system) && /12 \| Sucre/.test(cb.messages[0].content) && /2 \| 33 Export \(se vend aussi par casier de 12\)/.test(cb.messages[0].content), 'la même consigne et le catalogue de LA boutique (avec ses contenants)');
+t(ap.opts && ap.opts.timeout === 3500 && ap.opts.maxRetries === 0 && CL.clients.some(c => c.apiKey === 'CLE-ANTHROPIC-SECRETE' && c.maxRetries === 0), '3,5 s au plus, sans nouvel essai : le secours a encore le temps dans les 6 s du téléphone');
+const L3 = r.j.lignes || [];
+t(L3.length === 2 && L3[0].action === 'remplacer' && L3[0].qte === 2 && L3[0].unite === 'kg' && L3[1].contenant === true && !L3.some(x => x.id === '999'), `ses lignes sont revérifiées comme celles de Llama : un numéro hors catalogue est jeté (${JSON.stringify(L3)})`);
+t(JSON.stringify(r.j.inconnus) === '["mutzig"]' && !JSON.stringify(r.j).includes('SECRETE'), 'ce qui n\'est pas au catalogue revient en « inconnus » ; la clé ne revient jamais au téléphone');
+// Claude en panne, ou qui refuse, ou coupé : Llama prend le relais.
+chat = { lignes: [{ id: '7', qte: 1 }], inconnus: [] };
+for (const [lib, prep] of [['en panne (529)', () => { CL.panne = 529; }], ['qui refuse', () => { CL.panne = null; CL.reponse = repClaude({ lignes: [], inconnus: [] }, 'refusal'); }], ['coupé (max_tokens)', () => { CL.reponse = repClaude({ lignes: [], inconnus: [] }, 'max_tokens'); }]]) {
+  prep(); reseau.length = 0;
+  r = await comp({ code: 'MARI0001', pin: '4321', texte: 'un pain', articles: CAT2 });
+  const ch2 = reseau.find(x => x.url.includes('/chat/completions'));
+  t(r.s === 200 && r.j.lignes.length === 1 && r.j.lignes[0].id === '7' && ch2 && JSON.parse(ch2.i.body).model === 'llama-3.3-70b-versatile', `Claude ${lib} : Llama prend le relais, la commande passe (${r.j.modele})`);
+}
+// Claude répond sans rien trouver : c'est une réponse, pas une panne.
+CL.panne = null; CL.reponse = repClaude({ lignes: [], inconnus: ['truc'] }); reseau.length = 0;
+r = await comp({ code: 'MARI0001', pin: '4321', texte: 'le truc', articles: CAT2 });
+t(r.s === 200 && r.j.lignes.length === 0 && JSON.stringify(r.j.inconnus) === '["truc"]' && !reseau.some(x => x.url.includes('/chat/completions')), 'Claude répond « pas trouvé » : on le croit, Llama n\'est pas payé en plus');
+// Claude seul (sans clé Groq) en panne : « service », le téléphone garde ce qu'il a compris.
+const gq = ENV.VOIX_CLE_GROQ; delete ENV.VOIX_CLE_GROQ; BASE.cles.length = 0; Date.now = () => _vrai() + 20 * 60e3;
+CL.panne = 500;
+r = await comp({ code: 'MARI0001', pin: '4321', texte: 'un pain', articles: CAT2 });
+t(r.s === 502 && r.j.motif === 'service', 'Claude seul, en panne : « service » (502), le téléphone garde ce qu\'il a compris');
+// Aucune clé : fermé.
+delete ENV.VOIX_CLE_ANTHROPIC; CL.panne = null;
+r = await comp({ code: 'MARI0001', pin: '4321', texte: 'un pain', articles: CAT2 });
+t(r.s === 503 && r.j.motif === 'ferme', 'ni clé Anthropic ni clé Groq : « fermé »');
+Date.now = _vrai; if (gq) ENV.VOIX_CLE_GROQ = gq;
 console.log(`voix : ${ok} ✅ · ${ko} ❌`);
 process.exit(ko ? 1 : 0);

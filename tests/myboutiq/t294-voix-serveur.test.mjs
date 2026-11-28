@@ -12,11 +12,14 @@ import { RACINE, ICI } from './lib.mjs';
 const D = path.join(RACINE, 'supabase/functions/voix');
 const F = fs.mkdtempSync(path.join(os.tmpdir(), 'myboutiq-voix-'));
 fs.copyFileSync(path.join(D, 'fournisseurs.js'), path.join(F, 'fournisseurs.js'));
-for (const f of ['faux-supa.mjs', 'scenario.mjs']) fs.copyFileSync(path.join(ICI, 'voix', f), path.join(F, f));
+for (const f of ['faux-supa.mjs', 'faux-anthropic.mjs', 'scenario.mjs']) fs.copyFileSync(path.join(ICI, 'voix', f), path.join(F, f));
 const src = fs.readFileSync(path.join(D, 'index.ts'), 'utf8');
 const imp = "import { createClient } from 'jsr:@supabase/supabase-js@2';";
 if (!src.includes(imp)) { console.log('❌ import supabase-js introuvable dans voix/index.ts'); process.exit(1); }
-fs.writeFileSync(path.join(F, 'index.ts'), src.replace(imp, "import { createClient } from './faux-supa.mjs';"));
+// 24.51 — le SDK Anthropic (Claude Haiku) remplacé par un faux qui note les appels.
+const impA = "import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';";
+if (!src.includes(impA)) { console.log('❌ import du SDK Anthropic introuvable dans voix/index.ts'); process.exit(1); }
+fs.writeFileSync(path.join(F, 'index.ts'), src.replace(imp, "import { createClient } from './faux-supa.mjs';").replace(impA, "import Anthropic from './faux-anthropic.mjs';"));
 const r = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', 'scenario.mjs'], { encoding: 'utf8', cwd: F });
 process.stdout.write((r.stdout || '') + (r.stderr || ''));
 fs.rmSync(F, { recursive: true, force: true });

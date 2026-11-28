@@ -17,7 +17,10 @@
 //  Seule la durée est comptée (voix_compter), pour l'usage raisonnable.
 // ═══════════════════════════════════════════════════════════════════
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { transcrire, FOURNISSEURS, comprendre, MODELES_COMPRENDRE } from './fournisseurs.js';
+import { transcrire, FOURNISSEURS, comprendre, MODELES_COMPRENDRE, comprendreClaude, MODELE_CLAUDE } from './fournisseurs.js';
+// 24.51 — Claude Haiku comprend d'abord ; version fixée (une mise à jour du
+// SDK ne doit pas changer la caisse sans passer par le banc).
+import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   { auth: { persistSession: false, autoRefreshToken: false } });
@@ -58,6 +61,13 @@ async function ordre() {
   return l.filter(n => cle(n));
 }
 
+// Le client Claude, refait seulement si la clé change (relue toutes les 5 min).
+let _claude: Anthropic | null = null, _claudeCle = '';
+function clientClaude(k: string) {
+  if (!_claude || _claudeCle !== k) { _claude = new Anthropic({ apiKey: k, maxRetries: 0 }); _claudeCle = k; }
+  return _claude;
+}
+
 async function compteDe(req: Request) {
   const jeton = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!jeton || jeton.split('.').length !== 3) return null;
@@ -85,17 +95,30 @@ Deno.serve(async (req: Request) => {
         const a = await autoriser(req, String(c.code || ''), String(c.pin || ''));
         if (!a.ok) return rep({ ok: false, motif: a.motif }, a.motif === 'abonnement' || a.motif === 'quota' ? 402 : 403);
         await lireCles();
-        const k = cle('groq');
-        if (!k) return rep({ ok: false, motif: 'ferme' }, 503);
+        // 24.51 — Claude Haiku d'abord s'il a sa clé (VOIX_CLE_ANTHROPIC, ou la
+        // ligne « anthropic » de voix_cles) ; Llama chez Groq en secours. Les
+        // deux tiennent dans les 6 s du téléphone : 3,5 s pour Claude, 2 s
+        // pour le secours (Groq répond d'habitude en moins d'une seconde).
+        const kA = cle('anthropic'), kG = cle('groq');
+        if (!kA && !kG) return rep({ ok: false, motif: 'ferme' }, 503);
         const texte = String(c.texte || '').slice(0, 300).trim();
         if (!texte) return rep({ ok: false, motif: 'texte' }, 400);
-        const mod = (Deno.env.get('VOIX_MODELE_COMPRENDRE') || '').split(',').map(x => x.trim()).filter(Boolean);
-        try {
-          const r = await comprendre(k, texte, c.articles, { delai: 6000, modeles: mod.length ? mod : MODELES_COMPRENDRE });
-          return rep({ ok: true, lignes: r.lignes, inconnus: r.inconnus });
-        } catch (e) {
-          return rep({ ok: false, motif: 'service', detail: String((e as Error).message || e).slice(0, 40) }, 502);
+        let r: { lignes: unknown[]; inconnus: string[]; modele: string | null } | null = null, dernier = '';
+        if (kA) {
+          try {
+            r = await comprendreClaude(clientClaude(kA), texte, c.articles, { delai: 3500, modele: Deno.env.get('VOIX_MODELE_CLAUDE') || MODELE_CLAUDE });
+          } catch (e) {
+            dernier = e instanceof Anthropic.APIError ? ('claude-http-' + e.status) : String((e as Error).message || e);
+          }
         }
+        if (!r && kG) {
+          const mod = (Deno.env.get('VOIX_MODELE_COMPRENDRE') || '').split(',').map(x => x.trim()).filter(Boolean);
+          try {
+            r = await comprendre(kG, texte, c.articles, { delai: kA ? 2000 : 6000, modeles: mod.length ? mod : MODELES_COMPRENDRE });
+          } catch (e) { dernier = String((e as Error).message || e); }
+        }
+        if (!r) return rep({ ok: false, motif: 'service', detail: dernier.slice(0, 40) }, 502);
+        return rep({ ok: true, lignes: r.lignes, inconnus: r.inconnus, modele: r.modele });
       }
       if (c.action !== 'etat') return rep({ ok: false, motif: 'action' }, 400);
       const a = await autoriser(req, String(c.code || ''), String(c.pin || ''));
