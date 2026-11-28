@@ -2164,6 +2164,9 @@ body.avec-bil .mcont{padding-bottom:214px}
    (:has ignoré par un vieux navigateur : la règle saute, rien ne casse.) */
 body:has(#annul-chip.show) .micp{bottom:148px}
 .micp.ecoute{background:#E11D48;color:#fff;animation:micEcoute 1.1s ease-in-out infinite}
+/* 24.51 — mains libres : vert, il écoute « Caisse » */
+.micp.mainslibres{background:#059669;color:#fff;animation:micML 1.8s ease-in-out infinite}
+@keyframes micML{0%,100%{box-shadow:0 0 0 0 rgba(5,150,105,.5),0 8px 22px rgba(0,0,0,.32)}50%{box-shadow:0 0 0 12px rgba(5,150,105,0),0 8px 22px rgba(0,0,0,.32)}}
 @keyframes micEcoute{0%,100%{box-shadow:0 0 0 0 rgba(225,29,72,.55),0 8px 22px rgba(0,0,0,.32)}50%{box-shadow:0 0 0 14px rgba(225,29,72,0),0 8px 22px rgba(0,0,0,.32)}}
 /* ── ⚠️ « AU MOMENT D'ENCAISSEMENT, ENTRE L'ARTICLE, SON PRIX TOTAL ET LE
    MOT ENCAISSÉ, IL Y A UNE LIGNE NOIRE QUI PEUT PERTURBER LA VENTE SI ON
@@ -8219,7 +8222,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.50'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.51'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -36561,7 +36564,8 @@ function _sansRepetition(q){
   }
   return String(q||'');
 }
-function _voixTraiterTexte(q){
+function _voixTraiterTexte(q,o){
+    var _ml=!!(o&&o.mainsLibres);
     try{_micPouceFin();}catch(e){}
     if(!q)return;
     q=_sansRepetition(q);
@@ -36587,7 +36591,11 @@ function _voixTraiterTexte(q){
     // l'a été est déjà au panier et n'y repart pas.
     var _prixDit=!!(R.prix&&R.prix.length);   // 24.19 — « pour 500 de savon » : compris, le prix va être dit
     var reste=R.absents.length?R.absents.join(', '):((R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length))?'':q);
-    if(reste&&voixProDispo()){
+    // 24.51 — en mains libres, le serveur seulement si quelque chose a été
+    // compris (une conversation qui contient « caisse » ne coûte rien), et
+    // six fois par minute au plus.
+    var _compris=!!(R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length));
+    if(reste&&voixProDispo()&&(!_ml||(_compris&&_mlServeurOk()))){
       _voixComprendre(reste).then(function(d){
         if(d&&d.lignes&&d.lignes.length){R.absents=[];_voixAppliquer(d.lignes,R);(d.inconnus||[]).forEach(function(x){R.absents.push(x);});}
         if(R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length)){dire(R);return;}
@@ -36597,6 +36605,8 @@ function _voixTraiterTexte(q){
       return;
     }
     if(R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length)){dire(R);return;}
+    // En mains libres, rien de compris : on ne touche pas à l'écran.
+    if(_ml){showToast('🎤 ?');return;}
     // Rien de sûr (« un savon » quand il y en a trois) : la recherche, sans
     // les petits mots ni la quantité — la grille montre les savons, il touche.
     var mots=_ecNorm(q).split(' ').filter(function(w){return w&&!_EC_VIDES[w]&&!_NB_DITS[w]&&!/^\d+$/.test(w)&&!/^(donne|moi|veux|voudrais|mets|ajoute|stp|svp)$/.test(w);});
@@ -36775,10 +36785,17 @@ function _micPouceDebut(){
 function _micPouceFin(){
   clearTimeout(_micPouceT);_micPouceT=null;
   var b=_micPouceBouton();if(b)b.classList.remove('ecoute');
-  var tx=document.getElementById('mic-pouce-t');if(tx)tx.textContent=(lang==='fr'?'Parle':'Speak');
+  var tx=document.getElementById('mic-pouce-t');if(tx)tx.textContent=_micPouceMot();
 }
+function _micPouceMot(){
+  try{if(ecouteContinue&&_ec.mainsLibres)return lang==='fr'?'Caisse…':'Till…';}catch(e){}
+  return lang==='fr'?'Parle':'Speak';
+}
+var _micPouceLong=false,_micPouceChrono=null;
 function micPouce(){
   if(!dicteeCommandesPermise())return;   // 24.27 — en phase de test : le patron seul
+  if(_micPouceLong){_micPouceLong=false;return;}          // l'appui long a déjà agi
+  if(ecouteContinue&&_ec.mainsLibres){arreterEcouteContinue();return;}   // 24.51 — une tape l'arrête
   var b=_micPouceBouton();
   if(b&&b.classList.contains('ecoute')){
     try{voixProArreter();}catch(e){}
@@ -36790,6 +36807,10 @@ function micPouce(){
   try{if(window.speechSynthesis&&window.speechSynthesis.speaking)window.speechSynthesis.cancel();}catch(e){}
   _micPouceDebut();
   voiceSearch();
+  // 24.51 — les mains libres se découvrent là où il dicte : trois fois.
+  try{var _mv=parseInt(localStorage.getItem('myboutiq_ml_vu')||'0',10)||0;
+    if(_mv<3){localStorage.setItem('myboutiq_ml_vu',String(_mv+1));
+      setTimeout(function(){showToast('🎤 '+(lang==='fr'?'Reste appuyé sur « Parle » : mains libres, dis « Caisse » puis ta commande':'Hold « Speak »: hands-free, say « Till » then your order'));},4500);}}catch(e){}
 }
 function micLongPress(e){
   if(!dicteeCommandesPermise())return;   // 24.27 — en phase de test : le patron seul
@@ -36798,7 +36819,8 @@ function micLongPress(e){
   if(!ecouteContinue)toggleEcouteContinue();
 }
 function majBoutonMic(){
-  try{var _tp=document.getElementById('mic-pouce-t'),_bp=_micPouceBouton();if(_tp&&_bp&&!_bp.classList.contains('ecoute'))_tp.textContent=(lang==='fr'?'Parle':'Speak');}catch(e){}
+  try{var _tp=document.getElementById('mic-pouce-t'),_bp=_micPouceBouton();if(_tp&&_bp&&!_bp.classList.contains('ecoute'))_tp.textContent=_micPouceMot();
+    if(_bp)_bp.classList.toggle('mainslibres',!!(ecouteContinue&&_ec.mainsLibres));}catch(e){}
   var b=document.getElementById('btn-mic');if(!b)return;
   var fr=(lang!=='en');
   b.innerHTML=window.ico(ecouteContinue?'ecoute':'micro',21);
@@ -36812,6 +36834,16 @@ function majBoutonMic(){
         :'Tap to dictate · hold for continuous listening');
 }
 // L'appui long au doigt : même durée que sur les cartes d'articles.
+// 24.51 — l'appui long sur « Parle » allume les mains libres.
+document.addEventListener('DOMContentLoaded',function(){
+  var b=document.getElementById('mic-pouce');if(!b)return;
+  b.addEventListener('touchstart',function(){
+    _micPouceChrono=setTimeout(function(){_micPouceChrono=null;_micPouceLong=true;mainsLibres();},600);
+  },{passive:true});
+  function fini(){if(_micPouceChrono){clearTimeout(_micPouceChrono);_micPouceChrono=null;}}
+  b.addEventListener('touchend',fini);b.addEventListener('touchmove',fini);b.addEventListener('touchcancel',fini);
+  b.addEventListener('contextmenu',function(e){e.preventDefault();});
+});
 document.addEventListener('DOMContentLoaded',function(){
   var b=document.getElementById('btn-mic');if(!b)return;
   b.addEventListener('touchstart',function(){
@@ -37071,14 +37103,21 @@ function _ecSauver(){if(_ecSale){_ecSale=false;try{save();}catch(e){}}}
 // - des fins trop rapprochées (moins de 2 s) : la relance attend de plus en
 //   plus longtemps, au lieu de boucler.
 var _EC_REPRISES=[3000,10000,30000,60000];
-var _ec={pause:false,essai:0,court:0,lance:0,actif:0,minuteur:null,vusRes:{},dernier:{}};
+var _ec={pause:false,essai:0,court:0,lance:0,actif:0,minuteur:null,vusRes:{},dernier:{},mainsLibres:false,local:false,finis:{},arme:0,mlT:null,serveur:[]};
 var ecouteContinue=false,recogContinue=null;
 function _ecCreer(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   var r=new SR();
   r.lang=lang==='fr'?'fr-FR':'en-US';
   r.continuous=true;r.interimResults=true;
-  r.onstart=function(){_ec.vusRes={};};
+  // 24.51 — mains libres : dans le téléphone quand il sait (hors ligne,
+  // gratuit), avec les mots de la boutique et le mot d'appel.
+  _ec.local=false;
+  if(_ec.mainsLibres&&_vLoc&&_vLoc.etat==='available'){
+    try{r.processLocally=true;_ec.local=true;}catch(e){}
+    try{var ph=(_phrasesBoutique()||[]).slice();ph.unshift({phrase:'caisse',boost:5});r.phrases=ph;}catch(e){}
+  }
+  r.onstart=function(){_ec.vusRes={};_ec.finis={};};
   r.onresult=function(e){
     if(r!==recogContinue||!ecouteContinue)return;
     _ec.essai=0;
@@ -37090,6 +37129,12 @@ function _ecCreer(){
       var vus=_ec.vusRes[i]||(_ec.vusRes[i]={});
       ids=ids.filter(function(id){if(vus[id])return false;vus[id]=1;return true;});
       if(ids.length)_ecRemonter(ids);
+    }
+    // 24.51 — mains libres : une phrase FINIE qui contient « Caisse » va au panier.
+    if(_ec.mainsLibres)for(var j=e.resultIndex;j<e.results.length;j++){
+      if(!e.results[j].isFinal||_ec.finis[j])continue;
+      _ec.finis[j]=1;
+      try{_ecMotAppel(String(e.results[j][0].transcript||''));}catch(x){}
     }
   };
   r.onerror=function(ev){
@@ -37110,6 +37155,63 @@ function _ecCreer(){
   };
   return r;
 }
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 24.51 — LES MAINS LIBRES : « CAISSE, DEUX COCA ET UN PAIN »
+//  Le patron, le 28/11 : « et si on ne veut pas de temps en temps lancer la
+//  dictée, écoute continue sans cramer mes tokens ? » — puis « go construire ».
+//  Envoyer le comptoir en continu au service payant coûterait ≈ 0,4 F la
+//  minute (≈ 7 500 F par mois pour 10 h par jour) et y mettrait toutes les
+//  conversations des clients. Ici, rien ne part tant qu'il n'a pas dit le
+//  mot d'appel : l'écoute est celle du téléphone (gratuite, hors ligne quand
+//  il sait), une phrase FINIE qui contient « Caisse » va au panier, compris
+//  sur le téléphone. Le serveur ne voit qu'un mot resté « pas trouvé » dans
+//  une phrase où quelque chose a été compris, six fois par minute au plus.
+//  « Caisse » dit seul arme l'écoute 6 s pour la phrase suivante.
+//  Il s'arrête seul : 2 minutes sans « Caisse », ou l'app passe en fond.
+// ══════════════════════════════════════════════════════════════════
+var _ML_SILENCE=120000,_ML_ARME=6000,_ML_SERVEUR_MIN=6;
+var _ML_MOT=/(?:^|[\s,.!?;:'’-])(?:la\s+)?(?:caisses?|kaisse|k[eèé]s+e?)(?=$|[\s,.!?;:])[\s,.!?;:]*/i;
+function _ecMotAppel(t){
+  var m=t.match(_ML_MOT);
+  if(m){
+    var reste=t.slice(m.index+m[0].length).replace(new RegExp(_ML_MOT.source,'gi'),', ').trim();
+    _ec.arme=0;
+    if(/[a-zà-ÿ0-9]/i.test(reste)){_mlCommande(reste);return;}
+    _ec.arme=Date.now();
+    try{if(navigator.vibrate)navigator.vibrate(30);}catch(e){}
+    showToast('🎤 '+(lang==='fr'?'Je t\'écoute…':'Listening…'));
+    _mlRelancerSilence();
+    return;
+  }
+  if(_ec.arme&&Date.now()-_ec.arme<_ML_ARME){_ec.arme=0;_mlCommande(t);}
+}
+function _mlCommande(q){
+  _mlRelancerSilence();
+  _voixTraiterTexte(q,{mainsLibres:true});
+}
+function _mlRelancerSilence(){
+  clearTimeout(_ec.mlT);
+  _ec.mlT=setTimeout(function(){
+    if(!ecouteContinue||!_ec.mainsLibres)return;
+    arreterEcouteContinue(true);
+    showToast('🎤 '+(lang==='fr'?'Mains libres arrêté : 2 minutes sans « Caisse »':'Hands-free off: 2 minutes without « Till »'));
+  },_ML_SILENCE);
+}
+// Six appels au serveur par minute au plus, en mains libres.
+function _mlServeurOk(){
+  var t=Date.now();_ec.serveur=(_ec.serveur||[]).filter(function(x){return t-x<60000;});
+  if(_ec.serveur.length>=_ML_SERVEUR_MIN)return false;
+  _ec.serveur.push(t);return true;
+}
+function mainsLibres(){
+  if(!dicteeCommandesPermise())return;
+  if(!_SRclasse()){showToast(t('microIndispo'));return;}
+  if(ecouteContinue){if(_ec.mainsLibres){arreterEcouteContinue();return;}arreterEcouteContinue(true);}
+  // La voix du téléphone se prépare la première fois (comme la dictée gratuite).
+  var go=function(){toggleEcouteContinue(true);};
+  if(!_vLoc.etat&&typeof _SRclasse().available==='function'&&_vLocMarque()!=='casse'){voixLocaleEtat().then(go,go);return;}
+  go();
+}
 function _ecDemarrer(){
   _ec.minuteur=null;
   if(!ecouteContinue||_ec.pause||!recogContinue)return;
@@ -37118,7 +37220,7 @@ function _ecDemarrer(){
 }
 function _ecRelancer(){
   clearTimeout(_ec.minuteur);_ec.minuteur=null;
-  if(navigator.onLine===false){_ecPause();return;}
+  if(navigator.onLine===false&&!_ec.local){_ecPause();return;}
   var dure=Date.now()-(_ec.lance||0);
   if(dure>10000)_ec.essai=0;
   _ec.court=dure<2000?(_ec.court+1):0;
@@ -37154,14 +37256,17 @@ function _ecReprendre(){
 window.addEventListener('online',function(){
   if(ecouteContinue&&_ec.pause){clearTimeout(_ec.minuteur);_ec.essai=0;_ecReprendre();}
 });
-window.addEventListener('offline',function(){if(ecouteContinue&&!_ec.pause)_ecPause();});
+window.addEventListener('offline',function(){if(ecouteContinue&&!_ec.pause&&!_ec.local)_ecPause();});
 // L'app passe en arrière-plan : on range le temps d'écoute tant qu'on peut.
 document.addEventListener('visibilitychange',function(){
-  if(document.hidden&&ecouteContinue){_ecCompterTemps();_ecSauver();}
+  if(document.hidden&&ecouteContinue){_ecCompterTemps();_ecSauver();
+    // 24.51 — l'app en fond, l'écran éteint : on n'écoute plus le comptoir.
+    if(_ec.mainsLibres)arreterEcouteContinue(true);}
 });
-function toggleEcouteContinue(){
+function toggleEcouteContinue(mains){
   if(!('SpeechRecognition'in window||'webkitSpeechRecognition'in window)){showToast(t('microIndispo'));return;}
   if(ecouteContinue){arreterEcouteContinue();return;}
+  _ec.mainsLibres=(mains===true);
   if(recogContinue){var _v=recogContinue;recogContinue=null;try{_v.abort();}catch(e){}}
   recogContinue=_ecCreer();
   ecouteContinue=true;
@@ -37169,22 +37274,28 @@ function toggleEcouteContinue(){
   clearTimeout(_ec.minuteur);_ec.minuteur=null;
   _ecStats('s',1);_ecSauver();
   var b=document.getElementById('btn-mic');if(b)b.classList.add('on');
-  if(navigator.onLine===false){_ecPause();return;}
+  if(navigator.onLine===false&&!_ec.local){_ecPause();return;}
   _ecDemarrer();
   _ecEtat();
   try{majBoutonMic();}catch(e){}
-  showToast(lang==='fr'?'Écoute en continu : dis un nom d\'article':'Continuous listening: say an item name');
+  if(_ec.mainsLibres){
+    _ec.arme=0;_ec.serveur=[];_mlRelancerSilence();
+    showToast('🎤 '+(lang==='fr'?'Mains libres : dis « Caisse » puis ta commande':'Hands-free: say « Till » then your order'));
+  }
+  else showToast(lang==='fr'?'Écoute en continu : dis un nom d\'article':'Continuous listening: say an item name');
 }
 function arreterEcouteContinue(silencieux){
   _ecCompterTemps();
   ecouteContinue=false;
+  var _etaitML=_ec.mainsLibres;_ec.mainsLibres=false;_ec.arme=0;clearTimeout(_ec.mlT);_ec.mlT=null;
+  try{var _bp=_micPouceBouton();if(_bp)_bp.classList.remove('mainslibres');var _tp=document.getElementById('mic-pouce-t');if(_tp&&!(_bp&&_bp.classList.contains('ecoute')))_tp.textContent=_micPouceMot();}catch(e){}
   clearTimeout(_ec.minuteur);_ec.minuteur=null;_ec.pause=false;_ec.actif=0;
   if(recogContinue){var r=recogContinue;recogContinue=null;try{r.stop();}catch(e){}}
   _ecSauver();
   var b=document.getElementById('btn-mic');if(b)b.classList.remove('on','pause');
   _ecEtat();
   try{majBoutonMic();}catch(e){}
-  if(silencieux!==true)showToast(lang==='fr'?'Écoute en continu arrêtée':'Continuous listening off');
+  if(silencieux!==true)showToast(_etaitML?(lang==='fr'?'Mains libres arrêté':'Hands-free off'):(lang==='fr'?'Écoute en continu arrêtée':'Continuous listening off'));
 }
 // ═══════════════════════════════════════════
 // V9 EXTENSIONS
