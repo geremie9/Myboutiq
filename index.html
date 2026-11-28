@@ -2258,6 +2258,14 @@ body:has(#annul-chip.show) .micp{bottom:148px}
 @keyframes pitVoix{0%{background:#FDE68A;box-shadow:inset 0 0 0 3px #F59E0B}100%{background:transparent;box-shadow:none}}
 .pan-annul{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 36px);min-height:50px;margin:2px 18px 10px;box-sizing:border-box;border:2px solid var(--O);background:#FFF7ED;color:var(--O);border-radius:14px;font-weight:800;font-size:16px;font-family:inherit;cursor:pointer}
 .pan-annul[hidden]{display:none}
+/* 24.50 — les paniers mis de côté : une pastille de couleur et un numéro par client */
+.cote-bar{position:fixed;bottom:160px;left:50%;transform:translateX(-50%);width:calc(100% - 30px);max-width:400px;z-index:59;display:flex;gap:8px;align-items:center;overflow-x:auto;background:var(--W,#fff);border-radius:18px;padding:8px 10px;box-shadow:0 6px 22px rgba(0,0,0,.16);box-sizing:border-box}
+.cote-bar[hidden]{display:none}
+.cote-i{display:grid;place-items:center;color:var(--M);flex:none}
+.cote-pa{display:flex;align-items:center;gap:7px;flex:none;border:none;border-radius:14px;padding:6px 12px 6px 6px;min-height:46px;color:#fff;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer}
+.cote-n{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.28);display:grid;place-items:center;font-size:18px}
+.cote-ech{display:flex;gap:8px;overflow-x:auto;margin:0 0 8px}
+.bcote{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:#EFF6FF;color:#1D4ED8;border:2px solid #93C5FD;border-radius:14px;padding:11px;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer;margin-bottom:8px}
 .pan-annul b{background:var(--O);color:#fff;border-radius:10px;padding:1px 8px;font-size:13px}
 .piemo{font-size:32px;flex-shrink:0}.piemo-img{width:38px;height:38px;object-fit:cover;border-radius:9px;flex-shrink:0;box-shadow:0 2px 5px rgba(0,0,0,.1)}.piinf{flex:1}
 .pinm{font-size:13px;font-weight:700;color:var(--T)}.piun{font-size:11px;color:var(--M);font-weight:600}.pisub{font-size:13px;font-weight:800;color:var(--B)}
@@ -5214,6 +5222,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
        Maintenant le vert se remplit tout seul (`eclairArmer`) : la vente se
        ferme au compte juste sans autre touche. Les billets au-dessus de la
        barre (#fbil) ferment la vente avec la monnaie : deux touches. -->
+  <div class="cote-bar" id="cote-bar" hidden></div>
   <div class="fcart hide" id="fcart">
     <div class="fbil" id="fbil"></div>
     <button class="cpill" onclick="ouvrirPanier()">
@@ -5755,6 +5764,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
       </div>
       <div class="trow"><span class="tlbl" id="lbl-total">TOTAL</span><span class="tamt" id="pan-tot">0</span></div>
       <button class="bpay" id="btn-pay" onclick="procederPmt()">✅ <span id="lbl-payer">PAYER</span></button>
+      <div id="pan-cote"></div>
       <button class="bvid" id="btn-vid" onclick="viderPanier()">🗑️ <span id="lbl-vider">Vider</span></button>
     </div>
   </div>
@@ -8209,7 +8219,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.49'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.50'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -9468,6 +9478,8 @@ function fmt(n){var s=DB&&DB.cfg?DB.cfg.s:'F';return (/^(\$|US\$|£|₦)$/.test(
 // Samsung) et devenaient des carrés vides sur les vieux Android. Celles-ci
 // sont dans le fichier : même visage partout, hors ligne compris.
 var _ICO={poubelle:'<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7"/><path d="M10 11v6M14 11v6"/>',rupture:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/><path d="M3 3l18 18"/>',portefeuille:'<path d="M3 7h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/><path d="M3 7l12-4v4"/><circle cx="16.5" cy="13.5" r="1.2"/>',cadenas:'<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',crayon:'<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',lune:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',soleil:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',recu:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',cloche:'<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9"/><path d="M10 19a2 2 0 0 0 4 0"/>',reglages:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',sortir:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',plus:'<path d="M12 5v14M5 12h14"/>',retour:'<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>',caisse:'<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 2-1.5L21.5 8H6"/>',stock:'<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>',rapports:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>',clients:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.2A6.5 6.5 0 0 1 21.5 20"/>',micro:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/>',ecoute:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M2 9v3M22 9v3"/>',chercher:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/>',billet:'<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',annonce:'<path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/>',alerte:'<path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5"/><path d="M12 17.5h.01"/>',horsligne:'<path d="M2 8.8a15 15 0 0 1 4.2-2.6M9.5 5.2A15 15 0 0 1 22 8.8"/><path d="M5 12.6a10 10 0 0 1 3.3-2.1M14 10.2a10 10 0 0 1 5 2.4"/><path d="M8.5 16.4a5 5 0 0 1 7 0"/><path d="M12 20h.01"/><path d="M3 3l18 18"/>',doigt:'<path d="M9 11V5a2 2 0 0 1 4 0v5"/><path d="M13 10.5V9a2 2 0 0 1 4 0v3"/><path d="M17 11.5a2 2 0 0 1 4 0V15a6 6 0 0 1-6 6h-2a6 6 0 0 1-4.8-2.4L5 15.5a1.8 1.8 0 0 1 2.8-2.2L9 14.5"/>',telecharger:'<path d="M12 3v12"/><path d="M7 10.5l5 5 5-5"/><path d="M5 20h14"/>',valider:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',appareil:'<path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',entree:'<path d="M12 3v10"/><path d="M8 9l4 4 4-4"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>',sortie:'<path d="M12 14V4"/><path d="M8 8l4-4 4 4"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/>',envoyer:'<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>',piece:'<path d="M5 9h14M5 15h14M10 4l-2 16M16 4l-2 16"/>',balance:'<path d="M12 3v18M7 21h10"/><path d="M5 7h14"/><path d="M5 7l-3 7a3 3 0 0 0 6 0z"/><path d="M19 7l-3 7a3 3 0 0 0 6 0z"/>',goutte:'<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',muet:'<path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>'};
+// 24.50 — « mettre de côté » : un panier et le signe pause.
+_ICO.cote='<path d="M2.5 4h2.4l2.2 10.6a2 2 0 0 0 2 1.6h6.4"/><circle cx="9" cy="20" r="1.3"/><path d="M14.5 5.5v6M18.5 5.5v6"/>';
 function ico(k,t){t=t||20;return '<svg class="ic" viewBox="0 0 24 24" width="'+t+'" height="'+t+'" aria-hidden="true">'+(_ICO[k]||'')+'</svg>';}
 function escH(s){return String(s==null?'':s).replace(/[&<>"'`]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c];});}
 // Une valeur posée comme CHAÎNE JS dans un attribut (onerror="…'x'…") :
@@ -23268,6 +23280,7 @@ function updatePUI(pid){
   if(card)card.classList.toggle('sel',pq>0);
   var fc=document.getElementById('fcart');
   try{_guidePanier();}catch(e){}
+  try{setTimeout(majCote,0);}catch(e){}
   if(nb>0){fc.classList.remove('hide');document.getElementById('cc').textContent=fmtQ(nb);
     // Les contenants d'abord quand il y en a : c'est le chiffre de la vente
     // en gros. Sans contenant, le compte de pièces, comme avant.
@@ -23347,6 +23360,7 @@ function retirerMontantLibre(id){
 }
 function ouvrirPanier(){
   var l=document.getElementById('pan-lst');l.innerHTML='';var has=false;
+  try{majCote();}catch(x){}
   try{var _ba=document.getElementById('pan-annul');if(_ba){var _nA=_voixPile.length;_ba.hidden=!_nA;
     if(_nA)_ba.innerHTML=ico('retour',18)+'<span>'+(lang==='fr'?'Annuler ce que j\'ai dit':'Undo what I said')+'</span>'+(_nA>1?'<b>'+_nA+'</b>':'');}}catch(x){}
   Object.entries(panier).forEach(function(e){var key=e[0],qty=e[1];if(!qty)return;var parts=key.split('-');var pid=parts[0],vid=parts[1];var p=DB.articles.find(function(x){return x.id==pid;});if(!p)return;var v=vid&&vid!=='0'?p.vr.find(function(x){return x.id==vid;}):null;has=true;var px=v?v.px:p.px;
@@ -24692,7 +24706,7 @@ function encaisser(){
   }
   DB.ventes.push({id:genVenteId(),total,ben,lignes,h,date:new Date().toLocaleDateString('fr-FR'),annulee:false,paiement:paiement});
   save();dernierRecu={boutique:DB.cfg.nom,lignes,total,h,date:new Date().toLocaleDateString('fr-FR'),paiement:paiement};
-  try{_voixPile=[];_voixNeuf=null;_voixDernierLigne=null;}catch(e){}panier={};closeSheet('ov-calc');document.getElementById('fcart').classList.add('hide');
+  try{_voixPile=[];_voixNeuf=null;_voixDernierLigne=null;}catch(e){}try{setTimeout(majCote,0);}catch(e){}panier={};closeSheet('ov-calc');document.getElementById('fcart').classList.add('hide');
   renderProd(DB.articles);renderStock(DB.articles);updateStats();updateObjBar();updateNotifBadge();
   document.getElementById('succ-amt').textContent=fmt(total);
   var sc=document.getElementById('succ');sc.classList.add('show');if(navigator.vibrate)navigator.vibrate([50,30,50]);
@@ -31174,6 +31188,97 @@ function _panierRestaurer(){
     return n+lib.length;
   }catch(e){return 0;}
 }
+// ═════════════════════════════════════════════════════════════════
+//  ⭐ 24.50 — METTRE DE CÔTÉ
+//  Le patron, le 28/11 : « et si je dicte trois commandes avant de venir
+//  valider ? » — puis « go fais mettre de côté ». Trois clients au comptoir :
+//  le premier cherche sa monnaie, le deuxième attend. Il fallait finir l'un
+//  avant de servir l'autre, ou tout mélanger dans un seul panier.
+//  « Mettre de côté » range le panier sous un NUMÉRO et une COULEUR (il ne
+//  lit pas : « le bleu, le 1 ») avec son total, et la caisse est libre.
+//  Une pastille le reprend d'un geste ; s'il y a déjà un panier, celui-ci
+//  part de côté à sa place (on échange, on ne perd rien).
+//  ⚠️ SUR CE TÉLÉPHONE SEULEMENT (pas dans DB) : un panier de côté n'est pas
+//  une vente, il ne réserve aucun stock et n'a rien à faire sur le téléphone
+//  du patron — donc pas de règle de fusion à écrire, rien à synchroniser.
+//  Mêmes garde-fous que la vente interrompue : même boutique, même vendeur,
+//  douze heures au plus. Pour l'effacer : le reprendre, puis « Vider ».
+// ═════════════════════════════════════════════════════════════════
+var _CLE_COTE='myboutiq_cote',_COTE_MAX=6,_coteNumRepris=null;
+var _COTE_COUL=['#2563EB','#DB2777','#059669','#D97706','#7C3AED','#0891B2'];
+function _coteBrut(){try{var l=JSON.parse(localStorage.getItem(_CLE_COTE)||'[]');return Array.isArray(l)?l:[];}catch(e){return [];}}
+function _coteEcrire(l){try{localStorage.setItem(_CLE_COTE,JSON.stringify(l));}catch(e){try{_telephonePlein();}catch(x){}}}
+function _coteAMoi(o){
+  if(!o||!DB||!DB.cfg||String(o.c)!==String(DB.cfg.code))return false;
+  if((o.r||'')==='vendeur'&&String(o.v||'')!==String(nomVendeur||''))return false;
+  if((o.r||'')!=='vendeur'&&role==='vendeur')return false;
+  return true;
+}
+function coteListe(){
+  var l=_coteBrut(),garde=l.filter(function(o){return o&&Date.now()-(Number(o.t)||0)<=12*3600*1000;});
+  if(garde.length!==l.length)_coteEcrire(garde);
+  return garde.filter(_coteAMoi).sort(function(a,b){return (Number(a.num)||0)-(Number(b.num)||0);});
+}
+function mettreDeCote(sansBruit,eviter){
+  if(panierVide())return null;
+  var fr=(lang==='fr'),mien=coteListe();
+  if(mien.length>=_COTE_MAX){showToast('⏸ '+(fr?('Déjà '+_COTE_MAX+' paniers de côté : encaisse ou reprends-en un'):('Already '+_COTE_MAX+' carts aside')));return null;}
+  // (eviter : le numéro du client qu'on reprend — l'échangé prend un autre numéro)
+  // Un client repris puis remis de côté GARDE son numéro et sa couleur.
+  var pris=function(k){return k===eviter||mien.some(function(o){return Number(o.num)===k;});};
+  var num=(_coteNumRepris&&!pris(_coteNumRepris))?_coteNumRepris:1;_coteNumRepris=null;
+  while(pris(num))num++;
+  var tot=0;try{tot=calcTotal();}catch(e){}
+  var o={id:'C'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),num:num,c:String(DB.cfg.code),r:role,
+    v:(role==='vendeur'?(nomVendeur||''):''),t:Date.now(),
+    p:JSON.parse(JSON.stringify(panier)),g:JSON.parse(JSON.stringify(_grosPanier||{})),n:JSON.parse(JSON.stringify(_negoLigne||{})),
+    l:JSON.parse(JSON.stringify(panierLibre||[])),cli:(clientVente&&clientVente.id!=null)?clientVente.id:null,tot:tot};
+  var l=_coteBrut();l.push(o);_coteEcrire(l);
+  viderPanier();try{clientVente=null;updateClientVenteUI();}catch(e){}
+  if(!sansBruit){
+    showToast('⏸ '+(fr?('Client '+num+' mis de côté — '+fmt(tot)):('Customer '+num+' put aside — '+fmt(tot))));
+    try{_parlerCommande(fr?('Client '+num+' mis de côté'):('Customer '+num+' put aside'));}catch(e){}
+  }
+  majCote();
+  return o;
+}
+function reprendreCote(id){
+  var fr=(lang==='fr'),l=_coteBrut(),o=null;
+  for(var i=0;i<l.length;i++)if(l[i]&&l[i].id===id&&_coteAMoi(l[i])){o=l[i];break;}
+  if(!o)return;
+  _coteEcrire(l.filter(function(x){return x!==o;}));
+  var mis=panierVide()?null:mettreDeCote(true,Number(o.num));      // on échange, on ne perd rien
+  _coteNumRepris=Math.round(Number(o.num))||null;
+  var net={};
+  Object.keys(o.p||{}).forEach(function(k){var pid=String(k).split('-')[0];
+    if((DB.articles||[]).some(function(a){return String(a.id)===pid;})&&Number(o.p[k])>0)net[k]=Number(o.p[k]);});
+  panier=net;_grosPanier=o.g||{};_negoLigne=o.n||{};
+  panierLibre=(o.l||[]).filter(function(x){return x&&Number(x.px)>0;}).map(function(x){return {id:String(x.id||('L'+(++_libreSeq))),nm:String(x.nm||''),px:Number(x.px)||0};});
+  try{clientVente=(o.cli!=null)?((DB.clients||[]).find(function(c){return c.id===o.cli;})||null):null;updateClientVenteUI();}catch(e){}
+  try{renderProd(DB.articles);}catch(e){}
+  try{updatePUI((Object.keys(panier)[0]||'0-0').split('-')[0]);}catch(e){}
+  majCote();
+  showToast('▶ '+(fr?('Client '+o.num+' repris'):('Customer '+o.num+' back'))+(mis?(' · '+(fr?('client '+mis.num+' mis de côté'):('customer '+mis.num+' aside'))):''));
+  var tot=0;try{tot=calcAPayer();}catch(e){try{tot=calcTotal();}catch(x){}}
+  try{_parlerCommande((fr?('Client '+o.num+'. Total '):('Customer '+o.num+'. Total '))+_nombreParlable(tot)+' francs');}catch(e){}
+  try{ouvrirPanier();document.getElementById('ov-pan').classList.add('show');}catch(e){}
+}
+function _cotePastille(o){
+  var fr=(lang==='fr'),n=Math.max(1,Math.round(Number(o.num))||1),c=_COTE_COUL[(n-1)%_COTE_COUL.length];
+  var id=String(o.id||'').replace(/[^A-Za-z0-9]/g,'');
+  return '<button class="cote-pa" style="background:'+c+'" onclick="reprendreCote(\''+id+'\')" aria-label="'+(fr?'Reprendre le client ':'Resume customer ')+n+'">'
+    +'<span class="cote-n">'+n+'</span><span class="cote-t">'+fmt(Number(o.tot)||0)+'</span></button>';
+}
+function majCote(){
+  var l=[];try{l=coteListe();}catch(e){}
+  var fr=(lang==='fr');
+  var bar=document.getElementById('cote-bar');
+  if(bar){var vis=!!(l.length&&panierVide());bar.hidden=!vis;
+    if(vis)bar.innerHTML='<span class="cote-i">'+ico('cote',22)+'</span>'+l.map(_cotePastille).join('');}
+  var pc=document.getElementById('pan-cote');
+  if(pc)pc.innerHTML=(l.length?'<div class="cote-ech">'+l.map(_cotePastille).join('')+'</div>':'')
+    +'<button class="bcote" id="btn-cote" onclick="mettreDeCote()">'+ico('cote',18)+'<span>'+(fr?'Mettre de côté':'Put aside')+'</span></button>';
+}
 // Le moment qui compte : celui où le téléphone passe à autre chose.
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState!=='visible')_panierSauver();
@@ -36467,6 +36572,13 @@ function _voixTraiterTexte(q){
     // comprend maintenant seul les reprises (t364, t365) : le panier se
     // remplit TOUT DE SUITE, et seul ce qui reste « pas trouvé » part au
     // serveur — plus vite, et moins de voix payante consommée.
+    // 24.50 — « mets ça de côté », « reprends le client deux »
+    var _qn=' '+_ecNorm(q)+' ';
+    if(/ de cote /.test(_qn)&&/ (mets|met|mettre|mettez|garde|garder|laisse) /.test(_qn)&&!panierVide()){mettreDeCote();return;}
+    var _mc=_qn.match(/^ (?:(?:reprends|reprend|reprendre|reprenez) )?(?:le )?client (\d+|un|une|deux|trois|quatre|cinq|six) $/);
+    if(!_mc)_mc=_qn.match(/ (?:reprends|reprend|reprendre|reprenez) (?:le )?client (\d+|un|une|deux|trois|quatre|cinq|six) /);
+    if(_mc){var _nc=/^\d+$/.test(_mc[1])?+_mc[1]:(_NB_DITS[_mc[1]]||0),_oc=coteListe().filter(function(o){return Number(o.num)===_nc;})[0];
+      if(_oc){reprendreCote(_oc.id);return;}}
     var _ph=_voixPhoto();
     var dire=function(R){try{_voixRetenir(_ph);}catch(e){}_voixPanierDire(R);};
     // 23.83 — les articles dits vont dans le panier ; sinon, c'est une recherche.
@@ -40864,6 +40976,7 @@ var _lancerAppBase=lancerApp;lancerApp=function(){_lancerAppBase();try{majBouton
 // ⭐ LA VENTE INTERROMPUE REVIENT AVEC LUI. Posée sur le téléphone quand
 // l'app est passée en fond, reprise ici — et annoncée, parce qu'un panier
 // qui reâpparaît sans un mot ne s'explique pas.
+try{setTimeout(majCote,400);}catch(e){}
 try{
   var _np=_panierRestaurer();
   if(_np>0){
@@ -40890,7 +41003,7 @@ var _logoutBase=logout;logout=function(){clientVente=null;remisePoints=0;remiseV
 // Recharge 5 000 », 🗑️ Vider, le panier disparaît… puis un savon à 500 F
 // s'encaisse à 5 500 F. Le montant était resté caché, et même sauvé sur le
 // téléphone pour revenir au prochain démarrage.
-viderPanier=function(){try{_voixPile=[];_voixNeuf=null;_voixDernierLigne=null;}catch(e){}panier={};panierLibre=[];varQtys={};_grosPanier={};_negoLigne={};remisePoints=0;remiseVente=0;consignePrises=0;consigneRendues=0;renderProd(DB.articles);updateClientVenteUI();document.getElementById('fcart').classList.add('hide');closeSheet('ov-pan');try{_panierOublier();}catch(e){}try{_guidePanier();}catch(e){}};
+viderPanier=function(){try{_voixPile=[];_voixNeuf=null;_voixDernierLigne=null;}catch(e){}panier={};panierLibre=[];varQtys={};_grosPanier={};_negoLigne={};remisePoints=0;remiseVente=0;consignePrises=0;consigneRendues=0;renderProd(DB.articles);updateClientVenteUI();document.getElementById('fcart').classList.add('hide');closeSheet('ov-pan');try{_panierOublier();}catch(e){}try{_guidePanier();}catch(e){}try{majCote();}catch(e){}};
 // 23.76 — son visage devant son nom (et le nom échappé : il arrive par la synchro).
 function renderClientVenteList(){var c=document.getElementById('client-vente-list');if(!c||!DB)return;c.innerHTML=DB.clients.length?DB.clients.map(function(cl){majNiveauClient(cl);return '<div class="hist-sale" onclick="choisirClientVente('+(Number(cl.id)||0)+')"><div class="hist-h" style="align-items:center;gap:12px">'+_cliAvatar(cl)+'<div style="flex:1;min-width:0"><div class="hist-d">'+escH(cl.nm||'')+'</div><div class="hist-s fid-seul">'+escH(cl.niveau||'')+' · '+(Number(cl.points)||0)+' pts</div></div><div class="hist-t">'+fmt(cl.credit||0)+'</div></div></div>';}).join(''):'<div class="dash-empty">Aucun client enregistré</div>'; }
 // ⚠️⚠️ « LE CARNET EST VIDE » — MESURÉ DANS L'ÉTUDE DE PARCOURS :
@@ -41297,7 +41410,7 @@ encaisser=function(){
   // 24.03 — varQtys aussi : il est rangé par numéro de SORTE (1, 2, 3… les mêmes
   // dans toutes les familles) ; laissé plein après la vente, chaque famille
   // affichait « 1 ✕ » sur sa sorte n°1 (agent « supermarché », 25 familles).
-  try{_voixPile=[];_voixNeuf=null;_voixDernierLigne=null;}catch(e){}panier={};panierLibre=[];varQtys={};remisePoints=0;remiseVente=0;clientVente=null;consignePrises=0;consigneRendues=0;closeSheet('ov-calc');document.getElementById('fcart').classList.add('hide');
+  try{_voixPile=[];_voixNeuf=null;_voixDernierLigne=null;}catch(e){}try{setTimeout(majCote,0);}catch(e){}panier={};panierLibre=[];varQtys={};remisePoints=0;remiseVente=0;clientVente=null;consignePrises=0;consigneRendues=0;closeSheet('ov-calc');document.getElementById('fcart').classList.add('hide');
   renderProd(DB.articles);_apresImage(function(){renderStock(DB.articles);renderClients();});recalcTotaux();updateObjBar();updateNotifBadge();updateClientVenteUI();
   // ⚠️⚠️ 24.03 — LA MONNAIE OUBLIAIT LA CONSIGNE. Mesuré (agent « dépôt »,
   // revérifié) : 3 bières à 650 + 3 bouteilles consignées à 100, il donne
