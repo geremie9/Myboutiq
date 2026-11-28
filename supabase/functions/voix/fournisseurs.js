@@ -160,7 +160,11 @@ const CONSIGNE = 'Tu aides la caisse d\'une boutique au Cameroun. On te donne le
   + '« 250 grammes » = qte 250, unite g ; « 2 kilos » = qte 2, unite kg ; « un demi-litre » = qte 0.5, unite L ; sinon unite piece. '
   + '« enlève », « retire », « moins » = action enlever (qte null = tout l\'article). '
   + 'Si le client se corrige (« non pas trois coca, quatre », « plutôt quatre », « finalement quatre ») : UNE ligne action remplacer avec la quantité finale. '
-  + 'Les mots de politesse ou de fin (« donne-moi », « c\'est tout », « merci ») ne sont pas des articles et ne vont pas dans inconnus.';
+  + 'Les mots de politesse ou de fin (« donne-moi », « c\'est tout », « merci ») ne sont pas des articles et ne vont pas dans inconnus. '
+  // 24.48 — « un pain et un kilo de sucre, oooh pardon, deux kilos » (le patron, 28/11).
+  + 'Le client se reprend souvent au milieu : « un kilo de sucre, oh pardon, deux kilos » = UNE ligne sucre qte 2 unite kg ; « deux coca euh non trois », « je veux dire deux », « en fait trois » : la quantité finale seulement ; « un coca, pardon, un fanta » = seulement la fanta. '
+  + 'Les « euh », « hmm », « oooh », « voilà » ne sont rien. La phrase peut être dans le désordre (« sucre deux kilos et pain un ») ou avoir perdu des mots (« pain sucre deux kilos »). '
+  + 'Dictée à voix basse : un mot peut être déformé (« pin » pour « pain ») ; prends l\'article du catalogue qui sonne pareil s\'il n\'y a pas de doute.';
 
 export async function comprendre(cle, texte, cat, { delai = 6000, modeles = MODELES_COMPRENDRE } = {}) {
   if (!cle) throw new Error('cle-absente');

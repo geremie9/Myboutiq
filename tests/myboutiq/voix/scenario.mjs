@@ -142,5 +142,6 @@ t(L2[4] && L2[4].action === 'ajouter' && L2[4].unite === null, 'une action ou un
 const env2 = JSON.parse(reseau.find(x => x.url.includes('/chat/completions')).i.body);
 t(/2 \| 33 Export \(se vend aussi par casier de 12\)/.test(env2.messages[1].content) && !/<script>/.test(env2.messages[1].content), 'le modèle sait que la 33 se vend par casier de 12');
 t(/remplacer/.test(env2.messages[0].content) && /enlever/.test(env2.messages[0].content), 'la consigne explique enlever et remplacer');
+t(/oh pardon, deux kilos/.test(env2.messages[0].content) && /pin/.test(env2.messages[0].content), 'la consigne explique « oh pardon, deux kilos » et la voix basse (« pin » pour « pain »)');
 console.log(`voix : ${ok} ✅ · ${ko} ❌`);
 process.exit(ko ? 1 : 0);

@@ -8202,7 +8202,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.47'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.48'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -36035,8 +36035,9 @@ function _contenantDit(p,v,seg){
 }
 // Les mots qui ne commandent rien (« donne-moi », « c'est tout », « merci »…).
 var _VOIX_RIEN={c:1,est:1,tout:1,merci:1,bon:1,voila:1,ca:1,suffit:1,svp:1,stp:1,s:1,il:1,te:1,vous:1,plait:1,euh:1,heu:1,hein:1,donne:1,donnez:1,moi:1,mets:1,met:1,mettez:1,ajoute:1,ajouter:1,je:1,veux:1,voudrais:1,me:1,faut:1,aussi:1,ici:1,oui:1,ok:1,accord:1,maman:1,mama:1,papa:1,tantine:1,tonton:1,ma:1,mon:1,soeur:1,frere:1,massa:1,mami:1,please:1,give:1,so:1,alors:1,bien:1,glace:1,glacee:1,glaces:1,glacees:1,froid:1,froide:1,frais:1,fraiche:1};
+var _VOIX_BRUIT=/^(o+h*|a+h+|e+u+h+|e+h+|h+m+|hum|bah|ben|hein|ouais)$/;
 function _segVide(seg){
-  return _ecNorm(seg).split(' ').every(function(w){return !w||w.length<2||_VOIX_RIEN[w]||_EC_VIDES[w]||_NB_DITS[w]||/^\d+$/.test(w);});
+  return _ecNorm(seg).split(' ').every(function(w){return !w||w.length<2||_VOIX_RIEN[w]||_VOIX_BRUIT.test(w)||_EC_VIDES[w]||_NB_DITS[w]||/^\d+$/.test(w);});
 }
 // « 3 coca 2 sprite 1 nido », « trois pains chargés deux sardines » : une
 // coupure devant chaque quantité qui suit un nom.
@@ -36052,7 +36053,10 @@ function _voixCouper(txt){
   for(var i=0;i<T.length;i++){
     var w=_ecNorm(T[i]),av=_ecNorm(T[i-1]||''),ap=_ecNorm(T[i+1]||'');
     var nb=/^\d+([.,]\d+)?$/.test(w)||!!_NB_DITS[w];
-    if(i>0&&nb&&av&&!noms[av+' '+w]&&!pasAvant.test(av)&&!_NB_DITS[av]&&!/^\d/.test(av)&&ap&&!pasApres.test(ap))out.push(',');
+    var ap2=_ecNorm(T[i+2]||'');
+    // « sucre deux kilos » : le kilo va au sucre ; « pain un kilo DE sucre » :
+    // un nouvel article commence.
+    if(i>0&&nb&&av&&!noms[av+' '+w]&&!pasAvant.test(av)&&!_NB_DITS[av]&&!/^\d/.test(av)&&ap&&(!pasApres.test(ap)||/^(de|d|du|des)$/.test(ap2)))out.push(',');
     out.push(T[i]);
   }
   return out.join(' ').replace(/\s+,/g,',');
@@ -36086,6 +36090,36 @@ function _sorteDite(p,seg){
 }
 // Rend ce qui a été fait : {ajoutes:[{p,v,q}], aChoisir:[p], absents:[texte]}
 var _voixDerniere=null;
+// Les mots de correction → une marque « ¤ » devant ce qui corrige.
+// (« oooh pardon », « ah non », « euh non », « en fait », « je veux dire »…)
+function _voixMarquerCorrections(t){
+  return String(t||'').replace(/(?:\b(?:o+h*|a+h+|e+u+h+|e+h+|h+m+|hum|bah)\b[\s,.!…]*)*\b(?:pardon|non non|non|en fait|je veux dire|je voulais dire|plut[oô]t|finalement|je me trompe|je me suis tromp[ée]e?|correction|rectifi[ée])\b[\s,.!…]*/gi,', ¤ ');
+}
+// Le morceau dit-il une quantité ? (« deux », « 3 », « deux kilos », « la moitié »)
+function _voixAQte(seg){
+  var w=_ecNorm(seg).split(' ');
+  return w.some(function(m){return /^\d/.test(m)||_NB_DITS[m]||/^(demie?|quarts?|moitie|cent|mille|kilos?|kg|litres?|grammes?)$/.test(m);});
+}
+// Deux articles dans un même morceau : la coupure qui les sépare.
+function _voixScinder(seg,ids){
+  var w=seg.trim().split(/\s+/);
+  for(var j=1;j<w.length;j++){
+    var g=w.slice(0,j).join(' '),d=w.slice(j).join(' ');
+    var a=_articlesEntendus(g),b=_articlesEntendus(d);
+    if(a.length&&b.length&&a[0]!==b[0]&&ids.indexOf(a[0])>=0&&ids.indexOf(b[0])>=0)return [g,d];
+  }
+  return null;
+}
+// La voix basse déforme : « pin » pour « pain ». Une clé qui sonne pareil.
+function _voixSon(w){
+  w=String(w||'');
+  w=w.replace(/[sxtdz]$/,'').replace(/e$/,'');
+  w=w.replace(/ph/g,'f').replace(/gu(?=[eiy])/g,'g').replace(/c(?=[eiy])/g,'s').replace(/g(?=[eiy])/g,'j').replace(/qu|ck|q|c|k/g,'k');
+  // les nasales d'abord : « pain » = « pin » (sinon « ai » devient « e »)
+  w=w.replace(/(ain|ein|aim|in|im|un|um|yn)(?![aeiouy])/g,'1').replace(/(an|am|en|em)(?![aeiouy])/g,'2').replace(/(on|om)(?![aeiouy])/g,'3');
+  w=w.replace(/eau|au/g,'o').replace(/ou/g,'u').replace(/(ai|ei|er|ez|et)$/,'e').replace(/ai|ei/g,'e');
+  return w.replace(/h/g,'').replace(/y/g,'i').replace(/(.)\1+/g,'$1');
+}
 // Retirer q d'une ligne (tout si q vaut 0) ; la remettre à zéro.
 function _voixRetirer(p,v,cle,q,R){
   var avant=panier[cle]||0;if(!(avant>0))return;
@@ -36115,16 +36149,48 @@ function _voixPanier(txt){
     });
     return R;
   }
-  var _remplacer={};
+  var _remplacer={},dernier=null;
   // ⚠️ 23.97 — « coca cola 1,5 L » : la virgule de 1,5 coupait la phrase en
   // deux (« coca cola 1 » et « 5 L »). Le nombre à virgule est gardé entier.
-  var morceaux=_voixCouper(String(txt||'').replace(/(\d),(\d)/g,'$1.$2')).split(/\s*(?:,|;|\bet\b|\bpuis\b|\bplus\b|\bavec\b)\s*/i).map(function(x){return x.trim();}).filter(Boolean);
-  morceaux.forEach(function(seg){
+  // ⭐ 24.48 — « un pain et un kilogramme de sucre, oooh pardon, deux
+  // kilogrammes » (le patron, 28/11 : « rejoue la dictée à basse voix et de
+  // façon non ordonnée »). Mesuré : 10 phrases justes sur 24 ; la correction
+  // était ignorée (1 kg) ou jetait tout le morceau (« deux coca euh non trois
+  // coca » → rien). Un mot de correction marque le morceau qui suit (¤) : il
+  // ANNULE la dernière chose comprise et la remplace ; s'il ne dit qu'une
+  // quantité (« pardon, deux »), elle va au dernier article.
+  var morceaux=_voixCouper(_voixMarquerCorrections(String(txt||'').replace(/(\d),(\d)/g,'$1.$2'))).split(/\s*(?:,|;|\+|\bet\b(?!\s+(?:demie?|quarts?)\b)|\bpuis\b|\bplus\b|\bavec\b)\s*/i).map(function(x){return x.trim();}).filter(Boolean);
+  var corr=false,file=morceaux.slice();
+  var annuler=function(d){
+    if(d.avant>0)panier[d.cle]=d.avant;else delete panier[d.cle];
+    try{_oublierGros(d.cle);}catch(e){}try{updatePUI(d.p.id);}catch(e){}
+    if(d.idx>=0)R.ajoutes[d.idx]=null;
+  };
+  var noter=function(p,v,cle,avant,cont){
+    var i=R.ajoutes.length-1,x=R.ajoutes[i];
+    dernier={p:p,v:v,cle:cle,avant:avant,cont:cont||null,idx:(x&&x.p===p&&x.v===v)?i:-1};
+  };
+  while(file.length){
+    var seg=file.shift();
+    if(seg.indexOf('¤')>=0){corr=true;seg=seg.replace(/¤/g,' ').trim();if(!seg)continue;}
+    var estCorr=corr;corr=false;
     var ids=_articlesEntendus(seg);
+    if(estCorr&&dernier&&!/ pas /.test(' '+_ecNorm(seg)+' ')){
+      if(!ids.length&&_voixAQte(seg)){
+        // « pardon, deux kilos » : la quantité du dernier article.
+        annuler(dernier);
+        seg=seg+' '+(dernier.cont?dernier.cont.mot+' de ':'')+dernier.p.nm+(dernier.v?' '+dernier.v.nm:'');
+        ids=_articlesEntendus(seg);
+      }else if(ids.length)annuler(dernier);
+      dernier=null;
+    }
+    // « pain sucre deux kilos » : deux articles collés, deux commandes.
+    if(ids.length>1){var sc=_voixScinder(seg,ids);if(sc){file.unshift(sc[0],sc[1]);continue;}}
+    (function(seg,ids){
     if(!ids.length){
       if(/[a-zà-ÿ]{3,}/i.test(seg)&&!_segVide(seg)){
         // « donne une Mutzig » → on redit « Mutzig », pas « donne une ».
-        var nu=seg.split(/\s+/).filter(function(w){var n=_ecNorm(w);return n&&!_VOIX_RIEN[n]&&!_EC_VIDES[n]&&n!=='un'&&n!=='une';}).join(' ');
+        var nu=seg.split(/\s+/).filter(function(w){var n=_ecNorm(w);return n&&!_VOIX_RIEN[n]&&!_VOIX_BRUIT.test(n)&&!_EC_VIDES[n]&&n!=='un'&&n!=='une';}).join(' ');
         R.absents.push(nu||seg);
       }
       return;
@@ -36136,14 +36202,14 @@ function _voixPanier(txt){
     var _sn=' '+_ecNorm(seg)+' ';
     // 24.47 — « non pas trois coca » : ce n'est pas une commande ; la suivante
     // du même article REMPLACE (« …, quatre coca » → 4, pas 7).
-    if(/ (pas|non) /.test(_sn)){_remplacer[cleL]=1;return;}
+    if(/ (pas|non) /.test(_sn)){_remplacer[cleL]=1;dernier=null;return;}
     // 24.47 — « enlève un pain », « retire deux coca » : on retire.
     if(/ (enleve|enlever|enlevez|retire|retirer|retirez|supprime|supprimer|moins|annule|annuler) /.test(_sn)){
       _voixRetirer(p,v,cleL,q,R);
       return;
     }
     // « plutôt 4 », « finalement 4 », « au lieu de… » : la quantité REMPLACE.
-    if(_remplacer[cleL]||/ (plutot|finalement|remplace|lieu) /.test(_sn)){
+    if(_remplacer[cleL]||/ (remplace|lieu) /.test(_sn)){
       _voixAZero(p,cleL);avant=0;
     }
     // 24.47 — « un casier de 33 export », « deux paquets de Omo » : le contenant.
@@ -36151,6 +36217,7 @@ function _voixPanier(txt){
     if(C){
       if(v)_ajouterLotVariante(p,v,C.n,C.mot,false,q);else _ajouterLot(p,C.n,C.mot,false,q);
       var prC=(panier[cleL]||0)-avant;if(prC>0)R.ajoutes.push({p:p,v:v,q:prC,cont:{k:q,mot:C.mot}});
+      noter(p,v,cleL,avant,{k:q,mot:C.mot});
       return;
     }
     // 23.91 — « pour 200 de riz » : un montant, pas 200 kilos.
@@ -36158,7 +36225,7 @@ function _voixPanier(txt){
     var mesure=seVendAuDetail(p),pxL=Number((v||p).px)||0;
     var M=mesure?_montantDit(seg):0;
     if(M>0&&pxL>0){_qteRemplace=null;_qteArt=p;_qteVar=v;_ajouterMesure(p,Math.round(M/pxL*1000)/1000,M,(lang==='fr'?'pour ':'for ')+fmt(M));
-      if((panier[cleL]||0)>avant)R.ajoutes.push({p:p,v:v,q:(panier[cleL]||0)-avant,mt:M});return;}
+      if((panier[cleL]||0)>avant)R.ajoutes.push({p:p,v:v,q:(panier[cleL]||0)-avant,mt:M});noter(p,v,cleL,avant);return;}
     // ⚠️⚠️ 24.19 — « POUR 500 DE SAVON » METTAIT TOUT LE STOCK AU PANIER.
     // Mesuré au banc : « pour 500 de savon azur » → 30 savons (19 500 F, tout
     // le carton : le 500 lu comme une quantité, arrêté par le stock) ;
@@ -36174,7 +36241,10 @@ function _voixPanier(txt){
     else for(var i=0;i<q;i++)addPanier(p,v);
     var pris=(panier[v?p.id+'-'+v.id:p.id+'-0']||0)-avant;
     if(pris>0)R.ajoutes.push({p:p,v:v,q:Math.round(pris*1000)/1000});
-  });
+    noter(p,v,cleL,avant);
+    })(seg,ids);
+  }
+  R.ajoutes=R.ajoutes.filter(Boolean);
   // Ce qu'il reste de la commande (ajouts − retraits), pour « la même chose ».
   if(R.ajoutes.length){
     var net={},ord=[];
@@ -36327,7 +36397,7 @@ function _sansRepetition(q){
   return String(q||'');
 }
 function _voixDifficile(q){
-  return / (enleve|enlever|enlevez|retire|retirer|retirez|supprime|moins|annule|plutot|finalement|lieu|remplace|non|pas) /.test(' '+_ecNorm(q)+' ');
+  return / (enleve|enlever|enlevez|retire|retirer|retirez|supprime|moins|annule|plutot|finalement|lieu|remplace|non|pas|pardon|en fait|veux dire|voulais dire|trompe|correction) /.test(' '+_ecNorm(q)+' ');
 }
 function _voixTraiterTexte(q){
     try{_micPouceFin();}catch(e){}
@@ -36700,6 +36770,14 @@ function _articlesEntendus(txt){
     var k=e.k.filter(function(w){return w.length>=3&&(I.freq[w]||0)===1;});
     for(var i=0;i<k.length;i++)if(dans(k[i])){c.push({id:e.id,k:[k[i]],n:n,faible:1});break;}
   });
+  // 24.48 — dernier recours, la voix basse : « un pin » → Pain, si UN seul
+  // article sonne en entier comme ce qui a été entendu.
+  if(!c.length){
+    var S=T.filter(function(w){return w.length>=3&&!_EC_VIDES[w]&&!_NB_DITS[w]&&!_VOIX_RIEN[w];}).map(_voixSon);
+    var son=[];
+    if(S.length)I.ent.forEach(function(e,n){if(e.k.length&&e.k.every(function(k){var sk=_voixSon(k);return sk.length>=2&&S.indexOf(sk)>=0;})&&son.indexOf(e.id)<0)son.push(e.id);});
+    if(son.length===1)return son;
+  }
   c.sort(function(a,b){return (b.k.length-a.k.length)||((a.faible?1:0)-(b.faible?1:0))||(a.n-b.n);});
   // Un mot pris par un nom complet n'est plus disponible. Un mot distinctif,
   // lui, peut désigner deux articles à la fois : « deux castel », c'est la
