@@ -1,4 +1,4 @@
-// t368 — 14 VRAIES PHOTOS DE PLUS, AUSSI DES BASES SŒURS D'OFF (24.51).
+// t370 — 14 VRAIES PHOTOS DE PLUS, AUSSI DES BASES SŒURS D'OFF (24.53).
 // Le patron, le 28/11 : « Utilise toutes tes ressources pour avoir toutes ces
 // photos. » Cherchées aussi dans Open Beauty Facts (hygiène) et Open Products
 // Facts (ménage), même projet, même licence : Maggi en cubes (« cube maggi »
@@ -7,7 +7,7 @@
 // ⚠️ Avant, « maggie » seul menait au bouillon CREVETTE : il mène au cube.
 import { chromium, serveur, compteur } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
-const { t, fin } = compteur('t368');
+const { t, fin } = compteur('t370');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 const d = nouvelleBoutique(); d.cfg.facon = 'detail';
