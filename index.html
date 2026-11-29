@@ -35276,13 +35276,41 @@ function mailSupport(){
   var suj=lang==='fr'?'Aide MyBoutiQ':'MyBoutiQ help';
   window.location.href='mailto:'+SUPPORT_MAIL+'?subject='+encodeURIComponent(suj)+'&body='+encodeURIComponent(_supportTexte());
 }
+// ⚠️ 24.64 — LA DEMANDE ARRIVAIT AVEC LE CODE DE LA DÉMO. Le patron, le
+// 29/11/2026, a reçu « Code boutique: 00000 00000 » : on prenait le code de la
+// boutique EN MÉMOIRE, or sur l'écran « PIN oublié » le commerçant n'est pas
+// connecté — `DB` est la boutique d'exemple s'il l'a essayée, ou rien. Le
+// support recevait un code faux, impossible à vérifier.
+// On cherche maintenant SA boutique : la vraie mise de côté pendant la démo,
+// sinon celles que ce téléphone a ouvertes avec ce numéro. Jamais la démo ;
+// et si on ne sait pas, on le dit au lieu d'envoyer un code inventé.
+function _boutiquesPourSupport(tel){
+  var vus={},l=[];
+  function ajouter(c,n){c=String(c||'').trim();if(!c||c===DEMO_CODE||vus[c])return;vus[c]=1;l.push({code:c,nom:String(n||'')});}
+  try{if(DB&&DB.cfg&&!estDemo())ajouter(DB.cfg.code,DB.cfg.nom);}catch(e){}
+  try{var av=localStorage.getItem('myboutiq_v6_avant_demo');if(av){var d=JSON.parse(av);if(d&&d.cfg)ajouter(d.cfg.code,d.cfg.nom);}}catch(e){}
+  try{if(!estDemo()){var d2=JSON.parse(localStorage.getItem('myboutiq_v6')||'null');if(d2&&d2.cfg&&!d2.cfg.demo)ajouter(d2.cfg.code,d2.cfg.nom);}}catch(e){}
+  var t8=String(tel||'').replace(/\D/g,'').slice(-8);
+  if(t8.length===8)getMesBoutiques().forEach(function(b){if(b&&b.prop==='tel:'+t8)ajouter(b.code,b.nom);});
+  return l;
+}
 function demanderResetSupport(){
-  var tel=normalizePhone((document.getElementById('rp-tel')&&document.getElementById('rp-tel').value)||'');
-  var code=(DB&&DB.cfg&&DB.cfg.code)||'';
-  var justif='RP-'+String(Date.now()).slice(-6);
-  var msg=lang==='fr'
-    ?('Bonjour support MyBoutiQ. Je demande une réinitialisation PIN serveur.\n\nTéléphone: '+tel+'\nCode boutique: '+code+'\nJustificatif: '+justif)
-    :('Hello MyBoutiQ support. I request server PIN reset.\n\nPhone: '+tel+'\nStore code: '+code+'\nProof: '+justif);
+  var fr=(lang==='fr'),ch=document.getElementById('rp-tel');
+  var tel=normalizePhone((ch&&ch.value)||'');
+  // Sans numéro, le support ne peut rien vérifier : on le demande d'abord.
+  if(String(tel).replace(/\D/g,'').length<8){
+    showToast('📞 '+(fr?'Écris d\'abord ton numéro de téléphone':'Type your phone number first'));
+    try{ch&&ch.focus();}catch(e){}
+    return;
+  }
+  var bs=_boutiquesPourSupport(tel);
+  var ref='RP-'+String(Date.now()).slice(-6);
+  var lb=bs.length
+    ?bs.map(function(b){return b.code+(b.nom&&b.nom!==b.code?' ('+b.nom+')':'');}).join(', ')
+    :(fr?'inconnu sur ce téléphone':'unknown on this phone');
+  var msg=fr
+    ?('Bonjour support MyBoutiQ. Je demande une réinitialisation PIN serveur.\n\nTéléphone: '+tel+'\nCode boutique: '+lb+'\nRéf: '+ref)
+    :('Hello MyBoutiQ support. I request server PIN reset.\n\nPhone: '+tel+'\nStore code: '+lb+'\nRef: '+ref);
   window.open('https://wa.me/'+SUPPORT_TEL+'?text='+encodeURIComponent(msg),'_blank');
 }
 function getParrainCode(){
