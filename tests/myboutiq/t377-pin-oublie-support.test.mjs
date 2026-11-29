@@ -55,6 +55,28 @@ t(!r.envoye && /numéro/.test(r.toasts), `numéro vide : pas de message, « ${r.
 r = await demander('12 34');
 t(!r.envoye, 'numéro trop court : pas de message non plus');
 
+// ── 6. Côté patron administrateur : la ligne 🔑 se voit en ouvrant les Réglages ──
+// Le patron : « Où précisément dans admin ? » puis « Je ne vois pas ». Les
+// lignes admin n'étaient montrées qu'une fois, 4 s après le démarrage.
+// (le téléphone a déjà eu la réponse « administrateur » du serveur : mb_admin = 1)
+const adm = await p.evaluate(() => {
+  quitterDemo && estDemo() && (DB = JSON.parse(localStorage.getItem('myboutiq_v6') || 'null') || DB);
+  ['row-repin', 'row-annonce'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
+  localStorage.setItem('mb_admin', '1'); role = 'patron';
+  goSt();
+  const r = document.getElementById('row-repin'), pane = r && r.closest('[id^="pane-"]');
+  const onglet = pane && document.getElementById('tb-' + pane.id.replace('pane-', ''));
+  const sec = r && r.closest('.stsc'), titre = sec && sec.querySelector('.sttit');
+  const res = { vu: !!r && r.style.display !== 'none', onglet: onglet ? onglet.textContent : '', section: titre ? titre.textContent : '', annonce: document.getElementById('row-annonce').style.display !== 'none' };
+  localStorage.setItem('mb_admin', '0');
+  ['row-repin', 'row-annonce'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+  goSt(); res.cacheNon = document.getElementById('row-repin').style.display !== 'none';
+  return res;
+});
+t(adm.vu && adm.annonce, `téléphone administrateur : en ouvrant les Réglages, « 🔑 Réinitialiser le PIN » se montre (avant : seulement si le serveur avait répondu dans les 4 s du démarrage)`);
+t(/Compte/.test(adm.onglet) && /Sauvegarde/.test(adm.section), `elle est dans l'onglet « ${adm.onglet} », section « ${adm.section} »`);
+t(!adm.cacheNon, 'un téléphone qui n\'est pas administrateur ne la voit pas');
+
 t(!errs.length, `aucune erreur JavaScript (${errs.slice(0, 2).join(' / ')})`);
 await ctx.close(); await b.close(); s.close();
 fin();

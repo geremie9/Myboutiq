@@ -10599,7 +10599,7 @@ function navTo(tab,btn){
   if(tab==='clients')renderClients();
   if(tab==='stock')renderStock(DB.articles);
 }
-function goSt(){if(role!=='patron'){showToast('⛔ Réservé au patron');return;}screenHist.push('s-settings');construireOngletsParams();majModeParametres();try{majLigneAbonnement();}catch(e){}try{_majLignesPhotos();}catch(e){}try{majLigneTVA();}catch(e){}try{majLigneArrondi();}catch(e){}try{majLigneLogo();}catch(e){}goScreen('s-settings');}
+function goSt(){if(role!=='patron'){showToast('⛔ Réservé au patron');return;}screenHist.push('s-settings');construireOngletsParams();majModeParametres();try{majLigneAbonnement();}catch(e){}try{_majLignesPhotos();}catch(e){}try{majLigneTVA();}catch(e){}try{majLigneArrondi();}catch(e){}try{majLigneLogo();}catch(e){}try{if(localStorage.getItem('mb_admin')==='1')_montrerLignesAdmin(true);verifierAdmin();}catch(e){}goScreen('s-settings');}
 // ═══════════════════════════════════════════════════════════════════
 // SE SOUVENIR DE QUI ENTRE — sans affaiblir la porte
 // Le patron voulait ne taper qu'UNE chose. La bonne réponse n'est pas de
@@ -44506,6 +44506,27 @@ async function verifierAdmin(){
     var r=await supa.from('app_admins').select('user_id').eq('user_id',u.id).limit(1);
     var ok=!r.error&&r.data&&r.data.length>0;
     if(!r.error){try{localStorage.setItem('mb_admin',ok?'1':'0');}catch(e){}try{majDicteeCommandes();}catch(e){}}
+    // Une erreur réseau ne doit pas cacher ce que la dernière réponse montrait.
+    if(!r.error)_montrerLignesAdmin(ok);
+    // Combien attendent son avis ? Le dire ici lui évite d'ouvrir pour rien.
+    if(ok)try{
+      var q=await supa.from('photos_partagees').select('id').eq('etat','proposee').limit(60);
+      var n=(!q.error&&q.data)?q.data.length:0;
+      var sub=document.getElementById('pp-sub');
+      if(sub)sub.textContent=n?((lang==='fr')?(n+' photo'+(n>1?'s':'')+' en attente de ton avis'):(n+' waiting')):((lang==='fr')?'Ce que les commerçants offrent à tous':'What shops share');
+    }catch(e){}
+    return ok;
+  }catch(e){return false;}
+}
+// ⚠️ 24.64 — « JE NE VOIS PAS » (le patron, 29/11/2026, un commerçant
+// bloqué en attente). Les lignes réservées aux administrateurs n'étaient
+// montrées qu'UNE fois, 4 s après le démarrage : si à ce moment-là le compte
+// n'était pas encore connecté (écran du PIN, réseau lent, supabase-js pas
+// encore arrivé), elles restaient cachées toute la session, et ouvrir les
+// Réglages n'y changeait rien. goSt() les montre maintenant tout de suite
+// d'après la dernière réponse du serveur, et redemande à chaque ouverture.
+// Les montrer n'ouvre rien : chaque geste admin est revérifié par le serveur.
+function _montrerLignesAdmin(ok){
     var row=document.getElementById('row-annonce');
     if(row)row.style.display=ok?'':'none';
     var rowP=document.getElementById('row-photos-prop');
@@ -44525,15 +44546,6 @@ async function verifierAdmin(){
     // dont on certifie les photos, pas une boutique choisie dans une liste.
     var rowE=document.getElementById('row-equiper');
     if(rowE)rowE.style.display=(ok&&role==='patron')?'':'none';
-    // Combien attendent son avis ? Le dire ici lui évite d'ouvrir pour rien.
-    if(ok)try{
-      var q=await supa.from('photos_partagees').select('id').eq('etat','proposee').limit(60);
-      var n=(!q.error&&q.data)?q.data.length:0;
-      var sub=document.getElementById('pp-sub');
-      if(sub)sub.textContent=n?((lang==='fr')?(n+' photo'+(n>1?'s':'')+' en attente de ton avis'):(n+' waiting')):((lang==='fr')?'Ce que les commerçants offrent à tous':'What shops share');
-    }catch(e){}
-    return ok;
-  }catch(e){return false;}
 }
 // ── Approuver les photos offertes ───────────────────────────────────
 async function ouvrirPhotosProposees(){
