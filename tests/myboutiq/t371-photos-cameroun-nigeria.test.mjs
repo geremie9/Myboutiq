@@ -24,7 +24,7 @@ const attendu = { 'Chocolat Matinal': 'chocolat-matinal', 'Matinal chococam': 'c
   'Pure Bliss': 'pure-bliss',
   // 24.55 — balayage Côte d'Ivoire, Gabon, Congo, Sénégal et bases sœurs
   'xxl énergie': 'xxl-energy', 'Insecticide Rambo': 'insecticide-rambo', 'Insecticide Raid': 'insecticide-raid', 'Caro White': 'caro-white',
-  'Booster': 'booster-racines', 'Amstel Malt': 'amstel-malt', 'Khushi': 'khushi-jelly', 'Vaseline': 'vaseline-100ml',
+  'Booster': 'booster-whisky-cola', 'Booster Racines': 'booster-racines', 'Racines': 'booster-racines', 'Amstel Malt': 'amstel-malt', 'Khushi': 'khushi-jelly', 'Vaseline': 'vaseline-100ml',
   'Kojie San': 'savon-kojie-san', 'Maggi arôme': 'maggi-arome', 'Maggi': 'cube-maggi' };
 const generiques = ['Cola', 'Huile', 'Lait', 'Thé', 'Eau minérale', 'Bougie lumière', 'Riz extra', 'Yaourt', 'Chocolat', 'Cream crackers', 'T-shirt XXL', 'Pantalon XXL'];
 const m = await p.evaluate(n => { const r = {}; n.forEach(x => { r[x] = (_photoOff(x) || '').replace('/photos-off/', '').replace('.jpg', ''); }); return r; },
