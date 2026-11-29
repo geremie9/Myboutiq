@@ -113,10 +113,12 @@ t(!L.some(x => x.id === '999') && L[2].sorte === null && L[3].qte === null, 'un 
 const ch = reseau.find(x => x.url.includes('/chat/completions')), envoi = ch ? JSON.parse(ch.i.body) : {};
 t(ch && ch.i.headers.Authorization === 'Bearer CLE-GROQ-EN-BASE' && /40 \| Mützig 65 cl/.test(envoi.messages[1].content) && /502 Pamplemousse/.test(envoi.messages[1].content) && envoi.response_format.type === 'json_object', 'le modèle reçoit le catalogue de LA boutique (numéros et sortes), en réponse JSON obligatoire');
 t(JSON.stringify(r.j.inconnus) === '["sardine"]' && !JSON.stringify(r.j).includes('EN-BASE'), 'ce qui n\'est pas au catalogue revient en « inconnus » ; la clé ne revient jamais');
-retires = ['llama-3.3-70b-versatile']; reseau.length = 0;
+// 24.58 — les modèles actuels : gpt-oss, réflexion courte (elle compte dans max_tokens).
+t(envoi.model === 'openai/gpt-oss-120b' && envoi.reasoning_effort === 'low' && envoi.max_tokens >= 1500, `le modèle actuel de Groq (les Llama sont retirés), réflexion « low », place pour les lignes (${envoi.model}, ${envoi.reasoning_effort}, ${envoi.max_tokens})`);
+retires = ['openai/gpt-oss-120b']; reseau.length = 0;
 r = await comp({ code: 'MARI0001', pin: '4321', texte: 'deux mutzig', articles: CAT });
 const mods = reseau.filter(x => x.url.includes('/chat/completions')).map(x => JSON.parse(x.i.body).model);
-t(r.j.ok && mods.join(',') === 'llama-3.3-70b-versatile,llama-3.1-8b-instant', `un modèle retiré par le fournisseur : le suivant prend le relais (${mods.join(' → ')})`);
+t(r.j.ok && mods.join(',') === 'openai/gpt-oss-120b,openai/gpt-oss-20b', `un modèle retiré par le fournisseur : le suivant prend le relais (${mods.join(' → ')})`);
 retires = []; chat = 'pas du json {';
 r = await comp({ code: 'MARI0001', pin: '4321', texte: 'deux mutzig', articles: CAT });
 t(r.j.ok && r.j.lignes.length === 0, 'une réponse illisible du modèle : aucune ligne, jamais une erreur au comptoir');
@@ -169,7 +171,7 @@ for (const [lib, prep] of [['en panne (529)', () => { CL.panne = 529; }], ['qui 
   prep(); reseau.length = 0;
   r = await comp({ code: 'MARI0001', pin: '4321', texte: 'un pain', articles: CAT2 });
   const ch2 = reseau.find(x => x.url.includes('/chat/completions'));
-  t(r.s === 200 && r.j.lignes.length === 1 && r.j.lignes[0].id === '7' && ch2 && JSON.parse(ch2.i.body).model === 'llama-3.3-70b-versatile', `Claude ${lib} : Llama prend le relais, la commande passe (${r.j.modele})`);
+  t(r.s === 200 && r.j.lignes.length === 1 && r.j.lignes[0].id === '7' && ch2 && JSON.parse(ch2.i.body).model === 'openai/gpt-oss-120b', `Claude ${lib} : Groq prend le relais, la commande passe (${r.j.modele})`);
 }
 // Claude répond sans rien trouver : c'est une réponse, pas une panne.
 CL.panne = null; CL.reponse = repClaude({ lignes: [], inconnus: ['truc'] }); reseau.length = 0;
