@@ -25,6 +25,7 @@ const attendu = { 'bougie': 'commun-bougie', 'Bougies': 'commun-bougie', 'allume
   'eau minérale': 'commun-eau', 'Eau Tangui': 'eau-tangui', 'sucrerie': 'commun-sucrerie', 'chargeur': 'commun-chargeur', 'sandales': 'commun-sandales',
   'Tapettes': 'commun-sandales', 'T-shirt': 'commun-t-shirt',
   'vin': 'commun-vin', 'Vin rouge': 'commun-vin', "sachet d'eau": 'commun-sachet-eau', 'Spirale': 'commun-spirale', 'balai': 'commun-balai', 'Mandavino': 'mandavino',
+  'farine (kg)': 'commun-farine', 'Farine de blé 1 kg': 'commun-farine', 'ampoule': 'commun-ampoule', 'torche': 'commun-torche', 'Lampe torche': 'commun-torche', 'briquet': 'commun-briquet', 'seau': 'commun-seau',
   'sardine': 'commun-sardines', 'Sardines': 'commun-sardines', 'sucre (kg)': 'commun-sucre', 'Sucre': 'commun-sucre', 'riz (kg)': 'commun-riz', 'Riz': 'commun-riz',
   // la marque d'abord
   'Lessive Omo': 'lessive-omo', 'Savon Lux': 'savon-lux', 'Riz Bijou': 'riz-bijou', 'Sucre Dangote': 'sucre-dangote-500g', 'Sardines Titus': 'sardines-titus-125g',
@@ -36,13 +37,13 @@ const m = await p.evaluate(n => { const r = {}; n.forEach(x => { r[x] = (_photoO
 const rates = Object.keys(attendu).filter(n => m[n] !== attendu[n]);
 t(rates.length === 0, `objets courants seuls, marques devant` + (rates.length ? ' — ratées : ' + rates.map(n => n + '→' + (m[n] || '∅')).join(', ') : ''));
 t(sans.every(n => !m[n]), `pas de photo quelconque pour ${sans.map(n => n + '=' + (m[n] || '∅')).join(', ')}`);
-const communs = ['commun-balai', 'commun-sachet-eau', 'commun-spirale', 'commun-vin', 'commun-chargeur', 'commun-eau', 'commun-sandales', 'commun-sucrerie', 'commun-t-shirt', 'commun-biere', 'commun-bonbons', 'commun-canette', 'commun-credit', 'commun-lait', 'commun-yaourt', 'commun-biscuits', 'commun-cube', 'commun-huile', 'commun-javel', 'commun-jus', 'commun-piles', 'commun-spaghetti', 'commun-allumettes', 'commun-bougie', 'commun-lait-concentre', 'commun-lessive', 'commun-pain', 'commun-riz', 'commun-sardines', 'commun-savon', 'commun-sucre'];
+const communs = ['commun-ampoule', 'commun-briquet', 'commun-farine', 'commun-seau', 'commun-torche', 'commun-balai', 'commun-sachet-eau', 'commun-spirale', 'commun-vin', 'commun-chargeur', 'commun-eau', 'commun-sandales', 'commun-sucrerie', 'commun-t-shirt', 'commun-biere', 'commun-bonbons', 'commun-canette', 'commun-credit', 'commun-lait', 'commun-yaourt', 'commun-biscuits', 'commun-cube', 'commun-huile', 'commun-javel', 'commun-jus', 'commun-piles', 'commun-spaghetti', 'commun-allumettes', 'commun-bougie', 'commun-lait-concentre', 'commun-lessive', 'commun-pain', 'commun-riz', 'commun-sardines', 'commun-savon', 'commun-sucre'];
 const im = await p.evaluate(async (L) => { const r = []; for (const f of L) {
   const i = new Image(); i.src = '/photos-off/' + f + '.jpg'; await new Promise(z => { i.onload = z; i.onerror = z; setTimeout(z, 3000); }); r.push(i.naturalWidth + 'x' + i.naturalHeight); }
   const lic = await (await fetch('/photos-off/LICENCE.txt')).text();
   const cr = (document.getElementById('st-credits') || {}).textContent || '';
   return { r, cr, manque: L.filter(f => !new RegExp(f + '\\.jpg — Wikimedia Commons, « .+ », .+, (CC0|Public domain|CC BY[^—]*) — https://commons\\.wikimedia\\.org/wiki/File:').test(lic)) }; }, communs);
-t(im.r.every(x => x === '600x600'), `les 31 photos communes en 600×600` + (im.r.every(x => x === '600x600') ? '' : ' : ' + im.r.join(', ')));
+t(im.r.every(x => x === '600x600'), `les 36 photos communes en 600×600` + (im.r.every(x => x === '600x600') ? '' : ' : ' + im.r.join(', ')));
 t(im.manque.length === 0, `chacune avec titre, auteur, licence et page Wikimedia dans LICENCE.txt` + (im.manque.length ? ' — manquent : ' + im.manque.join(', ') : ''));
 t(/Wikimedia Commons/.test(im.cr) && /Open Food Facts/.test(im.cr), `Réglages crédite Wikimedia Commons : « ${im.cr.trim()} »`);
 const tu = await p.evaluate(async () => { appliquerPhotosCatalogue(DB.articles); renderProd(DB.articles);
