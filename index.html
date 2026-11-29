@@ -2267,6 +2267,8 @@ body:has(#annul-chip.show) .micp{bottom:148px}
 @keyframes pitVoix{0%{background:#FDE68A;box-shadow:inset 0 0 0 3px #F59E0B}100%{background:transparent;box-shadow:none}}
 .pan-annul{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 36px);min-height:50px;margin:2px 18px 10px;box-sizing:border-box;border:2px solid var(--O);background:#FFF7ED;color:var(--O);border-radius:14px;font-weight:800;font-size:16px;font-family:inherit;cursor:pointer}
 .pan-annul[hidden]{display:none}
+/* 24.56 — « l'ajouter sans vendre » sous « Vendre » */
+.ppd-ajout{display:block;width:100%;margin:0 0 8px;padding:13px;border-radius:14px;border:2px solid var(--BD);background:var(--C);color:var(--T);font:800 15px 'Outfit',sans-serif;cursor:pointer}
 /* 24.50 — les paniers mis de côté : une pastille de couleur et un numéro par client */
 .cote-bar{position:fixed;bottom:160px;left:50%;transform:translateX(-50%);width:calc(100% - 30px);max-width:400px;z-index:59;display:flex;gap:8px;align-items:center;overflow-x:auto;background:var(--W,#fff);border-radius:18px;padding:8px 10px;box-shadow:0 6px 22px rgba(0,0,0,.16);box-sizing:border-box}
 .cote-bar[hidden]{display:none}
@@ -7104,6 +7106,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
       <div class="ppd-courants" id="ppd-courants" style="display:none"></div>
       <div id="ppd-aide" style="font-size:11.5px;font-weight:700;color:var(--M);margin-bottom:14px"></div>
       <button class="bpay" id="ppd-ok" onclick="prixPadValider()">✅ Mettre dans ma caisse</button>
+      <button type="button" class="ppd-ajout" id="ppd-ajout" onclick="prixPadAjouterSeulement()" style="display:none"></button>
       <div style="text-align:center"><button type="button" class="etg-lien" id="ppd-ren" onclick="prixPadRenommer()">✎ Changer le nom</button></div>
     </div>
   </div>
@@ -8236,7 +8239,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.55'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.56'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -14860,6 +14863,13 @@ function ouvrirPrixPad(o){
                    :'Stock and cost price later — only if you want.');
   set('ppd-ok',_ppd.vendre?('💰 '+(fr?'Vendre':'Sell')):('✅ '+(fr?'Mettre dans ma caisse':'Put it in my till')));
   set('ppd-ren',fr?'✎ Changer le nom':'✎ Change the name');
+  // ⭐ 24.56 — « quand je cherche un article et qu'il n'existe pas, le serveur
+  // me donne un article ; ce n'est pas seulement pour vendre, je peux tout
+  // simplement le configurer » (le patron, 29/11). Depuis la recherche, on
+  // VENDAIT forcément : l'article tombait dans le panier. Il peut maintenant
+  // l'ajouter à sa boutique sans vendre, et le ranger (stock, achat en gros).
+  var _aj=document.getElementById('ppd-ajout');
+  if(_aj){_aj.style.display=(_ppd.vendre&&_ppd.editId==null)?'block':'none';_aj.textContent=fr?'📦 L\'ajouter sans vendre':'📦 Add it without selling';}
   var w=document.getElementById('ppd-nm-wrap'),inp=document.getElementById('ppd-nm-inp');
   if(w)w.style.display=nomVide?'block':'none';
   if(inp){inp.value=nomVide?'':String(_ppd.nom);inp.placeholder=fr?'ex : Tomate concentrée':'e.g. Tomato paste';}
@@ -14884,6 +14894,11 @@ function ouvrirPrixPad(o){
   // ⚠️ Avec un prix déjà écrit, on n'ouvre PAS le clavier : il cacherait
   // les prix proposés et le bouton qui confirme.
   if(!(pc&&!nomVide))setTimeout(function(){try{(nomVide?inp:px).focus();}catch(e){}},260);
+}
+function prixPadAjouterSeulement(){
+  if(!_ppd)return;
+  _ppd.vendre=false;_ppd.depuisRecherche=true;_ppd.configurer=true;
+  prixPadValider();
 }
 function prixPadCourant(v){
   var px=document.getElementById('ppd-px');if(px)px.value=String(v);
@@ -14946,7 +14961,7 @@ function prixPadValider(){
   }
   var art=_creerArticleRapide(nom,px,o);
   if(!art)return;
-  if(o.vendre){
+  if(o.vendre||o.depuisRecherche){
     _rechCaisse='';
     var src=document.getElementById('src-c');if(src)src.value='';
   }
@@ -14963,6 +14978,14 @@ function prixPadValider(){
     updatePUI(art.id);
     if(navigator.vibrate)navigator.vibrate(25);
     showToast('✅ '+nom+' · '+fmt(px)+' — '+(fr?'ajouté au panier':'added to cart'));
+    return;
+  }
+  // 24.56 — ajouté depuis la recherche, sans vendre : on le range tout de
+  // suite (stock, prix d'achat, gros). Le panier n'est pas touché.
+  if(o.configurer){
+    showToast('✅ '+nom+' · '+fmt(px)+' — '+(fr?'ajouté à ta boutique':'added to your shop'));
+    if(!(function(){try{return _nomDePreparation(nom);}catch(x){return false;}})())
+      setTimeout(function(){try{ouvrirRangerBoutique([art.id]);}catch(x){}},380);
     return;
   }
   // Depuis l'étagère, on AJOUTE, on ne vend pas : un panier rempli en
@@ -14986,7 +15009,7 @@ function _creerArticleRapide(nom,px,o){
       cat:o.cat||(e&&e.cat)||categorieDepuisNomProduit(nom),
       px:px,pa:0,stk:0,stk0:0,al:5,vd:0,vr:[],rt:true,
       um:(e&&e.um&&e.um!=='pc')?e.um:null,umSac:(e&&e.sac)||null,umCont:(e&&e.cont)||null};
-    if(o.vendre){
+    if(o.vendre||o.depuisRecherche){
       // Sa photo, tout de suite : celle du catalogue visuel si l'article en vient.
       try{appliquerPhotosCatalogue([art]);}catch(x){}
       if(!art.um||!art.umSac){try{appliquerConditionnementCatalogue([art],true);}catch(x){}}
@@ -15002,7 +15025,7 @@ function _creerArticleRapide(nom,px,o){
     // 23.32 — sauf la vraie photo certifiée qu'il a vue sur la tuile.
     if(o.img&&!art.img&&srcSure(o.img))art.img=String(o.img);
     DB.articles.push(art);
-    try{journalAjouter('creation',nom,'',o.vendre?(fr?('créé en vendant · '+fmt(px)):'created while selling')
+    try{journalAjouter('creation',nom,'',o.depuisRecherche?(fr?('ajouté depuis la recherche · '+fmt(px)):'added from search'):o.vendre?(fr?('créé en vendant · '+fmt(px)):'created while selling')
                                               :(fr?('créé depuis l\'étagère · '+fmt(px)):'created from the starter shelf'));}catch(x){}
     if(!o.differer)save();   // 23.32 — « Tout mettre » enregistre le lot une seule fois
     return art;
