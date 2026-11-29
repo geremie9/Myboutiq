@@ -96,7 +96,8 @@ Deno.serve(async (req: Request) => {
         if (!a.ok) return rep({ ok: false, motif: a.motif }, a.motif === 'abonnement' || a.motif === 'quota' ? 402 : 403);
         await lireCles();
         // 24.51 — Claude Haiku d'abord s'il a sa clé (VOIX_CLE_ANTHROPIC, ou la
-        // ligne « anthropic » de voix_cles) ; Llama chez Groq en secours. Les
+        // ligne « anthropic » de voix_cles) ; Groq en secours (gpt-oss depuis la
+        // 24.58 : Groq a retiré les Llama). Les
         // deux tiennent dans les 6 s du téléphone : 3,5 s pour Claude, 2 s
         // pour le secours (Groq répond d'habitude en moins d'une seconde).
         const kA = cle('anthropic'), kG = cle('groq');

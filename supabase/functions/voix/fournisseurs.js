@@ -105,7 +105,18 @@ export async function transcrire(nom, cle, son, nomFichier, mots, { delai = 9000
 //  Sur la clé Groq du pilote (la même que la transcription) : rien de plus
 //  à poser. Le modèle se change par un réglage serveur (VOIX_MODELE_COMPRENDRE).
 // ═══════════════════════════════════════════════════════════════════
-export const MODELES_COMPRENDRE = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+// ⚠️ 24.58 — « ELLE ENTEND MAL » (le patron, 29/11 : « j'ai dit trois
+// articles mais la dictée ne donne pas »). Mesuré dans les journaux : la
+// transcription passait (200), mais CHAQUE « comprendre » rendait 502 en
+// moins d'une seconde — Groq avait RETIRÉ les deux Llama (absents de
+// /v1/models : 404, 404). Le panier ne recevait que ce que l'analyseur du
+// téléphone devinait seul. Essayé le même jour sur la clé du pilote avec
+// « un pain deux kilos de sucre et trois reaktor » : gpt-oss-120b rend les
+// trois lignes justes en 0,24 s, gpt-oss-20b en 0,12 s.
+export const MODELES_COMPRENDRE = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+// Ces modèles « réfléchissent » avant de répondre, et la réflexion compte
+// dans max_tokens : au plus court, sinon elle mange la place des lignes.
+const raisonne = (m) => /gpt-oss|qwen3/i.test(String(m));
 const propre = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>{}\[\]"`|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
 // Le catalogue envoyé par le téléphone, nettoyé et borné.
@@ -225,7 +236,8 @@ export async function comprendre(cle, texte, cat, { delai = 6000, modeles = MODE
   if (!C.length) return { lignes: [], inconnus: [], modele: null };
   const corps = (modele) => JSON.stringify({
     // 24.47 — 700 : plus de champs par ligne ; « 3 coca 2 sprite 1 nido… » ne doit pas être coupé.
-    model: modele, temperature: 0, max_tokens: 700, response_format: { type: 'json_object' },
+    model: modele, temperature: 0, max_tokens: raisonne(modele) ? 1500 : 700, response_format: { type: 'json_object' },
+    ...(raisonne(modele) ? { reasoning_effort: 'low' } : {}),
     messages: [{ role: 'system', content: CONSIGNE }, { role: 'user', content: 'Catalogue :\n' + catalogueTexte(C) + '\n\nLe client a dit : « ' + propre(texte, 300) + ' »' }],
   });
   let dernier = 'aucun-modele';
