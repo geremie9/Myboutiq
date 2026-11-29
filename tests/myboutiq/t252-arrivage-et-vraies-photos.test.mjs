@@ -124,8 +124,11 @@ const feuille = p => p.evaluate(() => {
     _photoManif._set['bougie'] = 1; _photoManif._url['bougie'] = sto + 'partagees/bougie-x.jpg';
     return { cat600: !!(_cat600 && _cat600.entrees), sans, avec: photoCatalogue('Riz'), bougie: photoCatalogue('Bougie') };
   }, STO);
-  t(c.cat600 && !c.sans.riz && !c.sans.huile, `catalogue chargé, et aucune carte emoji proposée (« ${c.sans.riz} »)`);
-  t(/\/APP\/partagees\//.test(c.avec) && !c.bougie, 'une photo certifiée est proposée ; une photo offerte non vérifiée ne l\'est pas');
+  // 24.59 — « Riz », « Bougie » ont maintenant une photo d'OBJET COURANT (commun-…, Wikimedia) : permise ;
+  // ce qui reste interdit, c'est la carte emoji du catalogue et la photo offerte jamais vérifiée.
+  const commun = x => !x || /\/photos-off\/commun-/.test(x);
+  t(c.cat600 && commun(c.sans.riz) && commun(c.sans.huile), `catalogue chargé, et aucune carte emoji proposée (« ${c.sans.riz} »)`);
+  t(/\/APP\/partagees\//.test(c.avec) && !/partagees/.test(c.bougie || ''), 'une photo certifiée est proposée ; une photo offerte non vérifiée ne l\'est pas');
 
   // 23.74 — plus de bandeau : les photos se posent toutes seules (t291).
   // Ce qui serait posé : les 4 articles certifiés, jamais sa photo à lui.

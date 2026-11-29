@@ -29,7 +29,9 @@ const rates = Object.keys(attendu).filter(n => m[n] !== attendu[n] + '.jpg');
 t(rates.length === 0, `les 17 nouvelles marques ont leur vraie photo` + (rates.length ? ' — ratées : ' + rates.map(n => n + '→' + (m[n] || '∅')).join(', ') : ''));
 // 24.53 — la semoule a maintenant SA photo (Semovita, t370) : ce qui compte, c'est qu'elle ne reçoive pas les spaghettis.
 t(!m['Spaghetti Dangote'] && (!m['Semoule Golden Penny'] || m['Semoule Golden Penny'] === 'semovita-golden-penny-1kg.jpg'), `« Spaghetti Dangote » ne reçoit pas le sucre, « Semoule Golden Penny » pas les spaghettis (${m['Spaghetti Dangote'] || '∅'}, ${m['Semoule Golden Penny'] || '∅'})`);
-t(!m['Yaourt'] && !m['Arachides'] && !m['Pâte d\'arachide grillée'] && !m['Sucre'] && !m['Piles'] && !m['Gin'] && !m['Lait'],
+// 24.59 — un nom sans marque peut avoir une photo d'OBJET COURANT (commun-…, Wikimedia) : jamais celle d'une marque.
+const sansMarque = x => !x || /^commun-/.test(x);
+t(['Yaourt', 'Arachides', 'Pâte d\'arachide grillée', 'Sucre', 'Piles', 'Gin', 'Lait'].every(n => sansMarque(m[n])),
   `un nom générique garde son dessin : Yaourt, Arachides, Pâte d'arachide grillée, Sucre, Piles, Gin, Lait`);
 // Les nouvelles photos sont servies par le site, 600×600, et créditées.
 const im = await p.evaluate(async () => { const r = []; for (const f of ['lait-dano-poudre-400g', 'vache-qui-rit', 'insecticide-baygon']) {

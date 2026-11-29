@@ -31,7 +31,8 @@ const m = await p.evaluate(n => { const r = {}; n.forEach(x => { r[x] = (_photoO
   Object.keys(attendu).concat(generiques));
 const rates = Object.keys(attendu).filter(n => m[n] !== attendu[n]);
 t(rates.length === 0, `chaque marque a SA photo (Mambo, Tangui, Bigi et Coca gardent les leurs)` + (rates.length ? ' — ratées : ' + rates.map(n => n + '→' + (m[n] || '∅')).join(', ') : ''));
-t(generiques.every(n => !m[n]), `un nom sans marque garde son dessin : ${generiques.map(n => n + '=' + (m[n] || '∅')).join(', ')}`);
+// 24.59 — un nom sans marque peut avoir une photo d'OBJET COURANT (commun-…, Wikimedia) : jamais celle d'une marque.
+t(generiques.every(n => !m[n] || /^commun-/.test(m[n])), `un nom sans marque garde son dessin : ${generiques.map(n => n + '=' + (m[n] || '∅')).join(', ')}`);
 const slugs = ['bambi-gold', 'beloxxi-cream-crackers', 'bigi-cola', 'bullet', 'chocolat-matinal', 'eau-cway', 'eau-madiba', 'extra-fresco', 'fearless',
   'golden-morn', 'hollandia-evap', 'hollandia-yaourt', 'huile-mamador', 'huile-oleo', 'lait-broli', 'lait-lumiere', 'mandavino', 'pure-bliss',
   'razzl-cola', 'tangui-citron', 'the-kalups', 'the-ndawara', 'van-pur', 'viju-chocolat', 'world-cola'];

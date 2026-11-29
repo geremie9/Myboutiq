@@ -25,7 +25,8 @@ const m = await p.evaluate(n => { const r = {}; n.forEach(x => { r[x] = (_photoO
   Object.keys(attendu).concat(generiques));
 const rates = Object.keys(attendu).filter(n => m[n] !== attendu[n]);
 t(rates.length === 0, `chaque marque a SA photo (Maggi crevette et Maggi Star gardent les leurs, Djino reste la boisson)` + (rates.length ? ' — ratées : ' + rates.map(n => n + '→' + (m[n] || '∅')).join(', ') : ''));
-t(generiques.every(n => !m[n]), `un nom sans marque garde son dessin : ${generiques.map(n => n + '=' + (m[n] || '∅')).join(', ')}`);
+// 24.59 — un nom sans marque peut avoir une photo d'OBJET COURANT (commun-…, Wikimedia) : jamais celle d'une marque.
+t(generiques.every(n => !m[n] || /^commun-/.test(m[n])), `un nom sans marque garde son dessin : ${generiques.map(n => n + '=' + (m[n] || '∅')).join(', ')}`);
 const im = await p.evaluate(async () => { const r = []; for (const f of ['cube-maggi', 'savon-dettol', 'lessive-madar']) {
   const i = new Image(); i.src = '/photos-off/' + f + '.jpg'; await new Promise(z => { i.onload = z; i.onerror = z; setTimeout(z, 3000); }); r.push(i.naturalWidth + 'x' + i.naturalHeight); }
   const lic = await (await fetch('/photos-off/LICENCE.txt')).text();
