@@ -3098,6 +3098,7 @@ body:has(.ov.show) .annul-chip{display:none!important}
 .recu-pro .recu-tt{font-size:17px;padding-top:10px}
 .recu-pay{margin-top:8px;padding:8px 10px;background:#F7F5FB;border-radius:9px}
 .recu-pay .recu-rw{font-size:11.5px;padding:1px 0}
+.recu-copie{color:#C62828;font-weight:900;letter-spacing:.06em}
 .recu-mb{text-align:center;font-size:9px;font-weight:700;color:#B9B4C6;margin-top:6px;letter-spacing:.03em}
 .brecu{width:100%;background:#25D366;color:#fff;border:none;border-radius:12px;padding:12px;font-size:14px;font-weight:800;font-family:'Outfit',sans-serif;cursor:pointer;margin:0 0 7px}
 
@@ -8260,7 +8261,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.59'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.60'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -25156,6 +25157,42 @@ function majLogoEntete(){
   if(u){lg.innerHTML='<img src="'+srcSure(u)+'" alt="">';lg.classList.add('aimg');}
   else{lg.classList.remove('aimg');lg.textContent=_initialesBoutique((DB&&DB.cfg&&DB.cfg.nom)||'');}
 }
+// Les lignes d'une vente telles que le reçu les écrit (la vente du moment,
+// ou une vente passée qu'on réimprime : 24.60).
+function _lignesPourRecu(lignes){return (lignes||[]).map(function(l){var _p=DB.articles.find(function(x){return x.id==l.pid;});var _u=(_p&&estMesure(_p)&&!l.vid)?(' '+uniteArt(_p)):'';
+    // ⭐ « UN CARTON SEULEMENT SUR LA FACTURE. » Le contenu reste écrit
+    // entre parenthèses : le client doit pouvoir compter ce qu'il emporte.
+    // ⚠️ LE CONTENU, PAS LE NOMBRE DE CARTONS. `l.qte` compte les
+    // CONTENANTS : la parenthèse imprimait « 1 carton (1) », ce qui ne dit
+    // rien à personne. Ce que le client doit pouvoir compter, c'est ce qu'il
+    // emporte : 1 carton (24).
+    var _dedans=Math.round((Number(l.qte)||0)*(Number(l.qBase)||1)*100)/100;
+    var _n=l.gros?(l.nm+' — '+fmtQ(l.gros.nb)+' '+l.gros.mot+(l.gros.nb>1?'s':'')+' ('+fmtQ(_dedans)+_u+')')
+                 :(l.grosTxt?(l.nm+' — '+l.grosTxt+' ('+fmtQ(_dedans)+_u+')')
+                            :(l.nm+' ×'+fmtQ(l.qte)+_u));
+    // 24.59 — le reçu pro : le nom seul, et « 2 × 250 » dessous.
+    var _nom=l.gros?(l.nm+' — '+fmtQ(l.gros.nb)+' '+l.gros.mot+(l.gros.nb>1?'s':'')+' ('+fmtQ(_dedans)+_u+')'):(l.grosTxt?(l.nm+' — '+l.grosTxt+' ('+fmtQ(_dedans)+_u+')'):l.nm);
+    var _det=((Number(l.qte)||0)!==1||_u)?(fmtQ(l.qte)+(l.gros||l.grosTxt?'':_u)+' × '+fmt(l.px)):'';
+    return {nm:_n,nom:_nom,det:_det,px:l.px*l.qte};});}
+// ⭐ 24.60 — « UNE POSSIBILITÉ DE RÉIMPRIMER LES REÇUS » (le patron, 29/11).
+// Sur chaque vente de « Mes ventes » et de l'Historique, « 🧾 Reçu » rouvre
+// le reçu pro de CETTE vente — imprimer, WhatsApp — marqué « COPIE » : un
+// client qui revient avec deux reçus du même achat ne fait pas deux achats.
+function recuDeVente(v){
+  return {boutique:DB.cfg.nom,lignes:_lignesPourRecu(v.lignes),total:Number(v.total)||0,h:getSaleHeure(v),date:v.date||'',
+    paiement:v.paiement||null,remise:Number(v.remise)||0,client:v.clientNom||'',arrondi:Number(v.arrondi)||0,num:v.num||'',
+    vendeur:(v.vendeur&&v.vendeur!=='Patron')?v.vendeur:'',copie:true};
+}
+function reimprimerRecu(id){
+  var v=(DB.ventes||[]).find(function(x){return String(x.id)===String(id);});
+  if(!v||v.annulee)return;
+  dernierRecu=recuDeVente(v);
+  afficherRecu();
+}
+function _boutonRecu(v){
+  if(!v||v.annulee)return '';try{if(_estRetour(v))return '';}catch(e){}
+  return '<button class="mini-btn" style="background:#EDE7F6;color:#4527A0" onclick="reimprimerRecu(\''+v.id+'\')">🧾 '+(lang==='fr'?'Reçu':'Receipt')+'</button>';
+}
 // La ligne d'un article : son nom, et « 2 × 250 » dessous quand il y en a plus d'un.
 function _recuLigne(l){
   return {nom:l.nom||l.nm,det:l.det||'',px:l.px};
@@ -25183,7 +25220,7 @@ function afficherRecu(){
   var coord=[DB.cfg.tel?escH(DB.cfg.tel):'',DB.cfg.numFiscal?((fr?'NIU ':'Tax ID ')+escH(DB.cfg.numFiscal)):''].filter(Boolean).join(' · ');
   var h='<div class="recu-cd recu-pro" id="recu-print"><div class="recu-h">'+tete
     +'<div class="recu-sh">'+escH(r.boutique)+'</div>'+(coord?'<div class="recu-dt">'+coord+'</div>':'')+'</div>'
-    +'<div class="recu-meta"><span class="recu-num">'+(r.num?((fr?'Reçu n° ':'Receipt # ')+escH(r.num)):(fr?'Reçu':'Receipt'))+'</span><span>'+escH(r.date)+' · '+escH(r.h)+'</span></div>'
+    +'<div class="recu-meta"><span class="recu-num">'+(r.num?((fr?'Reçu n° ':'Receipt # ')+escH(r.num)):(fr?'Reçu':'Receipt'))+(r.copie?' · <span class="recu-copie">'+(fr?'COPIE':'COPY')+'</span>':'')+'</span><span>'+escH(r.date)+' · '+escH(r.h)+'</span></div>'
     +r.lignes.map(function(l0){var l=_recuLigne(l0);
       return '<div class="recu-l">'+rw(escH(l.nom),fmt(l.px))+(l.det?'<div class="recu-det">'+escH(l.det)+'</div>':'')+'</div>';}).join('')
     +((r.remise||0)>0?rw('🏷️ '+(fr?'Remise':'Discount'),'−'+fmt(r.remise),'margin-top:4px'):'')
@@ -25237,7 +25274,7 @@ function imprimerRecu(){
   w.onafterprint=function(){w.close();};
   setTimeout(function(){if(w&&!w.closed)w.print();},400);
 }
-function _recuTexte(r){var fr=(lang==='fr');var msg='🏪 *'+r.boutique+'*\n'+(r.num?((fr?'Reçu n° ':'Receipt # ')+r.num+'\n'):'')+'📅 '+r.date+' '+r.h+'\n\n';r.lignes.forEach(function(l){msg+='• '+l.nm+': '+fmt(l.px)+'\n';});msg+='\n💰 *TOTAL: '+fmt(r.total)+'*\n';if(tauxTVA()){var _x=tvaDe(r.total);msg+=(fr?'dont TVA ':'VAT ')+_fmtTaux(tauxTVA())+' : '+fmt(_x.tva)+'\n';}msg+='\n'+t('merci');return msg;}
+function _recuTexte(r){var fr=(lang==='fr');var msg='🏪 *'+r.boutique+'*\n'+(r.num?((fr?'Reçu n° ':'Receipt # ')+r.num+(r.copie?(fr?' (copie)':' (copy)'):'')+'\n'):'')+'📅 '+r.date+' '+r.h+'\n\n';r.lignes.forEach(function(l){msg+='• '+l.nm+': '+fmt(l.px)+'\n';});msg+='\n💰 *TOTAL: '+fmt(r.total)+'*\n';if(tauxTVA()){var _x=tvaDe(r.total);msg+=(fr?'dont TVA ':'VAT ')+_fmtTaux(tauxTVA())+' : '+fmt(_x.tva)+'\n';}msg+='\n'+t('merci');return msg;}
 // Le reçu DESSINÉ, comme un ticket : 384 points de large (un ticket de 58 mm),
 // deux fois plus fin pour l'écran du client.
 function _recuImage(r){
@@ -25259,7 +25296,7 @@ function _recuImage(r){
         var coord=[DB.cfg.tel||'',DB.cfg.numFiscal?((fr?'NIU ':'Tax ID ')+DB.cfg.numFiscal):''].filter(Boolean).join(' · ');
         if(coord)ligneTx(coord,13,false,'#6B6680');
         tiret();
-        deux(r.num?((fr?'Reçu n° ':'Receipt # ')+r.num):(fr?'Reçu':'Receipt'),r.date+' · '+r.h,13,true);
+        deux((r.num?((fr?'Reçu n° ':'Receipt # ')+r.num):(fr?'Reçu':'Receipt'))+(r.copie?(fr?' · COPIE':' · COPY'):''),r.date+' · '+r.h,13,true);
         tiret();
         r.lignes.forEach(function(l0){var l=_recuLigne(l0);deux(l.nom,fmt(l.px),15,true);if(l.det)ligneTx(l.det,12,false,'#6B6680','left');y+=2;});
         if((r.remise||0)>0)deux((fr?'Remise':'Discount'),'−'+fmt(r.remise),13,false);
@@ -36280,8 +36317,56 @@ function _voixMots(){
   return L.slice(0,200);
 }
 // Touche à nouveau le micro : la phrase s'arrête et part tout de suite.
-function voixProArreter(){if(_vproRec&&_vproRec.state==='recording'){try{_vproRec.stop();}catch(e){}}
+function voixProArreter(){try{_dicteeSuite.actif=false;}catch(e){}_vproCouper();}
+// 24.60 — l'arrêt AUTOMATIQUE (silence, minuterie) coupe la phrase sans finir
+// la dictée continue ; seul son geste (voixProArreter) la finit.
+function _vproCouper(){if(_vproRec&&_vproRec.state==='recording'){try{_vproRec.stop();}catch(e){}}
   else if(_srEnCours){try{_srEnCours.stop();}catch(e){}}}
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 24.60 — LA DICTÉE CONTINUE (le patron, 29/11 : « écoute continue pour
+//  la dictée est très importante », après « j'ai dit trois articles mais la
+//  dictée ne donne pas »).
+//  Mesuré : la dictée s'arrêtait à 0,9 s de silence. « Un pain… deux kilos
+//  de sucre… trois Reaktor », dit comme on le dit au comptoir, s'arrêtait
+//  après le pain. L'écoute continue existait, mais derrière un appui long
+//  que personne ne trouve.
+//  Maintenant UNE tape sur « Parle » ouvre une dictée qui reste ouverte tant
+//  qu'il parle : chaque bout de phrase part au panier pendant que le micro
+//  écoute déjà la suite (rien n'est perdu pendant que le serveur répond), et
+//  les réponses arrivent au panier dans l'ordre où il a parlé.
+//  Elle se ferme seule : un bout sans voix (≈ 4,5 s de silence), 3 minutes,
+//  le paiement ouvert, l'app en fond. Une tape sur Stop ou sur la pastille
+//  la ferme aussi — le dernier bout dit part quand même.
+//  💰 Un bout sans voix n'est pas envoyé au service payant (sauf le
+//  premier : une voix basse que l'oreille n'a pas vue, 24.48).
+// ══════════════════════════════════════════════════════════════════
+var _dicteeSuite={actif:false,t0:0,n:0,file:null,parle:false};
+// `parle` : la dictée vient de « Parle » (pas de la loupe) — c'est elle seule
+// qui relance l'écoute après une question (« Quelle huile ? »).
+function _dicteeSuiteDebut(){_dicteeSuite={actif:true,t0:Date.now(),n:0,file:Promise.resolve(),parle:true};}
+function _dicteeSuiteActive(){
+  if(!_dicteeSuite.actif)return false;
+  if(Date.now()-_dicteeSuite.t0>180000||document.hidden){_dicteeSuite.actif=false;return false;}
+  try{var c=document.getElementById('ov-calc');if(c&&c.classList.contains('show')){_dicteeSuite.actif=false;return false;}}catch(e){}
+  return true;
+}
+function _dicteeSuiteFin(){_dicteeSuite.actif=false;try{_micPouceFin(true);}catch(e){}}
+// La voix payante, bout après bout.
+function _vproTour(){
+  var o={suite:_dicteeSuite.actif,premier:!_dicteeSuite.n,auSuivant:_vproTour};
+  _dicteeSuite.n++;
+  var p=voixProEcouter(o.suite?15000:9000,null,o);
+  if(!o.suite){p.then(_voixTraiterTexte,function(){try{_micPouceFin(true);}catch(e){}});return;}
+  // Dans l'ordre où il a parlé, même si le serveur répond dans le désordre.
+  var avant=_dicteeSuite.file||Promise.resolve();
+  _dicteeSuite.file=avant.then(function(){return p;}).then(function(t){
+    // 💰 Un bout « avec du son » mais sans un mot (un groupe électrogène, la
+    // radio) : la dictée se ferme, elle ne tourne pas 3 minutes sur du bruit.
+    if(!t&&!o.premier&&_dicteeSuite.actif){_dicteeSuite.actif=false;try{if(_vproRec&&_vproRec.state==='recording'){_vproRec._jeter=true;_vproRec.stop();}}catch(e){}}
+    _voixTraiterTexte(t);
+    if(!_dicteeSuite.actif&&!_vproRec){try{_vproEcran('ferme');}catch(e){}try{_micPouceFin(true);}catch(e){}}
+  },function(){_dicteeSuiteFin();});
+}
 // ⚠️ 23.84 — « L'ÉCRAN N'EST PAS VRAIMENT ADAPTÉ ET C'EST TRÈS LENT » (le
 // patron, 20/11, au pilote). Mesuré : le serveur répond en 1,1 à 2,5 s,
 // mais l'enregistrement attendait qu'il RETOUCHE le micro — ou 6 s — et
@@ -36383,11 +36468,14 @@ function _vproExemple(){
   return fr?'Dis les articles':'Say the items';
 }
 function _vproNiveau(n){var r=document.getElementById('vpro-rond');if(r)r.style.transform='scale('+(1+Math.min(0.3,n*6)).toFixed(3)+')';}
-function voixProEcouter(maxMs,consigne){
-  var fr=(lang==='fr');
+function voixProEcouter(maxMs,consigne,o){
+  var fr=(lang==='fr'),suiteO=!!(o&&o.suite);
   if(_vproRec&&_vproRec.state==='recording'){voixProArreter();return Promise.resolve(null);}
   return new Promise(function(fin){
     navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(flux){
+      // 24.60 — la dictée s'est arrêtée (sa tape, ou une question de la caisse)
+      // pendant que ce micro s'ouvrait : il se referme sans rien écouter.
+      if(suiteO&&!o.premier&&!_dicteeSuite.actif){try{flux.getTracks().forEach(function(t){t.stop();});}catch(e){}fin(null);return;}
       var type=(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))?'audio/webm;codecs=opus':'';
       var rec;try{rec=type?new MediaRecorder(flux,{mimeType:type,audioBitsPerSecond:16000}):new MediaRecorder(flux);}catch(e){rec=new MediaRecorder(flux);}
       var bouts=[],t0=Date.now(),actx=null,minuteur=null,reveil=false,direct={texte:'',dernier:0,arreter:function(){}};_vproRec=rec;
@@ -36398,29 +36486,41 @@ function voixProEcouter(maxMs,consigne){
         _vproRec=null;
         try{direct.arreter();}catch(e){}
         var vu=direct.texte||'';
+        if(rec._jeter){_vproEcran('ferme');fin(null);return;}   // 24.60 — la caisse parlait : rien n'est envoyé
         var son=new Blob(bouts,{type:rec.mimeType||'audio/webm'});
-        if(!son.size){_vproEcran('ferme');fin(vu||null);return;}
-        _vproEcran('pense',vu?(vu.length>36?'…'+vu.slice(-36):vu):(fr?'Je réfléchis…':'Thinking…'));
+        // 24.60 — dictée continue : il a parlé, le micro repart TOUT DE SUITE
+        // pour la suite, pendant que ce bout part au serveur.
+        var aParle=!!(parle||vu),suit=false;
+        if(suiteO&&!aParle&&!o.premier){_dicteeSuite.actif=false;_vproEcran('ferme');fin(null);return;}   // 💰 un bout sans voix ne part pas
+        if(suiteO&&aParle&&_dicteeSuiteActive()){suit=true;setTimeout(o.auSuivant,0);}
+        else if(suiteO)_dicteeSuite.actif=false;
+        if(!son.size){if(!suit)_vproEcran('ferme');fin(vu||null);return;}
+        if(!suit)_vproEcran('pense',vu?(vu.length>36?'…'+vu.slice(-36):vu):(fr?'Je réfléchis…':'Thinking…'));
         // Le texte du service est la référence ; s'il ne rend rien, ce que le
         // téléphone a entendu sert (sans le « je n'ai rien entendu »).
-        _voixEnvoyer(son,(Date.now()-t0)/1000,{discret:!!vu}).then(function(t){_vproEcran('ferme');fin(t||vu||null);});
+        _voixEnvoyer(son,(Date.now()-t0)/1000,{discret:!!vu||(suiteO&&!o.premier)}).then(function(t){if(!suit&&!_vproRec)_vproEcran('ferme');fin(t||vu||null);});
       };
       rec.start(250);
-      _vproEcran('ecoute',consigne);
+      _vproEcran('ecoute',consigne||(suiteO&&!o.premier?(fr?'Continue… ou touche pour finir':'Go on… or tap to finish'):''));
       try{direct=_vproDirectDemarrer();}catch(e){}
       // L'oreille : le niveau de sa voix fait battre le rond, et le silence
       // après la parole arrête l'écoute tout seul.
       try{
         var AC=window.AudioContext||window.webkitAudioContext;actx=new AC();
         var an=actx.createAnalyser();an.fftSize=512;actx.createMediaStreamSource(flux).connect(an);
-        var buf=new Float32Array(an.fftSize),fond=0,nFond=0,parle=false,dernierSon=0;
+        var buf=new Float32Array(an.fftSize),fond=-1,parle=false,dernierSon=0;
         minuteur=setInterval(function(){
           if(!_vproRec)return;
           an.getFloatTimeDomainData(buf);var q=0;for(var i=0;i<buf.length;i++)q+=buf[i]*buf[i];var rms=Math.sqrt(q/buf.length);
           _vproNiveau(rms);
           var age=Date.now()-t0;
-          if(age<350){fond+=rms;nFond++;return;}           // le bruit de la boutique, mesuré au début
-          var seuil=Math.max(0.012,(nFond?fond/nFond:0)*2.2);
+          // Le bruit de la boutique, mesuré au début. ⚠️ 24.60 — le PLUS BAS, pas
+          // la moyenne : celui qui parle dès qu'il a touché « Parle » mettait sa
+          // voix dans « le bruit », le seuil montait au-dessus d'elle et la caisse
+          // le croyait muet (vu au banc sous charge, t376 : la dictée continue
+          // s'arrêtait après le premier bout).
+          if(age<350){fond=(fond<0)?rms:Math.min(fond,rms);return;}
+          var seuil=Math.max(0.012,(fond>0?fond:0)*2.2);
           // Le téléphone entend des mots : c'est qu'il parle, même si le
           // micro de l'enregistrement est devenu muet.
           if(direct.dernier&&Date.now()-direct.dernier<900){parle=true;dernierSon=Math.max(dernierSon,direct.dernier);}
@@ -36428,15 +36528,16 @@ function voixProEcouter(maxMs,consigne){
             parle=true;dernierSon=Date.now();
             if(!reveil){reveil=true;try{voixProEtat(true);}catch(e){}}   // réveille le serveur pendant qu'il parle
           }
-          if(parle&&Date.now()-dernierSon>900)voixProArreter();
-          if(!parle&&age>4500)voixProArreter();            // rien dit en 4,5 s
+          // 24.60 — dictée continue : 1,4 s de silence fait un bout (« deux kilos de… sucre » reste entier).
+          if(parle&&Date.now()-dernierSon>(suiteO?1400:900))_vproCouper();
+          if(!parle&&age>4500)_vproCouper();            // rien dit en 4,5 s
         },100);
       }catch(e){}
       // ⚠️ 24.53 — cette minuterie n'arrête QUE son enregistrement. Avant, elle
       // n'était jamais annulée : une deuxième commande dite dans les 9 s était
       // coupée en pleine phrase par la minuterie de la première (vu au banc,
       // t373 : elle coupait aussi la dictée du téléphone qui suivait).
-      setTimeout(function(){if(_vproRec===rec)voixProArreter();},maxMs||9000);
+      setTimeout(function(){if(_vproRec===rec)_vproCouper();},maxMs||9000);
     }).catch(function(){
       _vproEcran('ferme');
       showToast('🎤 '+(fr?'Le micro est refusé : autorise-le dans le téléphone':'Microphone blocked'));
@@ -36848,7 +36949,7 @@ function _voixPanier(txt){
     }
     var p=(DB.articles||[]).find(function(x){return x.id===ids[0];});if(!p)return;
     var s=_sorteDite(p,seg),q=_qteDansMorceau(seg,p.nm+' '+((s&&s.v&&s.v.nm)||''));
-    if(s.choix){R.aChoisir.push(p);return;}
+    if(s.choix){R.aChoisir.push(p);R.qChoisir=R.qChoisir||{};R.qChoisir[p.id]=q;return;}   // 24.60 — « deux huiles » : le 2 attend la réponse
     var v=s.v||null,cleL=v?p.id+'-'+v.id:p.id+'-0',avant=panier[cleL]||0;
     var _sn=' '+_ecNorm(seg)+' ';
     // 24.47 — « non pas trois coca » : ce n'est pas une commande ; la suivante
@@ -36928,9 +37029,23 @@ function _voixNomLigne(x,dite){
 // parle même si « l'app parle » est coupé : il vient de parler à l'app, il
 // attend qu'elle réponde.
 var _derniereRelecture='';
-function _parlerCommande(t){
+function _parlerCommande(t,apres){
   _derniereRelecture=String(t||'');
   if(!t)return;
+  // 24.60 — une QUESTION : on attend qu'elle soit dite pour rouvrir le micro
+  // (sinon le micro entend la caisse lire les sortes, et se répond tout seul).
+  if(typeof apres==='function'){
+    var fait=false,suite=function(){if(fait)return;fait=true;try{apres();}catch(e){}};
+    try{
+      if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){suite();return;}
+      var uq=new SpeechSynthesisUtterance(String(t));uq.lang=(lang==='fr')?'fr-FR':'en-US';
+      var vq=_voixFr();if(vq)uq.voice=vq;uq.rate=1.0;
+      uq.onend=function(){setTimeout(suite,250);};uq.onerror=function(){setTimeout(suite,250);};
+      window.speechSynthesis.cancel();setTimeout(function(){try{window.speechSynthesis.speak(uq);}catch(e){suite();}},60);
+      setTimeout(suite,Math.min(9000,1500+String(t).length*75));   // filet : un moteur qui ne dit jamais « fini »
+    }catch(e){suite();}
+    return;
+  }
   if(voixActive()){parler(t);return;}
   try{
     if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
@@ -36938,6 +37053,102 @@ function _parlerCommande(t){
     var vx=_voixFr();if(vx)u.voice=vx;
     window.speechSynthesis.cancel();setTimeout(function(){try{window.speechSynthesis.speak(u);}catch(e){}},60);
   }catch(e){}
+}
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 24.60 — « ET MÊME DISCUTER : SI JE DIS HUILE ? — QUELLE HUILE ? — MOI
+//  ENCORE : HUILE LOCALE 2 LITRES » (le patron, 29/11).
+//  Une famille à plusieurs sortes dite sans sa sorte : la caisse DEMANDE à
+//  voix haute, avec les sortes (« Quelle huile ? Mayor, locale 2 litres, ou
+//  Diamaor ? »), montre les sortes à l'écran comme avant, coupe son micro le
+//  temps de parler, puis l'ouvre pour SA réponse. « Huile locale 2 litres »,
+//  « la locale », « la deuxième » : la bonne sorte va au panier, avec la
+//  quantité dite au début (« deux huiles » → 2). Il peut toujours toucher.
+//  La question vaut 25 s ; « laisse », « aucune » la retire.
+// ══════════════════════════════════════════════════════════════════
+var _voixQuestion=null;
+function _voixPeutDemander(){try{return !!_dicteeSuite.parle&&!ecouteContinue&&dicteeCommandesPermise()&&!!(_SRclasse()||voixProDispo());}catch(e){return false;}}
+function _voixSortesDe(p){return (p.vr||[]).filter(function(v){try{return v&&v.nm&&!_estGrosDeVariante(v);}catch(e){return !!(v&&v.nm);}});}
+// « 2L » se lit « 2 litres » ; le nom de la famille n'est pas répété.
+function _voixParlable(nm,fam){
+  var x=String(nm||'');
+  if(fam){var f=_ecNorm(fam);if(f&&_ecNorm(x).indexOf(f+' ')===0)x=x.slice(String(fam).length).trim()||x;}
+  // « 1 litre », « 2 litres », « 0,5 litre » : le pluriel à partir de 2.
+  var u=function(sg,pl){return function(m,nb){var v=parseFloat(String(nb).replace(',','.'));return nb+' '+(v>=2?pl:sg);};};
+  return x.replace(/(\d+(?:[.,]\d+)?)\s*cl\b/gi,u('centilitre','centilitres')).replace(/(\d+(?:[.,]\d+)?)\s*ml\b/gi,u('millilitre','millilitres'))
+    .replace(/(\d+(?:[.,]\d+)?)\s*l\b/gi,u('litre','litres')).replace(/(\d+(?:[.,]\d+)?)\s*kg\b/gi,u('kilo','kilos')).replace(/(\d+(?:[.,]\d+)?)\s*g\b/gi,u('gramme','grammes'));
+}
+function _voixQuestionTexte(p){
+  var fr=(lang==='fr'),vs=_voixSortesDe(p),noms=vs.slice(0,4).map(function(v){return _voixParlable(v.nm,p.nm);});
+  if(vs.length>4)noms=noms.slice(0,3).concat([fr?'une autre':'another']);
+  var liste=noms.length>1?(noms.slice(0,-1).join(', ')+(fr?', ou ':', or ')+noms[noms.length-1]):(noms[0]||'');
+  return (fr?('Quelle sorte de '+p.nm+' ? '):('Which '+p.nm+'? '))+liste+(liste?' ?':'');
+}
+function _voixPoserQuestion(p,q){
+  var deja={};Object.keys(panier).forEach(function(k){if(k.split('-')[0]==String(p.id))deja[k]=panier[k];});
+  _voixQuestion={p:p,q:(Number(q)>0?q:1),t:Date.now(),deja:deja};
+  _voixSilence();
+}
+// Le micro se tait pendant que la caisse parle : le bout en cours est jeté.
+function _voixSilence(){
+  try{_dicteeSuite.actif=false;}catch(e){}
+  try{if(_vproRec&&_vproRec.state==='recording'){_vproRec._jeter=true;_vproRec.stop();}}catch(e){}
+  try{if(_srEnCours){var r=_srEnCours;_srEnCours=null;r.abort();}}catch(e){}
+  try{_micPouceFin(true);}catch(e){}
+}
+// La question est-elle encore ouverte ? (il a pu toucher la sorte pendant ce temps)
+function _voixQuestionOuverte(){
+  var Q=_voixQuestion;if(!Q)return false;
+  if(Date.now()-Q.t>25000){_voixQuestion=null;return false;}
+  var touche=Object.keys(panier).some(function(k){return k.split('-')[0]==String(Q.p.id)&&(panier[k]||0)>(Q.deja[k]||0);});
+  if(touche){_voixQuestion=null;return false;}
+  return true;
+}
+function _voixEcouterReponse(){
+  if(!_voixQuestionOuverte()||ecouteContinue||document.hidden)return;
+  try{var c=document.getElementById('ov-calc');if(c&&c.classList.contains('show'))return;}catch(e){}
+  if(_vproRec||_srEnCours)return;
+  try{_micPouceDebut();_dicteeSuiteDebut();voiceSearch({suite:true});}catch(e){}
+}
+// Les mots d'une sorte, unités collées (« 2 litres » = « 2l »), sans ceux de la famille.
+function _voixMotsSorte(t,fam){
+  var x=' '+_ecNorm(t)+' ';
+  x=x.replace(/(\d+(?: \d+)?)\s*(?:litres?|l)\b/g,'$1l').replace(/(\d+)\s*(?:centilitres?|cl)\b/g,'$1cl').replace(/(\d+)\s*(?:kilos?|kilogrammes?|kg)\b/g,'$1kg').replace(/(\d+)\s*(?:grammes?|g)\b/g,'$1g').replace(/(\d) (\d)/g,'$1.$2');
+  var f={};_ecNorm(fam||'').split(' ').forEach(function(w){if(w)f[w]=1;});
+  return x.trim().split(' ').filter(function(w){return w&&!f[w]&&!_EC_VIDES[w]&&!/^(de|du|des|la|le|les|l|d|un|une|sorte|celle|celui|ci|la|stp|svp|moi|donne|veux)$/.test(w);});
+}
+function _voixRepondre(q,dire){
+  if(!_voixQuestionOuverte())return false;
+  var Q=_voixQuestion,p=Q.p,vs=_voixSortesDe(p),n=' '+_ecNorm(q)+' ',fr=(lang==='fr');
+  if(/ (laisse|laisser|aucune|aucun|rien|annule|oublie) /.test(n)){_voixQuestion=null;try{fermerVarInline();}catch(e){}showToast('👌');return true;}
+  var v=null;
+  // « la première », « la deuxième »…
+  [/ (premier|premiere|1er|1ere) /,/ (deuxieme|second|seconde|2e|2eme) /,/ (troisieme|3e|3eme) /,/ (quatrieme|4e|4eme) /].forEach(function(r,i){if(!v&&r.test(n)&&vs[i])v=vs[i];});
+  if(!v){
+    var dits=_voixMotsSorte(q,p.nm),best=0,ex=false;
+    vs.forEach(function(s){
+      var m=_voixMotsSorte(s.nm,p.nm),sc=0;
+      m.forEach(function(w){if(dits.some(function(d){return d===w||(d.length>=4&&w.length>=4&&(d.indexOf(w)===0||w.indexOf(d)===0));}))sc+=/\d/.test(w)?2:1;});
+      if(sc>best){best=sc;v=s;ex=false;}else if(sc&&sc===best)ex=true;
+    });
+    if(!best||ex)v=null;
+  }
+  if(!v)return false;   // pas une réponse : la phrase est traitée comme d'habitude
+  // Une réponse ne dit QUE la sorte (et combien) : « deux top pample et une
+  // sardine » est une commande — elle suit le chemin de toujours (vu au banc, t306).
+  var mv=_voixMotsSorte(v.nm,p.nm),reste=_voixMotsSorte(q,p.nm).filter(function(d){
+    if(_NB_DITS[d]||/^\d+$/.test(d)||_EC_VIDES[d])return false;
+    try{if(_VOIX_RIEN[d]||_VOIX_BRUIT.test(d))return false;}catch(e){}
+    if(/^(oui|ok|bon|alors|euh|hmm|voila|celle|celui|merci|premier|premiere|1er|1ere|deuxieme|second|seconde|2e|2eme|troisieme|3e|3eme|quatrieme|4e|4eme)$/.test(d))return false;
+    return !mv.some(function(w){return d===w||(d.length>=4&&w.length>=4&&(d.indexOf(w)===0||w.indexOf(d)===0));});
+  });
+  if(reste.length)return false;
+  _voixQuestion=null;
+  var qd=_qteDansMorceau(q,p.nm+' '+v.nm),qte=(qd>1)?qd:(Q.q||1);
+  var R={ajoutes:[],aChoisir:[],absents:[],retires:[]};
+  _voixAppliquer([{id:p.id,sorte:v.id,qte:qte,action:'ajouter'}],R);
+  try{fermerVarInline();}catch(e){}
+  dire(R);
+  return true;
 }
 function _voixPanierDire(R){
   var fr=(lang==='fr'),msg=[];
@@ -36953,10 +37164,12 @@ function _voixPanierDire(R){
     if(R.retires&&R.retires.length)dit=(dit?dit+'. ':'')+(fr?'Retiré : ':'Removed: ')+R.retires.map(function(x){return _voixNomLigne(x,true);}).join(', ');
     if(dit){var tot=0;try{tot=calcAPayer();}catch(e){tot=calcTotal();}
       dit+=' : '+(fr?'total ':'total ')+_nombreParlable(tot)+' francs';}
-    if(R.aChoisir.length)dit+=(dit?'. ':'')+(fr?('Quelle sorte de '+R.aChoisir[0].nm+' ?'):('Which '+R.aChoisir[0].nm+'?'));
+    if(R.aChoisir.length)dit+=(dit?'. ':'')+_voixQuestionTexte(R.aChoisir[0]);
     if(R.absents.length)dit+=(dit?'. ':'')+(fr?'Je n\'ai pas trouvé : ':'Not found: ')+R.absents.join(', ');
     if(_px.length)dit+=(dit?'. ':'')+_px.map(function(x){return x.d;}).join('. ');
-    _parlerCommande(dit);
+    // 24.60 — « Quelle huile ? » : il répond à voix haute, le micro se rouvre seul.
+    if(R.aChoisir.length&&_voixPeutDemander()){_voixPoserQuestion(R.aChoisir[0],(R.qChoisir||{})[R.aChoisir[0].id]);_parlerCommande(dit,_voixEcouterReponse);}
+    else _parlerCommande(dit);
   }catch(e){}
   if((R.ajoutes.length||(R.retires&&R.retires.length))&&!R.aChoisir.length){try{ouvrirPanier();}catch(e){}}
   if(R.aChoisir.length){
@@ -37018,7 +37231,7 @@ function _voixAppliquer(lignes,R){
     var v=(l.sorte!=null)?vs.find(function(x){return String(x.id)===String(l.sorte);})||null:null;
     // « enlève le savon » : la seule sorte de savon déjà au panier.
     if(act!=='ajouter'&&vs.length&&!v){var ks=Object.keys(panier).filter(function(k){return k.split('-')[0]==String(p.id);});if(ks.length===1)v=vs.find(function(x){return p.id+'-'+x.id===ks[0];})||null;}
-    if(vs.length&&!v){if(vs.length===1)v=vs[0];else{if(R.aChoisir.indexOf(p)<0)R.aChoisir.push(p);return;}}
+    if(vs.length&&!v){if(vs.length===1)v=vs[0];else{if(R.aChoisir.indexOf(p)<0)R.aChoisir.push(p);try{R.qChoisir=R.qChoisir||{};R.qChoisir[p.id]=_voixQteLigne(p,l);}catch(e){}return;}}
     var key=v?p.id+'-'+v.id:p.id+'-0',avant=panier[key]||0,mt=0,lq=_voixQteLigne(p,l);
     var G=null;if(l.contenant){try{G=_grosDe(p,v);}catch(e){}if(!(G&&G.n>1))G=null;}
     if(act==='enlever'){_voixRetirer(p,v,key,G?lq*G.n:lq,R);return;}
@@ -37071,6 +37284,8 @@ function _voixTraiterTexte(q,o){
       if(_oc){reprendreCote(_oc.id);return;}}
     var _ph=_voixPhoto();
     var dire=function(R){try{_voixRetenir(_ph);}catch(e){}_voixPanierDire(R);};
+    // 24.60 — la caisse vient de demander « Quelle huile ? » : c'est la réponse.
+    if(_voixQuestion){try{if(_voixRepondre(q,dire))return;}catch(e){}}
     // 23.83 — les articles dits vont dans le panier ; sinon, c'est une recherche.
     var R=_voixPanier(q);
     // 23.91 — ce qui n'a pas été compris part au serveur (couche 3) ; ce qui
@@ -37115,12 +37330,14 @@ function dicteeCommandesPermise(){
 function majDicteeCommandes(){
   try{document.body.classList.toggle('dictee-off',!dicteeCommandesPermise());}catch(e){}
 }
-function voiceSearch(){
+function voiceSearch(o){
   if(!dicteeCommandesPermise())return;   // 24.27 — en phase de test : le patron seul
+  // 24.60 — seule « Parle » ouvre une dictée continue ; la loupe dicte une fois.
+  if(!(o&&o.suite))_dicteeSuite={actif:false,t0:0,n:0,file:null,parle:false};
   // Le micro touché sans voix payante : on redemande en silence (le « non »
   // a peut-être changé depuis), sans faire attendre cette dictée-ci.
   if(!voixProDispo()){try{voixProEtat();}catch(e){}}
-  if(voixProDispo()){voixProEcouter().then(_voixTraiterTexte,function(){try{_micPouceFin();}catch(e){}});return;}
+  if(voixProDispo()){_vproTour();return;}
   _voiceSearchGratuit();
 }
 // ══════════════════════════════════════════════════════════════════
@@ -37217,19 +37434,25 @@ function _dicterTelephone(){
   }
   // 24.53 — les mots s'écrivent au fil de la voix ; la commande part à la fin.
   try{r.interimResults=true;}catch(e){}
-  var fait=false;
+  var fait=false,erreur=false,premier=!_dicteeSuite.n;_dicteeSuite.n++;
   r.onresult=function(e){
     var q='',fini=true;
     try{for(var i=0;i<e.results.length;i++){q+=(q?' ':'')+e.results[i][0].transcript;if(e.results[i].isFinal===false)fini=false;}}catch(x){}
     if(!fini){if(q){_vproEcran('ecoute');_vproDirect(q);}return;}
     if(fait)return;fait=true;
-    _vproEcran('ferme');_voixTraiterTexte(q);
+    if(!_dicteeSuiteActive())_vproEcran('ferme');
+    _voixTraiterTexte(q);
   };
-  r.onerror=function(){_vproEcran('ferme');try{_micPouceFin();}catch(x){}showToast('🎤');};
-  r.onend=function(){_srEnCours=null;_vproEcran('ferme');try{_micPouceFin();}catch(x){}};
+  r.onerror=function(ev){erreur=true;_vproEcran('ferme');_dicteeSuiteFin();
+    // 24.60 — le silence de la fin d'une dictée continue n'est pas une erreur à montrer.
+    if(premier||!(ev&&ev.error==='no-speech'))showToast('🎤');};
+  r.onend=function(){_srEnCours=null;
+    // 24.60 — il a dit quelque chose : on réécoute pour la suite.
+    if(fait&&!erreur&&_dicteeSuiteActive()){setTimeout(function(){if(_dicteeSuiteActive())_dicterTelephone();else{_vproEcran('ferme');_dicteeSuiteFin();}},0);return;}
+    _vproEcran('ferme');_dicteeSuiteFin();};
   _srEnCours=r;
-  try{r.start();}catch(e){try{_micPouceFin();}catch(x){}showToast('🎤');return;}
-  showToast(t('microParle'));
+  try{r.start();}catch(e){_dicteeSuiteFin();showToast('🎤');return;}
+  if(premier)showToast(t('microParle'));
 }
 // ══════════════════════════════════════════════════════════════════
 //  UN SEUL MICRO
@@ -37275,9 +37498,15 @@ function _micPouceDebut(){
   var b=_micPouceBouton();if(b)b.classList.add('ecoute');
   var tx=document.getElementById('mic-pouce-t');if(tx)tx.textContent=(lang==='fr'?'Stop':'Stop');
   try{if(navigator.vibrate)navigator.vibrate(30);}catch(e){}
-  clearTimeout(_micPouceT);_micPouceT=setTimeout(_micPouceFin,15000);   // filet : jamais rouge pour toujours
+  clearTimeout(_micPouceT);_micPouceT=setTimeout(_micPouceFilet,15000);   // filet : jamais rouge pour toujours
 }
-function _micPouceFin(){
+// 24.60 — pendant une dictée continue, le filet attend qu'elle n'écoute plus.
+function _micPouceFilet(){
+  if(_dicteeSuite.actif&&(_vproRec||_srEnCours)){_micPouceT=setTimeout(_micPouceFilet,15000);return;}
+  _dicteeSuite.actif=false;_micPouceFin(true);
+}
+function _micPouceFin(force){
+  if(!force&&_dicteeSuite.actif)return;   // 24.60 — la dictée continue garde « Stop »
   clearTimeout(_micPouceT);_micPouceT=null;
   var b=_micPouceBouton();if(b)b.classList.remove('ecoute');
   var tx=document.getElementById('mic-pouce-t');if(tx)tx.textContent=_micPouceMot();
@@ -37293,14 +37522,15 @@ function micPouce(){
   if(ecouteContinue&&_ec.mainsLibres){arreterEcouteContinue();return;}   // 24.51 — une tape l'arrête
   var b=_micPouceBouton();
   if(b&&b.classList.contains('ecoute')){
-    try{voixProArreter();}catch(e){}   // 24.53 — arrête aussi la dictée du téléphone
-    _micPouceFin();return;
+    try{voixProArreter();}catch(e){}   // 24.53 — arrête aussi la dictée du téléphone (24.60 : et la dictée continue)
+    _micPouceFin(true);return;
   }
   if(ecouteContinue){try{arreterEcouteContinue();}catch(e){}}
   // La voix qui parle encore (« Merci ! … ») serait entendue par le micro.
   try{if(window.speechSynthesis&&window.speechSynthesis.speaking)window.speechSynthesis.cancel();}catch(e){}
   _micPouceDebut();
-  voiceSearch();
+  _dicteeSuiteDebut();   // 24.60 — une tape : la dictée reste ouverte tant qu'il parle
+  voiceSearch({suite:true});
   // 24.51 — les mains libres se découvrent là où il dicte : trois fois.
   try{var _mv=parseInt(localStorage.getItem('myboutiq_ml_vu')||'0',10)||0;
     if(_mv<3){localStorage.setItem('myboutiq_ml_vu',String(_mv+1));
@@ -42010,21 +42240,7 @@ encaisser=function(){
     consigne:_consNet,consignePrises:consignePrises,consigneRendues:consigneRendues,consigneUnit:_consU});
   _grosPanier={};_negoLigne={};
   _venteVite(DB.ventes[DB.ventes.length-1]);   // 24.04 — le carnet tout de suite, la boutique entière après l'image
-  dernierRecu={boutique:DB.cfg.nom,lignes:lignes.map(function(l){var _p=DB.articles.find(function(x){return x.id==l.pid;});var _u=(_p&&estMesure(_p)&&!l.vid)?(' '+uniteArt(_p)):'';
-    // ⭐ « UN CARTON SEULEMENT SUR LA FACTURE. » Le contenu reste écrit
-    // entre parenthèses : le client doit pouvoir compter ce qu'il emporte.
-    // ⚠️ LE CONTENU, PAS LE NOMBRE DE CARTONS. `l.qte` compte les
-    // CONTENANTS : la parenthèse imprimait « 1 carton (1) », ce qui ne dit
-    // rien à personne. Ce que le client doit pouvoir compter, c'est ce qu'il
-    // emporte : 1 carton (24).
-    var _dedans=Math.round((Number(l.qte)||0)*(Number(l.qBase)||1)*100)/100;
-    var _n=l.gros?(l.nm+' — '+fmtQ(l.gros.nb)+' '+l.gros.mot+(l.gros.nb>1?'s':'')+' ('+fmtQ(_dedans)+_u+')')
-                 :(l.grosTxt?(l.nm+' — '+l.grosTxt+' ('+fmtQ(_dedans)+_u+')')
-                            :(l.nm+' ×'+fmtQ(l.qte)+_u));
-    // 24.59 — le reçu pro : le nom seul, et « 2 × 250 » dessous.
-    var _nom=l.gros?(l.nm+' — '+fmtQ(l.gros.nb)+' '+l.gros.mot+(l.gros.nb>1?'s':'')+' ('+fmtQ(_dedans)+_u+')'):(l.grosTxt?(l.nm+' — '+l.grosTxt+' ('+fmtQ(_dedans)+_u+')'):l.nm);
-    var _det=((Number(l.qte)||0)!==1||_u)?(fmtQ(l.qte)+(l.gros||l.grosTxt?'':_u)+' × '+fmt(l.px)):'';
-    return {nm:_n,nom:_nom,det:_det,px:l.px*l.qte};}),total:total,h:h,date:dateFr,paiement:paiement,remise:(remiseVente||0)+_negoV,client:clientNm,arrondi:_arr,num:_num,vendeur:(role==='vendeur'?vendeur:'')};
+  dernierRecu={boutique:DB.cfg.nom,lignes:_lignesPourRecu(lignes),total:total,h:h,date:dateFr,paiement:paiement,remise:(remiseVente||0)+_negoV,client:clientNm,arrondi:_arr,num:_num,vendeur:(role==='vendeur'?vendeur:'')};
   // 24.03 — varQtys aussi : il est rangé par numéro de SORTE (1, 2, 3… les mêmes
   // dans toutes les familles) ; laissé plein après la vente, chaque famille
   // affichait « 1 ✕ » sur sa sorte n°1 (agent « supermarché », 25 familles).
@@ -42124,7 +42340,7 @@ confirmerAnnulVente=function(){
 // étaient déjà. L'onglet 📊 n'existe plus : un deuxième écran de rapports
 // éteint par défaut, c'était un endroit de plus où chercher.
 function ouvrirHistory(){if(!(role==='patron'||hasPerm('rapports'))){showToast('⛔ Réservé au patron');return;}var d1=document.getElementById('hist-d1'),d2=document.getElementById('hist-d2'),today=new Date(),weekAgo=new Date();weekAgo.setDate(today.getDate()-7);d1.value=d1.value||dateInputValue(weekAgo);d2.value=d2.value||dateInputValue(today);var artSel=document.getElementById('hist-art');artSel.innerHTML='<option value="">Tous les articles</option>'+(DB.articles||[]).map(function(a){return '<option value="'+a.nm.replace(/"/g,'&quot;')+'">'+a.e+' '+a.nm+'</option>';}).join('');var vs=document.getElementById('hist-vendeur');var noms=Array.from(new Set((DB.ventes||[]).map(function(v){return v.vendeur||'Patron';})));vs.innerHTML='<option value="">Tous les vendeurs</option>'+noms.map(function(n){return '<option value="'+n.replace(/"/g,'&quot;')+'">'+n+'</option>';}).join('');document.getElementById('hist-vendeur-wrap').style.display=role==='patron'?'block':'none';filtrerHistory();document.getElementById('ov-history').classList.add('show');}
-function filtrerHistory(){var d1=document.getElementById('hist-d1').value,d2=document.getElementById('hist-d2').value,art=document.getElementById('hist-art').value,ven=document.getElementById('hist-vendeur').value;historyFiltered=(DB.ventes||[]).filter(function(v){var d=isoJour(getSaleDateObj(v));if(d1&&d<d1)return false;if(d2&&d>d2)return false;if(art&&!(v.lignes||[]).some(function(l){return saleArticleBaseName(l.nm)===art||String(l.nm||'').indexOf(art)===0;}))return false;if(ven&&(v.vendeur||'Patron')!==ven)return false;return true;}).sort(function(a,b){return getSaleDateObj(b)-getSaleDateObj(a);});var total=historyFiltered.reduce(function(s,v){return s+Number(v.total||0);},0),ben=historyFiltered.reduce(function(s,v){return s+getSaleBenef(v);},0);document.getElementById('hist-resume').innerHTML='<div class="rrow"><span class="rlbl">Ventes</span><span class="rval">'+historyFiltered.length+'</span></div><div class="rrow"><span class="rlbl">Total</span><span class="rval a">'+fmt(total)+'</span></div><div class="rrow"><span class="rlbl">Bénéfice</span><span class="rval g">'+fmt(ben)+'</span></div>';document.getElementById('hist-list').innerHTML=historyFiltered.length?historyFiltered.map(function(v){var ann=v.annulee?' · ANNULÉE':'';var btn=!v.annulee&&!_estRetour(v)&&hasPerm('annuler')?((_peutRendre(v)?'<button class="mini-btn" style="background:#FFF3E0;color:#B45309" onclick="ouvrirRendre(\''+v.id+'\')">'+ico('retour',13)+' Rendre</button>':'')+(_aDesRetours(v.id)?'':'<button class="mini-btn red" onclick="annulerVente(\''+v.id+'\')">↩️ Annuler</button>')):'';return '<div class="hist-sale"><div class="hist-h"><div><div class="hist-d">'+v.date+' · '+getSaleHeure(v)+ann+'</div><div class="hist-s">'+(v.vendeur||'Patron')+' · '+saleLinesLabel(v)+'</div></div><div class="hist-t">'+fmt(v.total||0)+'</div></div><div class="hist-actions"><span class="hist-s">Bénéfice: '+fmt(getSaleBenef(v))+'</span>'+btn+'</div></div>';}).join(''):'<div class="dash-empty">Aucune vente trouvée</div>';}
+function filtrerHistory(){var d1=document.getElementById('hist-d1').value,d2=document.getElementById('hist-d2').value,art=document.getElementById('hist-art').value,ven=document.getElementById('hist-vendeur').value;historyFiltered=(DB.ventes||[]).filter(function(v){var d=isoJour(getSaleDateObj(v));if(d1&&d<d1)return false;if(d2&&d>d2)return false;if(art&&!(v.lignes||[]).some(function(l){return saleArticleBaseName(l.nm)===art||String(l.nm||'').indexOf(art)===0;}))return false;if(ven&&(v.vendeur||'Patron')!==ven)return false;return true;}).sort(function(a,b){return getSaleDateObj(b)-getSaleDateObj(a);});var total=historyFiltered.reduce(function(s,v){return s+Number(v.total||0);},0),ben=historyFiltered.reduce(function(s,v){return s+getSaleBenef(v);},0);document.getElementById('hist-resume').innerHTML='<div class="rrow"><span class="rlbl">Ventes</span><span class="rval">'+historyFiltered.length+'</span></div><div class="rrow"><span class="rlbl">Total</span><span class="rval a">'+fmt(total)+'</span></div><div class="rrow"><span class="rlbl">Bénéfice</span><span class="rval g">'+fmt(ben)+'</span></div>';document.getElementById('hist-list').innerHTML=historyFiltered.length?historyFiltered.map(function(v){var ann=v.annulee?' · ANNULÉE':'';var btn=!v.annulee&&!_estRetour(v)&&hasPerm('annuler')?((_peutRendre(v)?'<button class="mini-btn" style="background:#FFF3E0;color:#B45309" onclick="ouvrirRendre(\''+v.id+'\')">'+ico('retour',13)+' Rendre</button>':'')+(_aDesRetours(v.id)?'':'<button class="mini-btn red" onclick="annulerVente(\''+v.id+'\')">↩️ Annuler</button>')):'';return '<div class="hist-sale"><div class="hist-h"><div><div class="hist-d">'+v.date+' · '+getSaleHeure(v)+ann+'</div><div class="hist-s">'+(v.vendeur||'Patron')+' · '+saleLinesLabel(v)+'</div></div><div class="hist-t">'+fmt(v.total||0)+'</div></div><div class="hist-actions"><span class="hist-s">Bénéfice: '+fmt(getSaleBenef(v))+'</span>'+_boutonRecu(v)+btn+'</div></div>';}).join(''):'<div class="dash-empty">Aucune vente trouvée</div>';}
 function telechargerTableExcel(rows,filename){
   var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"></head><body><table border="1">'+
     rows.map(function(r,ri){return '<tr>'+r.map(function(x){return (ri===0?'<th>':'<td>')+String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+(ri===0?'</th>':'</td>');}).join('')+'</tr>';}).join('')+
@@ -43187,6 +43403,7 @@ function _ligneVenteMienne(v){
     // patron est une décision, pas une étape.
     else if(!er)
       bouton='<button class="mini-btn" style="background:#FFF3E0;color:var(--O)" onclick="ouvrirSignalErreur(\''+v.id+'\')">⚠️ '+(fr?'Je me suis trompé':'I made a mistake')+'</button>';
+    bouton=_boutonRecu(v)+bouton;   // 24.60 — réimprimer le reçu
   }
   return '<div class="hist-sale"><div class="hist-h"><div><div class="hist-d">'+getSaleHeure(v)+' · '+fmt(v.total||0)+'</div>'
     +'<div class="hist-s">'+saleLinesLabel(v)+'</div>'+(etat?('<div style="margin-top:3px">'+etat+'</div>'):'')
