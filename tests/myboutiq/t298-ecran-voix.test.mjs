@@ -5,7 +5,7 @@
 // un petit message seulement disait qu'on l'écoutait.
 // Une fausse voix : un son d'une seconde, puis le silence.
 import { chromium, serveur, compteur } from './lib.mjs';
-import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
+import { nouvelleBoutique, ouvrirCaisse, vendre } from './caisse.mjs';
 const { t, fin } = compteur('t298');
 const { s, port } = await serveur();
 const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream'] });
@@ -13,6 +13,8 @@ const URL_VOIX = 'https://bbncilovxzkcvlxvoqtg.supabase.co/functions/v1/voix';
 const d = nouvelleBoutique();
 d.articles.push({ id: 40, nm: 'Mützig 65 cl', e: '🍺', cat: 'Boissons', px: 750, pa: 620, stk0: 24, al: 0, vd: 0 });
 const { ctx, p, errs } = await ouvrirCaisse(b, port, d);
+// 24.53 — la Mützig devient la plus vendue (par la vraie caisse) : l'exemple de l'écran la reprend.
+await vendre(p, { lignes: [[40, 3]] });
 let etats = 0, phrases = 0;
 await p.route(URL_VOIX, async r => {
   const ct = r.request().headers()['content-type'] || '';
@@ -40,7 +42,7 @@ await p.evaluate(() => { window.__t0 = Date.now(); window.__fin = 0; voiceSearch
 await p.waitForTimeout(700);
 const e1 = await p.evaluate(() => { const o = document.getElementById('vpro-ov'), r = document.getElementById('vpro-rond').getBoundingClientRect(), bt = document.getElementById('vpro-fini').getBoundingClientRect();
   return { vu: o.classList.contains('show'), t: document.getElementById('vpro-t').textContent, s: document.getElementById('vpro-s').textContent, rond: Math.round(r.width), bouton: Math.round(bt.height), bas: bt.bottom > innerHeight * 0.7 }; });
-t(e1.vu && e1.t === 'Je t\'écoute' && /deux Mützig et un Tangui/.test(e1.s), `un écran d'écoute : « ${e1.t} » et la consigne (« ${e1.s} »)`);
+t(e1.vu && e1.t === 'Je t\'écoute' && /Dis les articles : « 2 Mützig et 1 (kg de )?\S+/.test(e1.s), `un écran d'écoute : « ${e1.t} » et la consigne avec SES articles, le plus vendu d'abord (« ${e1.s} »)`);
 t(e1.rond >= 120 && e1.bouton >= 60 && e1.bas, `un grand micro (${e1.rond} px) et un gros « C'est fini » (${e1.bouton} px) sous le pouce`);
 const bat = await p.evaluate(async () => { await new Promise(r => setTimeout(r, 300)); return document.getElementById('vpro-rond').style.transform; });
 t(/scale\(1\.\d*[1-9]/.test(bat), `le micro bat au rythme de la voix (${bat})`);
