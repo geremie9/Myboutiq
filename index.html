@@ -8261,7 +8261,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.63'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.64'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -8311,14 +8311,50 @@ function genVenteId(){return _deviceId+'_'+Date.now()+'_'+Math.random().toString
 // identifiant) et son compteur — « K7-0042 ». Le compteur repart du plus
 // grand numéro déjà vu pour ce préfixe (ventes synchronisées comprises) :
 // vider le téléphone ne fait pas revenir un numéro déjà donné.
+// ⚠️ 24.64 — le préfixe « lettre + chiffre » n'avait que 230 valeurs : deux
+// téléphones d'une même boutique tombaient sur le même une fois sur 230
+// (vu au banc de la 24.61 : « M8 / M8 »), et donnaient alors les MÊMES
+// numéros de reçu en vendant hors ligne. Maintenant :
+//  · un nouveau téléphone tire « lettre + 2 chiffres » (2 300 valeurs) ;
+//  · le préfixe choisi est gardé dans le téléphone : il ne change pas d'une
+//    vente à l'autre, et un téléphone qui numérotait déjà garde le sien ;
+//  · dès que la synchro montre une vente d'un AUTRE téléphone avec le même
+//    préfixe, un seul des deux en change (celui dont l'identifiant est le plus
+//    grand) : l'autre continue sans rien voir.
+var _PX_LETTRES='ABCDEFGHJKLMNPRSTUVWXYZ';
+function _hashPx(s){var h=0;s=String(s);for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h;}
+function _appareilVente(v){var p=String((v&&v.id)||'').split('_');return p.length>2?p.slice(0,-2).join('_'):'';}
+function _prefixesAutres(){
+  // préfixe → plus petit identifiant d'un AUTRE téléphone qui l'a utilisé
+  var pris={},moi=String(_deviceId||'');
+  ((DB&&DB.ventes)||[]).forEach(function(v){
+    var m=v&&v.num&&String(v.num).match(/^([A-Z][0-9]{1,2})-\d+$/);if(!m)return;
+    var a=_appareilVente(v);if(!a||a===moi)return;
+    if(!pris[m[1]]||a<pris[m[1]])pris[m[1]]=a;
+  });
+  return pris;
+}
 function _prefixeRecu(){
-  var h=0,s=String(_deviceId||'x');for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
-  return 'ABCDEFGHJKLMNPRSTUVWXYZ'.charAt(h%23)+String(Math.floor(h/23)%10);
+  var code=String((DB&&DB.cfg&&DB.cfg.code)||'local'),cle='myboutiq_recupx_'+code,px='',moi=String(_deviceId||'x');
+  try{px=localStorage.getItem(cle)||'';}catch(e){}
+  if(!/^[A-Z][0-9]{1,2}$/.test(px)){
+    // Un téléphone d'avant 24.64 qui a déjà numéroté garde son ancien préfixe.
+    var h=_hashPx(moi),ancien=_PX_LETTRES.charAt(h%23)+String(Math.floor(h/23)%10),deja=false;
+    try{deja=localStorage.getItem('myboutiq_recu_'+code+'_'+ancien)!=null;}catch(e){}
+    if(!deja)((DB&&DB.ventes)||[]).forEach(function(v){if(v&&String(v.num||'').indexOf(ancien+'-')===0&&_appareilVente(v)===moi)deja=true;});
+    px=deja?ancien:_PX_LETTRES.charAt(h%23)+String(Math.floor(h/23)%100).padStart(2,'0');
+  }
+  var pris=_prefixesAutres();
+  if(pris[px]&&pris[px]<moi){
+    for(var k=1;k<500;k++){var h2=_hashPx(moi+'#'+k),c=_PX_LETTRES.charAt(h2%23)+String(Math.floor(h2/23)%100).padStart(2,'0');if(!pris[c]&&c!==px){px=c;break;}}
+  }
+  try{localStorage.setItem(cle,px);}catch(e){}
+  return px;
 }
 function _prochainNumRecu(){
   var px=_prefixeRecu(),cle='myboutiq_recu_'+String((DB&&DB.cfg&&DB.cfg.code)||'local')+'_'+px,n=0;
   try{n=parseInt(localStorage.getItem(cle)||'0',10)||0;}catch(e){}
-  ((DB&&DB.ventes)||[]).forEach(function(v){var m=v&&v.num&&String(v.num).match(/^([A-Z][0-9])-(\d+)$/);if(m&&m[1]===px)n=Math.max(n,parseInt(m[2],10)||0);});
+  ((DB&&DB.ventes)||[]).forEach(function(v){var m=v&&v.num&&String(v.num).match(/^([A-Z][0-9]{1,2})-(\d+)$/);if(m&&m[1]===px)n=Math.max(n,parseInt(m[2],10)||0);});
   n++;
   try{localStorage.setItem(cle,String(n));}catch(e){}
   return px+'-'+String(n).padStart(4,'0');
