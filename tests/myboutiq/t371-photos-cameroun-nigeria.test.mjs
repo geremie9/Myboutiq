@@ -1,4 +1,5 @@
-// t371 — 25 VRAIES PHOTOS DE PLUS, TOUT LE CATALOGUE CAMEROUN ET NIGERIA (24.54).
+// t371 — 25 VRAIES PHOTOS DE PLUS, TOUT LE CATALOGUE CAMEROUN ET NIGERIA (24.54),
+// puis 8 de plus des pays voisins et des bases sœurs (24.55).
 // Le patron, le 29/11 : « Continue à chercher des photos. » Au lieu de deviner
 // des noms, on a parcouru tous les produits Cameroun (651) et Nigeria (1127)
 // d'Open Food Facts : Matinal, Madiba, Razzl, World Cola, Bullet, Ndawara,
@@ -20,8 +21,12 @@ const attendu = { 'Chocolat Matinal': 'chocolat-matinal', 'Matinal chococam': 'c
   'Huile Oléo': 'huile-oleo', 'Lait Lumière': 'lait-lumiere', 'Bambi Gold': 'bambi-gold', 'Extra Fresco': 'extra-fresco',
   'Huile Mamador': 'huile-mamador', 'Lait Hollandia': 'hollandia-evap', 'Hollandia yaourt': 'hollandia-yaourt', 'Golden Morn': 'golden-morn',
   'Beloxxi': 'beloxxi-cream-crackers', 'Bigi cola': 'bigi-cola', 'Bigi': 'bigi-orange', 'Viju': 'viju-chocolat', 'Cway': 'eau-cway',
-  'Pure Bliss': 'pure-bliss' };
-const generiques = ['Cola', 'Huile', 'Lait', 'Thé', 'Eau minérale', 'Bougie lumière', 'Riz extra', 'Yaourt', 'Chocolat', 'Cream crackers'];
+  'Pure Bliss': 'pure-bliss',
+  // 24.55 — balayage Côte d'Ivoire, Gabon, Congo, Sénégal et bases sœurs
+  'xxl énergie': 'xxl-energy', 'Insecticide Rambo': 'insecticide-rambo', 'Insecticide Raid': 'insecticide-raid', 'Caro White': 'caro-white',
+  'Booster': 'booster-racines', 'Amstel Malt': 'amstel-malt', 'Khushi': 'khushi-jelly', 'Vaseline': 'vaseline-100ml',
+  'Kojie San': 'savon-kojie-san', 'Maggi arôme': 'maggi-arome', 'Maggi': 'cube-maggi' };
+const generiques = ['Cola', 'Huile', 'Lait', 'Thé', 'Eau minérale', 'Bougie lumière', 'Riz extra', 'Yaourt', 'Chocolat', 'Cream crackers', 'T-shirt XXL', 'Pantalon XXL'];
 const m = await p.evaluate(n => { const r = {}; n.forEach(x => { r[x] = (_photoOff(x) || '').replace('/photos-off/', '').replace('.jpg', ''); }); return r; },
   Object.keys(attendu).concat(generiques));
 const rates = Object.keys(attendu).filter(n => m[n] !== attendu[n]);
@@ -30,11 +35,12 @@ t(generiques.every(n => !m[n]), `un nom sans marque garde son dessin : ${generiq
 const slugs = ['bambi-gold', 'beloxxi-cream-crackers', 'bigi-cola', 'bullet', 'chocolat-matinal', 'eau-cway', 'eau-madiba', 'extra-fresco', 'fearless',
   'golden-morn', 'hollandia-evap', 'hollandia-yaourt', 'huile-mamador', 'huile-oleo', 'lait-broli', 'lait-lumiere', 'mandavino', 'pure-bliss',
   'razzl-cola', 'tangui-citron', 'the-kalups', 'the-ndawara', 'van-pur', 'viju-chocolat', 'world-cola'];
+const soeurs = ['xxl-energy', 'insecticide-rambo', 'caro-white', 'booster-racines', 'amstel-malt', 'khushi-jelly', 'savon-kojie-san', 'maggi-arome'];
 const im = await p.evaluate(async (L) => { const r = []; for (const f of L) {
   const i = new Image(); i.src = '/photos-off/' + f + '.jpg'; await new Promise(z => { i.onload = z; i.onerror = z; setTimeout(z, 3000); }); r.push(i.naturalWidth + 'x' + i.naturalHeight); }
   const lic = await (await fetch('/photos-off/LICENCE.txt')).text();
-  return { r, manque: L.filter(f => !new RegExp(f + '\\.jpg — https://world\\.openfoodfacts\\.org/product/\\d+').test(lic)) }; }, slugs);
-t(im.r.every(x => x === '600x600'), `les 25 servies en 600×600` + (im.r.every(x => x === '600x600') ? '' : ' : ' + im.r.join(', ')));
+  return { r, manque: L.filter(f => !new RegExp(f + '\\.jpg — https://world\\.open(food|beauty)facts\\.org/product/\\d+').test(lic)) }; }, slugs.concat(soeurs));
+t(im.r.every(x => x === '600x600'), `les 33 servies en 600×600` + (im.r.every(x => x === '600x600') ? '' : ' : ' + im.r.join(', ')));
 t(im.manque.length === 0, `chacune listée dans LICENCE.txt avec son produit OFF` + (im.manque.length ? ' — manquent : ' + im.manque.join(', ') : ''));
 const tu = await p.evaluate(async () => { appliquerPhotosCatalogue(DB.articles); renderProd(DB.articles);
   const a = DB.articles.find(x => x.id === 62); const i = document.querySelector('#pc-62 img');
