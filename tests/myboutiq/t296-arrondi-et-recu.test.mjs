@@ -48,7 +48,10 @@ t(/Reçu n° [A-Z][0-9]-0002/.test(wa), 'le reçu envoyé sur WhatsApp porte aus
 const r5 = await p.evaluate(() => { Object.keys(localStorage).filter(k => k.startsWith('myboutiq_recu_')).forEach(k => localStorage.removeItem(k)); return _prochainNumRecu(); });
 t(/-0003$/.test(r5), `compteur effacé : on repart du plus grand numéro déjà vu (${r5}), jamais d'un doublon`);
 // Deux téléphones : deux préfixes, donc jamais le même numéro hors ligne.
-const deux = await p.evaluate(() => { const vrai = _deviceId; const a = _prefixeRecu(); _deviceId = 'autre-telephone-42'; const b2 = _prefixeRecu(); _deviceId = vrai; return [a, b2]; });
+// ⚠️ 24.61 — deux identifiants FIXES : avec l'identifiant tiré au hasard de ce
+// téléphone, les deux préfixes tombaient pareils une fois sur 230 (banc ×2 de la
+// 24.61 : « M8 / M8 »), sans que rien n'ait changé dans l'app.
+const deux = await p.evaluate(() => { const vrai = _deviceId; _deviceId = 'telephone-de-marie-1'; const a = _prefixeRecu(); _deviceId = 'autre-telephone-42'; const b2 = _prefixeRecu(); _deviceId = vrai; return [a, b2]; });
 t(deux[0] !== deux[1], `deux téléphones, deux préfixes (${deux.join(' / ')})`);
 
 // ── 6. Un vendeur ne change pas l'arrondi ──
