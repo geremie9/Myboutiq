@@ -1,4 +1,4 @@
-// t370 — LES MOTS ET LES ARTICLES S'AFFICHENT PENDANT QU'IL PARLE (24.53).
+// t371 — LES MOTS ET LES ARTICLES S'AFFICHENT PENDANT QU'IL PARLE (24.53).
 // Le patron, le 29/11/2026, sur sa capture de l'écran d'écoute : « et je veux
 // voir instantanément ». Le service payant ne rend le texte qu'à la fin ; la
 // voix du téléphone donne les mots au fil de la voix : ils s'écrivent sous
@@ -6,7 +6,7 @@
 // Si le service ne rend rien, ce que le téléphone a entendu sert.
 import { chromium, serveur, compteur } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
-const { t, fin } = compteur('t370');
+const { t, fin } = compteur('t371');
 const { s, port } = await serveur();
 const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream'] });
 const URL_VOIX = 'https://bbncilovxzkcvlxvoqtg.supabase.co/functions/v1/voix';
