@@ -61,7 +61,8 @@ const c = await p.evaluate(() => {
   const h = document.querySelector('#s-caisse .mhdr.pro'), a = getComputedStyle(h, '::after');
   const tabs = [...document.querySelectorAll('#tabs-c .tpil')];
   const boi = tabs.find(x => x.textContent.trim() === 'Hygiène');
-  const tu = document.getElementById('pc-2'), med = tu.querySelector('.pmedia'), ic = med.querySelector('svg');
+  // 24.59 — « Riz » (id 2) a maintenant une photo commune : la tuile sans photo est « Article 1 ».
+  const tu = document.getElementById('pc-101'), med = tu.querySelector('.pmedia'), ic = med.querySelector('svg');
   return {
     store: /repeating-linear-gradient/.test(a.backgroundImage) && parseFloat(a.height) >= 12,
     mots: tabs.map(x => x.textContent.trim()), dessins: tabs.every(x => x.querySelector('svg.tpil-ic')),
