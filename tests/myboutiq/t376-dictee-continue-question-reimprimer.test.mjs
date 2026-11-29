@@ -153,6 +153,22 @@ t(/COPIE/.test(r7b.imp) && /\(copie\)/.test(r7b.wa), 'la copie s\'imprime « COP
 const r7c = await p.evaluate(() => { document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')); ouvrirHistory(); return { n: [...document.querySelectorAll('#hist-list button')].filter(x => /Reçu/.test(x.textContent)).length, annulee: _boutonRecu({ id: 'x', annulee: true, lignes: [] }) }; });
 t(r7c.n >= 2 && r7c.annulee === '', `l'Historique a aussi « 🧾 Reçu » (${r7c.n}) ; une vente annulée n'en a pas`);
 
+// ── 8. Rien de trouvé : rien n'est écrit (sa capture du 29/11, 16:19 : la recherche
+// pleine de « dei dei sisi fortunis semi semi semi c mn ») ──
+const r8 = await p.evaluate(() => {
+  [['Agrafeuse', 40], ['Reaktor', 300], ['Diamaor', 1350], ['Lait concentré', 400], ['Bière locale', 600], ['Sucre', 700], ['Sardines Delmonaco', 500], ['Bougie', 100], ['Allumettes', 25]]
+    .forEach(([nm, px], i) => DB.articles.push({ id: 900 + i, nm, e: '', cat: 'Alimentation', px, pa: px - 10, stk0: 10, al: 0, vd: 0 }));
+  const res = {};
+  for (const [k, ph] of [['bruit', 'dei dei sisi fortunis semi semi semi c mn'], ['absent', 'deux tomates'], ['proche', 'un savon']]) {
+    document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')); viderPanier(); window.__toasts = [];
+    const c = document.getElementById('src-c'); c.value = ''; _vpro.ok = false; _voixTraiterTexte(ph);
+    res[k] = { q: c.value, toasts: window.__toasts.slice(), creer: /Créer/.test((document.getElementById('pgrid') || {}).innerText || ''), panier: Object.keys(panier).length };
+  }
+  return res; });
+t(r8.bruit.q === '' && !r8.bruit.panier && r8.bruit.toasts.some(x => /Pas trouvé/.test(x)), `« dei dei sisi fortunis semi semi semi c mn » : rien n'est écrit, rien au panier, « ${r8.bruit.toasts.filter(x => /Pas trouvé/.test(x))[0]} »`);
+t(r8.absent.q === '' && !r8.absent.creer && r8.absent.toasts.some(x => /Pas trouvé : .*tomate/.test(x)), 'un article qu\'il n\'a pas (« deux tomates ») : « Pas trouvé », jamais « Créer « tomates » »');
+t(r8.proche.q === 'savon', `des articles lui ressemblent (« un savon », il en a deux) : la recherche les montre, il touche (« ${r8.proche.q} »)`);
+
 t(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 await ctx.close(); await b.close(); s.close();
 fin();

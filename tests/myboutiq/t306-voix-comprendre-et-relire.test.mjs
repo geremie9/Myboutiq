@@ -62,7 +62,7 @@ t(r.panier['50-502'] === 2 && !Object.keys(r.panier).some(k => k.startsWith('999
 // ── 4. Le serveur en panne : la recherche, comme avant ──
 reponse = { ok: false, status: 502, motif: 'service' };
 r = await dire('tomate');
-t(r.q === 'tomate' && !Object.keys(r.panier).length, `serveur en panne : un mot inconnu reste une recherche (« ${r.q} »)`);
+t(r.q === '' && !Object.keys(r.panier).length, `serveur en panne : un mot inconnu n'est pas écrit dans la recherche (24.60) (« ${r.q} »)`);
 const md = await p.evaluate(() => [_montantDit('riz pour cent'), _montantDit('pour deux cents de sucre'), _montantDit('pour mille cinq cents'), _montantDit('pour 500 francs'), _montantDit('trois kilos de riz')]);
 t(md.join(',') === '100,200,1500,500,0', `les montants dits en lettres : ${md.join(', ')}`);
 t(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' : ' + errs.join(' | ') : ''));

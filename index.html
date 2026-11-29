@@ -37300,18 +37300,40 @@ function _voixTraiterTexte(q,o){
       _voixComprendre(reste).then(function(d){
         if(d&&d.lignes&&d.lignes.length){R.absents=[];_voixAppliquer(d.lignes,R);(d.inconnus||[]).forEach(function(x){R.absents.push(x);});}
         if(R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length)){dire(R);return;}
-        var mots=_ecNorm(q).split(' ').filter(function(w){return w&&!_EC_VIDES[w]&&!_NB_DITS[w]&&!/^\d+$/.test(w)&&!/^(donne|moi|veux|voudrais|mets|ajoute|stp|svp)$/.test(w);});
-        var c=document.getElementById('src-c');if(c){c.value=mots.join(' ')||q;filtrC(c.value);}
+        _voixRienTrouve(q,R);
       });
       return;
     }
     if(R.ajoutes.length||R.aChoisir.length||_prixDit||(R.retires&&R.retires.length)){dire(R);return;}
     // En mains libres, rien de compris : on ne touche pas à l'écran.
     if(_ml){showToast('🎤 ?');return;}
-    // Rien de sûr (« un savon » quand il y en a trois) : la recherche, sans
-    // les petits mots ni la quantité — la grille montre les savons, il touche.
-    var mots=_ecNorm(q).split(' ').filter(function(w){return w&&!_EC_VIDES[w]&&!_NB_DITS[w]&&!/^\d+$/.test(w)&&!/^(donne|moi|veux|voudrais|mets|ajoute|stp|svp)$/.test(w);});
-    var c=document.getElementById('src-c');if(c){c.value=mots.join(' ')||q;filtrC(c.value);}
+    _voixRienTrouve(q,R);
+}
+// ⭐ 24.60 — « SI LA DICTÉE NE TROUVE AUCUN ARTICLE — MAL ENTENDU OU N'EXISTE
+// PAS — C'EST DE RESTER SANS RIEN ÉCRIRE TANT QUE TU N'AS PAS CES ARTICLES »
+// (le patron, 29/11). Avant, ses mots allaient dans la recherche, qui
+// proposait « Créer « … » » : un mot mal entendu devenait une invitation à
+// créer un article qui n'existe pas.
+//  · des articles lui ressemblent (« un savon » quand il y en a trois) : la
+//    recherche les montre, sans les petits mots ni la quantité — il touche ;
+//  · rien ne lui ressemble : RIEN n'est écrit, rien n'est proposé ; la caisse
+//    dit « Je n'ai pas trouvé : … » et l'écran reste comme il était.
+function _voixRienTrouve(q,R){
+  var fr=(lang==='fr');
+  var mots=_ecNorm(q).split(' ').filter(function(w){return w&&!_EC_VIDES[w]&&!_NB_DITS[w]&&!/^\d+$/.test(w)&&!/^(donne|moi|veux|voudrais|mets|ajoute|stp|svp|je|il|elle|un|une|merci|bonjour|oui|non|euh|hmm)$/.test(w);});
+  var ressemble=false;
+  try{if(_articlesEntendus(q).length)ressemble=true;}catch(e){}
+  if(!ressemble){
+    var forts=mots.filter(function(w){return w.length>=3;});
+    ressemble=forts.length>0&&((DB&&DB.articles)||[]).some(function(a){
+      var nm=_ecNorm((a.nm||'')+' '+(a.vr||[]).map(function(v){return v.nm||'';}).join(' ')).split(' ');
+      return forts.some(function(w){return nm.some(function(x){return x===w||(w.length>=4&&x.length>=4&&(x.indexOf(w)===0||w.indexOf(x)===0));});});
+    });
+  }
+  if(ressemble){var c=document.getElementById('src-c');if(c){c.value=mots.join(' ')||q;filtrC(c.value);}return;}
+  var dit=(R&&R.absents&&R.absents.length?R.absents.join(', '):mots.join(' '))||q;
+  showToast('🤷 '+(fr?'Pas trouvé : ':'Not found: ')+dit);
+  try{_parlerCommande((fr?'Je n\'ai pas trouvé : ':'Not found: ')+dit);}catch(e){}
 }
 // ⭐ 24.27 — LA DICTÉE DES COMMANDES EST EN PHASE DE TEST (le patron,
 // 27/11 : « coupe le vocal à tout le monde sauf moi… la dictée des commandes

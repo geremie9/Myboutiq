@@ -66,9 +66,10 @@ t(r.q === '' && !Object.keys(r.panier).length && r.toasts.some(x => /rien entend
 r = await dire('Sous-titrage ST\' 501');
 t(r.q === '' && r.toasts.some(x => /rien entendu/.test(x)), 'une phrase fantôme de sous-titres est ignorée aussi');
 
-// ── 5. Un mot qui n'est pas un article : c'est une recherche, comme avant ──
+// ── 5. Un mot qui n'est pas un article : RIEN n'est écrit (24.60, le patron :
+// « rester sans rien écrire tant que tu n'as pas ces articles ») ──
 r = await dire('tomate');
-t(r.q === 'tomate' && !Object.keys(r.panier).length, `un mot inconnu reste une recherche (« ${r.q} »)`);
+t(r.q === '' && !Object.keys(r.panier).length && r.toasts.some(x => /Pas trouvé : tomate/.test(x)), `un mot inconnu : « Pas trouvé : tomate », la recherche reste vide (avant : « Créer « tomate » »)`);
 t(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 await ctx.close(); await b.close(); s.close();
 fin();

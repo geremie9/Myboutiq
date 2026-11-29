@@ -59,7 +59,7 @@ const e3 = await p.evaluate(async () => await voixLocaleEtat());
 r = await dire('trois Mützig', false);
 t(e3 === 'absent' && !r.local && r.panier['40-0'] === 3 && /3 Mützig/.test(r.dit), `vieux téléphone, avec internet : la dictée de toujours, et « 3 Mützig » au panier, relu (avant : la recherche seulement)`);
 r = await dire('tomate', false);
-t(r.q === 'tomate', 'un mot inconnu reste une recherche');
+t(r.q === '', 'un mot inconnu n\'est pas écrit dans la recherche (24.60 : rien écrit tant que l\'article n\'existe pas)');
 // ── 4. Le verrou : une question qui a fait planter la page n'est plus jamais reposée ──
 const v4 = await p.evaluate(async () => { window.SpeechRecognition.available = async () => 'available'; localStorage.setItem('myboutiq_vloc', 'essai'); const a = await voixLocaleEtat(); const m1 = localStorage.getItem('myboutiq_vloc'); const b2 = await voixLocaleEtat(); return { a, m1, b2 }; });
 t(v4.a === 'absent' && v4.m1 === 'casse' && v4.b2 === 'absent', 'la page est morte pendant la question (marque « essai » restée) : ce téléphone ne la repose plus, la dictée de toujours reprend');
