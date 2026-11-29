@@ -20,24 +20,28 @@ const attendu = { 'bougie': 'commun-bougie', 'Bougies': 'commun-bougie', 'allume
   'huile': 'commun-huile', 'Huile de palme': 'commun-huile', 'jus': 'commun-jus', 'Jus de fruit': 'commun-jus', 'pile': 'commun-piles',
   'biscuits': 'commun-biscuits', 'eau de javel': 'commun-javel', 'spaghetti': 'commun-spaghetti', 'cube': 'commun-cube',
   'Huile Mayor': 'huile-mayor-1l', 'Cube Maggi': 'cube-maggi', 'Jus Chivita': 'jus-chivita-1l', 'Piles Duracell': 'piles-duracell-aa', 'Spaghetti Panzani': 'spaghetti-panzani',
+  'bière': 'commun-biere', 'Bière locale': 'commun-biere', 'canette': 'commun-canette', 'lait': 'commun-lait', 'yaourt': 'commun-yaourt',
+  'Crédit tél.': 'commun-credit', 'bonbons': 'commun-bonbons', 'Lait Nido': 'lait-nido-sachet', 'Bière Castel': 'biere-castel-65cl', 'Bonbon kola': 'bonbon-kola-oye',
+  'eau minérale': 'commun-eau', 'Eau Tangui': 'eau-tangui', 'sucrerie': 'commun-sucrerie', 'chargeur': 'commun-chargeur', 'sandales': 'commun-sandales',
+  'Tapettes': 'commun-sandales', 'T-shirt': 'commun-t-shirt',
   'sardine': 'commun-sardines', 'Sardines': 'commun-sardines', 'sucre (kg)': 'commun-sucre', 'Sucre': 'commun-sucre', 'riz (kg)': 'commun-riz', 'Riz': 'commun-riz',
   // la marque d'abord
   'Lessive Omo': 'lessive-omo', 'Savon Lux': 'savon-lux', 'Riz Bijou': 'riz-bijou', 'Sucre Dangote': 'sucre-dangote-500g', 'Sardines Titus': 'sardines-titus-125g',
   'Riz Yagoua': 'riz-yagoua', '33 Export': 'biere-33-export', 'bière 33 export 33 cl': 'biere-33-export', 'Harp': 'biere-harp', 'Isenbeck': 'biere-isenbeck',
   'Jus planète': 'planet-orange', 'Planet pomme': 'planet-pomme', 'Super Chips': 'quick-chips' };
-const sans = ['Savon Azur', 'Lait', 'Huile d\'arachide', 'Bière', 'Crédit tél.', 'T-shirt'];
+const sans = ['Savon Azur', 'Huile d\'arachide', 'Pantalon', 'Diq'];
 const m = await p.evaluate(n => { const r = {}; n.forEach(x => { r[x] = (_photoOff(x) || '').replace('/photos-off/', '').replace('.jpg', ''); }); return r; },
   Object.keys(attendu).concat(sans));
 const rates = Object.keys(attendu).filter(n => m[n] !== attendu[n]);
 t(rates.length === 0, `objets courants seuls, marques devant` + (rates.length ? ' — ratées : ' + rates.map(n => n + '→' + (m[n] || '∅')).join(', ') : ''));
 t(sans.every(n => !m[n]), `pas de photo quelconque pour ${sans.map(n => n + '=' + (m[n] || '∅')).join(', ')}`);
-const communs = ['commun-biscuits', 'commun-cube', 'commun-huile', 'commun-javel', 'commun-jus', 'commun-piles', 'commun-spaghetti', 'commun-allumettes', 'commun-bougie', 'commun-lait-concentre', 'commun-lessive', 'commun-pain', 'commun-riz', 'commun-sardines', 'commun-savon', 'commun-sucre'];
+const communs = ['commun-chargeur', 'commun-eau', 'commun-sandales', 'commun-sucrerie', 'commun-t-shirt', 'commun-biere', 'commun-bonbons', 'commun-canette', 'commun-credit', 'commun-lait', 'commun-yaourt', 'commun-biscuits', 'commun-cube', 'commun-huile', 'commun-javel', 'commun-jus', 'commun-piles', 'commun-spaghetti', 'commun-allumettes', 'commun-bougie', 'commun-lait-concentre', 'commun-lessive', 'commun-pain', 'commun-riz', 'commun-sardines', 'commun-savon', 'commun-sucre'];
 const im = await p.evaluate(async (L) => { const r = []; for (const f of L) {
   const i = new Image(); i.src = '/photos-off/' + f + '.jpg'; await new Promise(z => { i.onload = z; i.onerror = z; setTimeout(z, 3000); }); r.push(i.naturalWidth + 'x' + i.naturalHeight); }
   const lic = await (await fetch('/photos-off/LICENCE.txt')).text();
   const cr = (document.getElementById('st-credits') || {}).textContent || '';
   return { r, cr, manque: L.filter(f => !new RegExp(f + '\\.jpg — Wikimedia Commons, « .+ », .+, (CC0|Public domain|CC BY[^—]*) — https://commons\\.wikimedia\\.org/wiki/File:').test(lic)) }; }, communs);
-t(im.r.every(x => x === '600x600'), `les 16 photos communes en 600×600` + (im.r.every(x => x === '600x600') ? '' : ' : ' + im.r.join(', ')));
+t(im.r.every(x => x === '600x600'), `les 27 photos communes en 600×600` + (im.r.every(x => x === '600x600') ? '' : ' : ' + im.r.join(', ')));
 t(im.manque.length === 0, `chacune avec titre, auteur, licence et page Wikimedia dans LICENCE.txt` + (im.manque.length ? ' — manquent : ' + im.manque.join(', ') : ''));
 t(/Wikimedia Commons/.test(im.cr) && /Open Food Facts/.test(im.cr), `Réglages crédite Wikimedia Commons : « ${im.cr.trim()} »`);
 const tu = await p.evaluate(async () => { appliquerPhotosCatalogue(DB.articles); renderProd(DB.articles);
