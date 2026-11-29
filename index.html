@@ -36386,7 +36386,9 @@ function _vproCouper(){if(_vproRec&&_vproRec.state==='recording'){try{_vproRec.s
 var _dicteeSuite={actif:false,t0:0,n:0,file:null,parle:false};
 // `parle` : la dictée vient de « Parle » (pas de la loupe) — c'est elle seule
 // qui relance l'écoute après une question (« Quelle huile ? »).
-function _dicteeSuiteDebut(){_dicteeSuite={actif:true,t0:Date.now(),n:0,file:Promise.resolve(),parle:true};}
+function _dicteeSuiteDebut(){_dicteeSuite={actif:true,t0:Date.now(),n:0,file:Promise.resolve(),parle:true,vu:Date.now()};}
+// La dernière fois qu'on l'a entendu (sa voix, un mot du téléphone) : le filet s'en sert.
+function _dicteeVu(){try{_dicteeSuite.vu=Date.now();}catch(e){}}
 function _dicteeSuiteActive(){
   if(!_dicteeSuite.actif)return false;
   if(Date.now()-_dicteeSuite.t0>180000||document.hidden){_dicteeSuite.actif=false;return false;}
@@ -36568,7 +36570,7 @@ function voixProEcouter(maxMs,consigne,o){
           // micro de l'enregistrement est devenu muet.
           if(direct.dernier&&Date.now()-direct.dernier<900){parle=true;dernierSon=Math.max(dernierSon,direct.dernier);}
           if(rms>seuil){
-            parle=true;dernierSon=Date.now();
+            parle=true;dernierSon=Date.now();if(suiteO)_dicteeVu();
             if(!reveil){reveil=true;try{voixProEtat(true);}catch(e){}}   // réveille le serveur pendant qu'il parle
           }
           // 24.60 — dictée continue : 1,4 s de silence fait un bout (« deux kilos de… sucre » reste entier).
@@ -36583,6 +36585,7 @@ function voixProEcouter(maxMs,consigne,o){
       setTimeout(function(){if(_vproRec===rec)_vproCouper();},maxMs||9000);
     }).catch(function(){
       _vproEcran('ferme');
+      try{_dicteeSuiteFin();}catch(e){}   // 24.60 — pas de micro : la dictée continue s'arrête net
       showToast('🎤 '+(fr?'Le micro est refusé : autorise-le dans le téléphone':'Microphone blocked'));
       fin(null);
     });
@@ -37472,7 +37475,7 @@ function _phrasesBoutique(){
 }
 function _voiceSearchGratuit(){
   var SR=_SRclasse();
-  if(!SR){try{_micPouceFin();}catch(e){}showToast(t('microIndispo'));return;}
+  if(!SR){try{_dicteeSuiteFin();}catch(e){}showToast(t('microIndispo'));return;}
   // La première tape sur le micro demande au téléphone ce qu'il sait faire
   // (et prépare la langue en wifi) ; les suivantes savent déjà.
   // Un téléphone qui ne sait pas (pas de SpeechRecognition.available) ou déjà
@@ -37486,7 +37489,7 @@ function _dicterTelephone(){
   if(!SR){showToast(t('microIndispo'));return;}
   var local=(_vLoc.etat==='available');
   if(!local&&navigator.onLine===false){
-    try{_micPouceFin();}catch(e){}
+    try{_dicteeSuiteFin();}catch(e){}
     // Pas d'internet, pas encore la voix du téléphone : on ne fait pas semblant.
     if(_vLoc.etat==='downloadable')voixLocaleInstaller();
     showToast('📶 '+(fr?'Pas d\'internet : touche les articles':'No internet: tap the items'));
@@ -37503,6 +37506,7 @@ function _dicterTelephone(){
   r.onresult=function(e){
     var q='',fini=true;
     try{for(var i=0;i<e.results.length;i++){q+=(q?' ':'')+e.results[i][0].transcript;if(e.results[i].isFinal===false)fini=false;}}catch(x){}
+    if(q)_dicteeVu();
     if(!fini){if(q){_vproEcran('ecoute');_vproDirect(q);}return;}
     if(fait)return;fait=true;
     if(!_dicteeSuiteActive())_vproEcran('ferme');
@@ -37567,7 +37571,11 @@ function _micPouceDebut(){
 }
 // 24.60 — pendant une dictée continue, le filet attend qu'elle n'écoute plus.
 function _micPouceFilet(){
-  if(_dicteeSuite.actif&&(_vproRec||_srEnCours)){_micPouceT=setTimeout(_micPouceFilet,15000);return;}
+  // ⚠️ Pas seulement « une écoute est ouverte » : une voix du téléphone qui ne
+  // répond jamais gardait le bouton rouge pour toujours (vu au banc, t312).
+  // On regarde la dernière fois qu'on l'a ENTENDU.
+  if(_dicteeSuite.actif&&(_vproRec||_srEnCours)&&Date.now()-(_dicteeSuite.vu||0)<12000){_micPouceT=setTimeout(_micPouceFilet,3000);return;}
+  try{voixProArreter();}catch(e){}
   _dicteeSuite.actif=false;_micPouceFin(true);
 }
 function _micPouceFin(force){

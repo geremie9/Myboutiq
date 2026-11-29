@@ -16,7 +16,10 @@ const { ctx, p, errs } = await ouvrirCaisse(b, port, d);
 // Une fausse dictée du téléphone, pilotée par le banc (pas de voix payante).
 await p.evaluate(() => {
   window.__sr = { texte: '', repond: true, arrets: 0 };
-  function SR() { const r = this; this.start = () => { if (window.__sr.repond) setTimeout(() => { r.onresult && r.onresult({ results: [[{ transcript: window.__sr.texte }]] }); r.onend && r.onend(); }, 120); };
+  // 24.60 — comme un vrai téléphone : il rend CE QUI A ÉTÉ DIT, une fois ; la dictée
+  // continue réécoute, et le silence qui suit finit par « no-speech ».
+  function SR() { const r = this; this.start = () => { if (window.__sr.repond) setTimeout(() => { const tx = window.__sr.texte; window.__sr.texte = '';
+      if (tx) { r.onresult && r.onresult({ results: [[{ transcript: tx }]] }); } else { r.onerror && r.onerror({ error: 'no-speech' }); } r.onend && r.onend(); }, 120); };
     this.stop = () => { window.__sr.arrets++; setTimeout(() => r.onend && r.onend(), 10); }; this.abort = () => {}; }
   window.SpeechRecognition = window.webkitSpeechRecognition = SR;
   _vpro = { ok: false, ts: Date.now(), code: DB.cfg.code };
