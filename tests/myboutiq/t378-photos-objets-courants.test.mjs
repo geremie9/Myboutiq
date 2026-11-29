@@ -1,4 +1,4 @@
-// t375 — LES NOMS SANS MARQUE ONT UNE PHOTO D'OBJET COURANT (24.59).
+// t378 — LES NOMS SANS MARQUE ONT UNE PHOTO D'OBJET COURANT (24.59).
 // Le patron, le 29/11 : « Sans marque mais tu peux trouver leur photo sur le
 // web », puis « continue jusqu'à avoir 100 % des photos dans le serveur ».
 // Sur le serveur, les noms les plus fréquents sans photo étaient génériques :
@@ -8,7 +8,7 @@
 // que s'il est écrit seul (« Savon Azur » attend Azur, pas un savon quelconque).
 import { chromium, serveur, compteur } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
-const { t, fin } = compteur('t375');
+const { t, fin } = compteur('t378');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 const d = nouvelleBoutique(); d.cfg.facon = 'detail';

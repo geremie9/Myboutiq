@@ -34,10 +34,11 @@ t(envois[0] && envois[0].etat.code === 'MARI0001' && envois[0].etat.action === '
 // ── 2. Une phrase : le micro, l'envoi, le texte dans la recherche ──
 envois = [];
 await p.evaluate(() => { voiceSearch(); setTimeout(voixProArreter, 900); });
-await p.waitForFunction(() => (document.getElementById('src-c') || {}).value === 'tomate', null, { timeout: 12000 }).catch(() => {});
+await p.waitForFunction(() => (window.__toasts || []).some(x => /Pas trouvé/.test(x)), null, { timeout: 12000 }).catch(() => {});
 const ph = envois.find(x => x.phrase);
-const r2 = await p.evaluate(() => ({ q: document.getElementById('src-c').value, tete: (document.querySelector('#pgrid .pcard') || {}).id, gratuit: window.__gratuit }));
-t(r2.q === 'tomate' && r2.gratuit === 0, `la phrase revient en texte dans la recherche (« ${r2.q} »), sans la dictée gratuite`);
+const r2 = await p.evaluate(() => ({ q: document.getElementById('src-c').value, tete: (document.querySelector('#pgrid .pcard') || {}).id, gratuit: window.__gratuit, toasts: (window.__toasts || []).slice() }));
+// 24.60 — « tomate » n'est pas dans la boutique : rien n'est écrit (le patron, 29/11 : « rester sans rien écrire tant que tu n'as pas ces articles »).
+t(r2.q === '' && r2.toasts.some(x => /Pas trouvé : tomate/.test(x)) && r2.gratuit === 0, `la phrase revient du service (« Pas trouvé : tomate »), rien n'est écrit dans la recherche, sans la dictée gratuite`);
 t(!!ph && /multipart\/form-data/.test(ph.ct) && /name="code"\r\n\r\nMARI0001/.test(ph.phrase) && /name="pin"\r\n\r\n4321/.test(ph.phrase), 'la phrase part avec le code et le PIN de la boutique (le serveur vérifie)');
 t(!!ph && /name="mots"/.test(ph.phrase) && /M.tzig 65 cl/.test(ph.phrase) && /name="son"; filename="phrase.webm"/.test(ph.phrase), 'avec le son et la liste des articles de la boutique (Mützig 65 cl en tête)');
 t(!!ph && ph.phrase.length < 60000, `le son est léger (${Math.round((ph ? ph.phrase.length : 0) / 1024)} Ko envoyés)`);
