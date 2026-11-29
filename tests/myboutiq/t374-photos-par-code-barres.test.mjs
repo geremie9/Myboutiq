@@ -33,7 +33,8 @@ const m = await p.evaluate(n => { const r = {}; n.forEach(x => { r[x] = (_photoO
   Object.keys(attendu).concat(sans));
 const rates = Object.keys(attendu).filter(n => m[n] !== attendu[n]);
 t(rates.length === 0, `chaque marque a SA photo (Maggi, Malta et Vitale gardent les leurs)` + (rates.length ? ' — ratées : ' + rates.map(n => n + '→' + (m[n] || '∅')).join(', ') : ''));
-t(sans.every(n => !m[n]), `la stout, la noix de kola et les noms sans marque n'ont pas de fausse photo : ${sans.map(n => n + '=' + (m[n] || '∅')).join(', ')}`);
+// 24.59 — un nom sans marque peut avoir une photo d'OBJET COURANT (commun-…, Wikimedia) : jamais celle d'une marque.
+t(sans.every(n => !m[n] || /^commun-/.test(m[n])), `la stout, la noix de kola et les noms sans marque n'ont pas de fausse photo : ${sans.map(n => n + '=' + (m[n] || '∅')).join(', ')}`);
 const slugs = ['big-gum', 'biere-castel-33cl', 'biere-castel-65cl', 'bonbon-kola-ginger', 'bonbon-kola-oye', 'bonbon-kola-rouge', 'booster-whisky-cola',
   'cafe-vital', 'chill-citron', 'couscous-dari', 'imperial-tonic', 'maggi-poulet', 'malta-tonic', 'sardines-belma', 'special-orange-passion', 'special-pamplemousse',
   'couscous-golden-penny', 'cube-knorr', 'lait-candia', 'lait-ideal', 'cafe-terre-noire', 'choco-crok', 'cube-benny', 'eau-pafic',

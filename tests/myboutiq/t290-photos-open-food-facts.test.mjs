@@ -17,7 +17,9 @@ await p.waitForTimeout(400);
 const m = await p.evaluate(() => { const r = {}; ['Huile Mayor', 'Huile', 'Guness', 'Bière', 'Coca cola', 'Ananas', 'Top ananas 60 cl', 'Riz', 'Lait Nido', 'Lait', 'Reaktor', 'Colgate'].forEach(n => { r[n] = (_photoOff(n) || '').replace('/photos-off/', ''); }); return r; });
 t(m['Huile Mayor'] === 'huile-mayor-1l.jpg' && m['Guness'] === 'guinness-65cl.jpg' && m['Coca cola'] === 'coca-cola-1l.jpg' && m['Lait Nido'] === 'lait-nido-sachet.jpg' && m['Reaktor'] === 'reaktor.jpg',
   `les marques ont leur vraie photo, fautes comprises (« Guness ») : ${m['Huile Mayor']}, ${m['Guness']}, ${m['Coca cola']}, ${m['Reaktor']}`);
-t(!m['Huile'] && !m['Bière'] && !m['Riz'] && !m['Lait'] && !m['Ananas'], `un nom générique ne reçoit pas une photo de marque : Huile, Bière, Riz, Lait, Ananas (le fruit) gardent leur dessin`);
+// 24.59 — un nom sans marque peut avoir une photo d'OBJET COURANT (commun-…, Wikimedia) : jamais celle d'une marque.
+const sansMarque = x => !x || /^commun-/.test(x);
+t(sansMarque(m['Huile']) && sansMarque(m['Bière']) && sansMarque(m['Riz']) && sansMarque(m['Lait']) && !m['Ananas'], `un nom générique ne reçoit pas une photo de marque : Huile, Bière, Riz, Lait, Ananas (le fruit) gardent leur dessin`);
 t(m['Top ananas 60 cl'] === 'top-ananas-1l.jpg', `« Top ananas 60 cl » : ${m['Top ananas 60 cl']}`);
 // La certifiée passe avant ; sans elle, Open Food Facts.
 const ordre = await p.evaluate(() => { const sans = photoCatalogue('Tartina');
