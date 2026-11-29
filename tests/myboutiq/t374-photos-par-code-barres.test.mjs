@@ -1,4 +1,4 @@
-// t372 — 38 VRAIES PHOTOS DE PLUS, CHERCHÉES PAR CODE-BARRES (24.56).
+// t374 — 38 VRAIES PHOTOS DE PLUS, CHERCHÉES PAR CODE-BARRES (24.56).
 // Le patron, le 29/11 : « Continue, utilise tous les outils. » Tout ce qui
 // commence par 617 (fabriqué au Cameroun) et 9501100 (brasseries d'Afrique
 // centrale et de l'Ouest) : Castel Beer, Booster, Spécial, bonbons Kola…
@@ -6,7 +6,7 @@
 // BLONDE : la 4e case de la table interdit la photo quand le nom dit « stout ».
 import { chromium, serveur, compteur } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
-const { t, fin } = compteur('t372');
+const { t, fin } = compteur('t374');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 const d = nouvelleBoutique(); d.cfg.facon = 'detail';

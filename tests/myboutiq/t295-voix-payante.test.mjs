@@ -24,7 +24,7 @@ await p.route(URL_VOIX, async r => {
   return r.fulfill({ status: reponsePhrase.status, contentType: 'application/json', body: JSON.stringify(reponsePhrase.j) });
 });
 // Une dictée gratuite factice, pour voir quand elle reprend la main.
-await p.evaluate(() => { window.__gratuit = 0; window.webkitSpeechRecognition = window.SpeechRecognition = function () { window.__gratuit++; this.start = () => {}; this.stop = () => {}; this.abort = () => {}; }; window._shopPin = '4321'; });
+await p.evaluate(() => { window.__gratuit = 0; window.webkitSpeechRecognition = window.SpeechRecognition = function () { const r = this; this.start = () => { if (!r._direct) window.__gratuit++; }; this.stop = () => {}; this.abort = () => {}; }; /* 24.53 — la voix du téléphone qui écrit les mots en direct (_direct) n'est pas la dictée gratuite */ window._shopPin = '4321'; });
 
 // ── 1. L'abonnement se demande au serveur ──
 const ok = await p.evaluate(async () => { const r = await voixProEtat(true); majBoutonMic(); return { r, dispo: voixProDispo(), pastille: document.getElementById('btn-mic').classList.contains('vpro') }; });
