@@ -8288,7 +8288,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.72'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.73'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -15082,8 +15082,23 @@ function prixPadValider(){
 // compté (`rt` + stk0 0) : ni « épuisé » ni « -3 » tant qu'il ne l'a pas
 // compté, comme pour « créer en vendant ».
 // « le kilo » → kg, « le litre » → L : l'unité que l'étagère de départ annonce.
+// ⭐ 24.73 — LA BOUTIQUE EN ANGLAIS. Le patron, le 30/11, capture de « KG TECH
+// STORE » : « certains riz ne se vendent pas en 100 F ou 0,5 kg… et les
+// articles en litres ». Son étagère en anglais avait créé « Rice », « Oil »,
+// « Sugar » — et tout ce qui suit cherchait le nom FRANÇAIS (_ETAGERE_PRIX
+// ['Riz']) : ni unité à la création, ni réparation de la 24.08, ni photo.
+// Mesuré au banc : Rice, Oil, Sugar vendus à la pièce, six photos ∅ (t380).
+// Le nom de l'étagère, dans l'une ou l'autre langue → sa clé française.
+var _etgCleEn=null;
+function _cleEtagere(nom){
+  try{
+    if(_ETAGERE_PRIX[nom])return nom;
+    if(!_etgCleEn){_etgCleEn={};Object.keys(_ETAGERE_EN).forEach(function(k){_etgCleEn[txtNorm(_ETAGERE_EN[k])]=k;});}
+    return _etgCleEn[txtNorm(nom||'')]||'';
+  }catch(e){return '';}
+}
 function _uniteEtagere(nom){
-  try{var x=_ETAGERE_PRIX[nom];if(!x)return '';var l=String(x[3]||'');
+  try{var x=_ETAGERE_PRIX[_cleEtagere(nom)];if(!x)return '';var l=String(x[3]||'');
     return /kilo/.test(l)?'kg':(/litre/.test(l)?'L':'');}catch(e){return '';}
 }
 function _creerArticleRapide(nom,px,o){
@@ -27885,6 +27900,9 @@ function _photoOff(nom){
       best=it.s;bs=pw.length;
     });
   });
+  // 24.73 — « Rice », « Soap », « Bread » de l'étagère en anglais : la photo de
+  // leur nom français (le nom exact seulement, voir _cleEtagere).
+  if(!best&&typeof _cleEtagere==='function'){var _k=_cleEtagere(nom);if(_k&&txtNorm(_k)!==txtNorm(nom))return _photoOff(_k);}
   return best?(_PHOTOS_OFF_BASE+best+'.jpg'):'';
 }
 // Pose la photo partagée sur les articles qui n'en ont pas. Ne REMPLACE
@@ -40293,7 +40311,7 @@ function migrateDBData(d){
       if(!a||a.um||(a.vr&&a.vr.length))return;
       if(!(a._sugg||_jE[String(a.nm)]))return;
       var u=_uniteEtagere(a.nm);if(!u)return;
-      var x=_ETAGERE_PRIX[a.nm],px=Number(a.px)||0;
+      var x=_ETAGERE_PRIX[_cleEtagere(a.nm)],px=Number(a.px)||0;   // 24.73 : « Rice » → « Riz »
       if(px>0&&px<=2*Number(x[2]))a.um=u;
     });
   }catch(e){}
