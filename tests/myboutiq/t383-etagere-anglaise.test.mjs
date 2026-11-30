@@ -1,4 +1,4 @@
-// t383 — LA BOUTIQUE EN ANGLAIS SE COMPORTE COMME LA BOUTIQUE EN FRANÇAIS (24.75).
+// t383 — LA BOUTIQUE EN ANGLAIS SE COMPORTE COMME LA BOUTIQUE EN FRANÇAIS (24.76).
 // Le patron, le 30/11, capture de « KG TECH STORE » (boutique en anglais) :
 // « les articles doivent avoir presque les mêmes comportements ; dans certaines
 // boutiques comme KG Tech Store, certains riz ne se vendent pas en 100 F ou
