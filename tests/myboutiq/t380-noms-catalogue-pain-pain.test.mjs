@@ -55,7 +55,23 @@ t(JSON.stringify(rep.r1) === JSON.stringify(rep.r2), 'la réparation est idempot
 
 // ── 3. Le pain réparé reste un pain : « Chargé avec… ? » marche toujours ──
 const pain = await p.evaluate(() => { const x = DB.articles.find(a => a.id === 900); return { pain: _estPain(x), mie: _estPain(DB.articles.find(a => a.id === 901)) }; });
-t(pain.pain && !pain.mie, '« Pain » reste un pain pour « chargé avec… », pas « Pain de mie »');
+t(pain.pain && pain.mie, '« Pain » reste un pain pour « chargé avec… », et « Pain de mie » aussi depuis la 24.72');
+
+// ── 4. 24.72 — « Oui corrige aussi les autres » : les noms raides ──
+const raides = await p.evaluate(async () => {
+  await chargerCatalogue600(); _catIdx = null;
+  const I = catalogueIndex(), noms = I.map(e => e.plein);
+  const a = DB.articles, ajout = ['Farine blé', 'Huile arachide', 'Jus orange', 'Câblé & écouteurs câblé Type-C', 'Ampoule lED 15 W', 'Pain pain au chocolat', 'Farine de blé', 'Ma farine blé'];
+  const ids = ajout.map((nm, k) => { const id = 950 + k; a.push({ id, nm, e: '📦', cat: 'Alimentation', px: 500, pa: 0, stk: 5, al: 0, vd: 0, vr: [] }); return id; });
+  save();
+  return { noms, rep: ids.map(id => DB.articles.find(x => x.id === id).nm) };
+});
+for (const n of ['Farine de blé', "Huile d'arachide", "Jus d'orange", 'Noix de coco', 'Viande de bœuf', 'Câble Type-C', 'Ampoule LED 15 W', 'Pain au chocolat', 'Petit pain', 'Savon Palmolive 175 g'])
+  t(raides.noms.includes(n), `le catalogue dit « ${n} »`);
+for (const n of ['Farine blé', 'Huile arachide', 'Jus orange', 'Câblé & écouteurs câblé Type-C', 'Ampoule lED 15 W', 'Pain pain au chocolat', 'Savon de toilette 175 g palmolive', 'Câblé USB'])
+  t(!raides.noms.includes(n), `et plus jamais « ${n} »`);
+t(JSON.stringify(raides.rep) === JSON.stringify(['Farine de blé', "Huile d'arachide", "Jus d'orange", 'Câble Type-C', 'Ampoule LED 15 W', 'Pain au chocolat', 'Farine de blé', 'Ma farine blé']),
+  `les articles déjà créés sont réparés, un nom à lui (« Ma farine blé ») ne bouge pas : ${raides.rep.join(' · ')}`);
 
 t(!errs.length, `aucune erreur JavaScript (${errs.slice(0, 2).join(' / ')})`);
 await ctx.close(); await b.close(); s.close();
