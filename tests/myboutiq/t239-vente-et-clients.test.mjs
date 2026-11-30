@@ -11,7 +11,9 @@ const { t, fin } = compteur('t239');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 const EMO = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
-const hier = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
+// ⚠️ La page vit à l'heure de Douala (UTC+1, sans heure d'été) : une date prise en
+// UTC donnait « En retard de 4 j » entre 23 h et minuit UTC (mesuré au banc le 30/11 à 23 h 40).
+const hier = new Date(Date.now() + 3600e3 - 3 * 864e5).toISOString().slice(0, 10);
 const d = nouvelleBoutique();
 d.clients = [{ id: 1, nm: 'Awa', tel: '677111111', credit: 2500, points: 0, hist: [] },
   { id: 2, nm: 'Moussa Kamga', tel: '699222333', credit: 0, points: 0, hist: [] },
