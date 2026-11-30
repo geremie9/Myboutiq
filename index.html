@@ -8288,7 +8288,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.73'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.74'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -14730,12 +14730,23 @@ function etagereRayon(id){
 // photo d'un autre commerçant qui n'a rien demandé. Il voit la photo sur
 // la tuile avant de toucher : c'est elle qui entre dans sa caisse.
 // Sans réseau, le manifeste n'a pas de certifiées : le dessin, comme avant.
+// ⭐ 24.74 — « QUAND JE CRÉE UNE NOUVELLE BOUTIQUE, IL N'Y A PAS DE PHOTO SUR
+// LES ARTICLES, ÇA VIENT PETIT À PETIT. POURQUOI ? » (le patron, 30/11/2026).
+// Parce qu'ici on ne prenait QUE les certifiées, qui arrivent du serveur
+// 2,5 s après le démarrage — et jamais sur un réseau coupé. Or 31 des 33
+// articles de l'étagère ont leur vraie photo LIVRÉE AVEC L'APP (photos-off :
+// commun-riz, commun-huile, commun-biere…). Elle n'était posée qu'à la
+// réouverture suivante (poserPhotosToutSeul ne tourne qu'au démarrage) : il
+// découvrait ses photos une ouverture après l'autre. Maintenant : la
+// certifiée si elle est là, sinon celle de l'app — tout de suite, sans réseau.
 function _photoReelle(nm){
   try{
-    if(!_photoManif||!_photoManif._cert)return '';
-    var c=_slugsPourNom(nm);
-    for(var i=0;i<c.length;i++){var u=_photoManif._cert[c[i]];if(u&&srcSure(u))return u;}
+    if(_photoManif&&_photoManif._cert){
+      var c=_slugsPourNom(nm);
+      for(var i=0;i<c.length;i++){var u=_photoManif._cert[c[i]];if(u&&srcSure(u))return u;}
+    }
   }catch(e){}
+  try{var o=_photoOff(nm);if(o&&srcSure(o))return o;}catch(e){}
   return '';
 }
 function _etagereTuile(x,onclick,plus){
@@ -14826,6 +14837,9 @@ function _etagereAjouter(nm,e,pc){
 // Chaque article garde « prix indicatif — vérifie » (_sugg) : il n'a pas
 // regardé ces prix un par un, contrairement au toucher sur une tuile qui
 // montre son prix. Un seul enregistrement pour le lot, pas quinze.
+// 24.74 — après une création : une photo certifiée arrivée entre-temps
+// remplace celle de l'app (jamais la sienne). Avant, seulement à la réouverture.
+function _photosApresCreation(){setTimeout(function(){try{chargerManifestePhotos().then(function(){try{poserPhotosToutSeul();}catch(e){}});}catch(e){}},300);}
 function etagereToutMettre(){
   if(!_peutCreerEnVendant())return;
   var fr=(lang==='fr'),l=_etagereAMettre(),ids=[];
@@ -14840,14 +14854,25 @@ function etagereToutMettre(){
   if(!ids.length)return;
   _parcoursCompter('tout');
   save();
+  _photosApresCreation();
   renderProd(DB.articles);renderStock(DB.articles);
   try{initTabs();}catch(x){}
   if(navigator.vibrate)navigator.vibrate(25);
   try{window.scrollTo(0,0);}catch(x){}
   _etgSnackTout(ids);
+  // ⚠️ 24.74 — UN MESSAGE À LA FOIS. Mesuré sur l'écran d'une boutique neuve
+  // (le patron, 30/11 : « il faut plus de fluidité quand un nouvel
+  // utilisateur arrive ») : la bulle « Touche un article pour le vendre »
+  // arrivait à 0,9 s, PAR-DESSUS la barre « 22 articles dans ta caisse »
+  // (9 s) — deux messages d'un coup, la bulle cachant deux rangées.
+  // Maintenant la barre parle seule 3,5 s, puis la bulle — et pas de bulle
+  // s'il a déjà touché un article : il a compris.
   if(!_etgGuideFait&&!(DB.ventes||[]).some(function(v){return v&&!v.annulee;})){
     _etgGuideFait=true;
-    setTimeout(function(){try{demarrageVendre();}catch(x){}},900);
+    setTimeout(function(){
+      try{if(Object.keys(panier||{}).length||(panierLibre||[]).length)return;}catch(x){}
+      try{demarrageVendre();}catch(x){}
+    },3800);
   }
 }
 function _etgSnackTout(ids){
@@ -14868,7 +14893,8 @@ function _etgSnackTout(ids){
     etagereAnnulerTout(ids);
   };
   clearTimeout(_etgSnackT);
-  _etgSnackT=setTimeout(function(){el.classList.remove('on');},9000);
+  // 24.74 — 3,5 s (et non 9) : la bulle du guide prend la suite (voir etagereToutMettre).
+  _etgSnackT=setTimeout(function(){el.classList.remove('on');},3500);
 }
 // « Annuler » retire le lot — sauf un article déjà vendu entre-temps, qui a
 // maintenant une histoire (le stock se calcule depuis ses ventes).
@@ -15108,7 +15134,9 @@ function _creerArticleRapide(nom,px,o){
     // « que ce soit pendant la configuration ou ceux qui existent déjà ».
     if(o.etagere&&!art.um){var _ue=_uniteEtagere(nom);if(_ue)art.um=_ue;}
     // 23.32 — sauf la vraie photo certifiée qu'il a vue sur la tuile.
-    if(o.img&&!art.img&&srcSure(o.img))art.img=String(o.img);
+    // 24.74 — elle vient du catalogue (certifiée ou livrée avec l'app) : une
+    // meilleure pourra la remplacer plus tard, jamais SA photo à lui.
+    if(o.img&&!art.img&&srcSure(o.img)){art.img=String(o.img);art._imgCat=true;}
     DB.articles.push(art);
     try{journalAjouter('creation',nom,'',o.depuisRecherche?(fr?('ajouté depuis la recherche · '+fmt(px)):'added from search'):o.vendre?(fr?('créé en vendant · '+fmt(px)):'created while selling')
                                               :(fr?('créé depuis l\'étagère · '+fmt(px)):'created from the starter shelf'));}catch(x){}

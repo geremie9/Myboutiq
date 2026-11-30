@@ -1,0 +1,74 @@
+// t382 — BOUTIQUE NEUVE : LES PHOTOS SONT LÀ TOUT DE SUITE, UN MESSAGE À LA FOIS (24.74).
+// Le patron, le 30/11/2026 : « quand je crée une nouvelle boutique, il n'y a
+// pas de photo sur les articles, ça vient petit à petit, pourquoi ? Il faut
+// plus de fluidité et de dynamisme quand un nouvel utilisateur arrive ».
+// Mesuré avant : étagère « Tu vends quoi ? » 0 photo sur 23 tuiles, « Tout
+// mettre dans ma caisse » 0 article sur 22 avec sa photo — alors que 21 ont
+// leur vraie photo livrée avec l'app (photos-off). Elle n'était posée qu'à la
+// réouverture suivante. Et après « Tout mettre », la bulle du guide arrivait
+// à 0,9 s par-dessus la barre « 22 articles dans ta caisse ».
+// Le banc n'a aucun réseau : tout ce qui est vérifié ici marche hors ligne.
+import { chromium, serveur, compteur } from './lib.mjs';
+import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
+const { t, fin } = compteur('t382');
+const { s, port } = await serveur();
+const b = await chromium.launch();
+const neuve = () => { const d = nouvelleBoutique(); d.articles = []; d.ventes = []; return d; };
+const etat = p => p.evaluate(() => ({
+  snack: !!(document.getElementById('etg-snack') || { classList: { contains: () => false } }).classList.contains('on'),
+  bulle: (() => { const e = document.getElementById('demo-bulle'); return !!e && e.style.display !== 'none' && getComputedStyle(e).display !== 'none'; })(),
+}));
+
+// ── 1. L'étagère d'une boutique neuve montre ses photos, sans réseau ──
+{
+  const { ctx, p, errs } = await ouvrirCaisse(b, port, neuve());
+  await p.evaluate(() => { document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')); renderProd(DB.articles); });
+  await p.waitForTimeout(600);
+  const e = await p.evaluate(() => {
+    const tu = [...document.querySelectorAll('#pgrid .pcard.etg')].map(x => ({ nm: (x.querySelector('.pnm-ov') || {}).textContent || '', img: (x.querySelector('img') || {}).getAttribute ? x.querySelector('img').getAttribute('src') : '' }));
+    return { n: tu.length, avec: tu.filter(x => x.img).length, riz: (tu.find(x => x.nm === 'Riz') || {}).img || '', manif: !!(_photoManif && _photoManif._cert && Object.keys(_photoManif._cert).length) };
+  });
+  t(!e.manif, 'aucune photo certifiée chargée (pas de réseau) : seules les photos livrées avec l\'app peuvent répondre');
+  t(e.n >= 20 && e.avec >= 20, `étagère « Tu vends quoi ? » : ${e.avec} tuiles sur ${e.n} montrent leur vraie photo (avant : 0)`);
+  t(/^\/photos-off\/commun-riz\.jpg$/.test(e.riz), `le riz montre la photo du riz livrée avec l'app (${e.riz})`);
+  // Les photos arrivent vraiment (servies par l'app, pas par le serveur Supabase)
+  const charge = await p.evaluate(async () => {
+    const imgs = [...document.querySelectorAll('#pgrid .pcard.etg img')].slice(0, 6);
+    await Promise.all(imgs.map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 4000); })));
+    return imgs.filter(i => i.naturalWidth > 1).length;
+  });
+  t(charge === 6, `les 6 premières photos se chargent pour de vrai (${charge}/6)`);
+
+  // ── 2. « Tout mettre dans ma caisse » : les articles naissent avec leur photo ──
+  await p.evaluate(() => etagereToutMettre());
+  await p.waitForTimeout(300);
+  const a = await p.evaluate(() => ({ n: DB.articles.length, img: DB.articles.filter(x => x.img).length, cat: DB.articles.filter(x => x.img && x._imgCat).length,
+    tuiles: document.querySelectorAll('#pgrid .pcard:not(.etg) img').length, riz: (DB.articles.find(x => x.nm === 'Riz') || {}).img }));
+  t(a.n >= 20 && a.img >= 20 && a.img === a.cat, `${a.img} articles sur ${a.n} entrent dans la caisse avec leur photo (avant : 0, à la réouverture suivante)`);
+  t(a.tuiles >= 20, `la caisse les montre aussitôt : ${a.tuiles} tuiles avec photo`);
+  t(a.riz === '/photos-off/commun-riz.jpg', 'la photo vient du catalogue (marquée telle) : une certifiée pourra la remplacer, jamais la sienne');
+
+  // ── 3. Un message à la fois : la barre, puis la bulle ──
+  let m = await etat(p);
+  t(m.snack && !m.bulle, `juste après : « N articles dans ta caisse » seule, sans la bulle par-dessus (barre ${m.snack}, bulle ${m.bulle})`);
+  await p.waitForTimeout(4300);
+  m = await etat(p);
+  t(!m.snack && m.bulle, `3,8 s plus tard : la barre s'est retirée et la bulle « Touche un article pour le vendre » prend la suite (barre ${m.snack}, bulle ${m.bulle})`);
+  t(!errs.length, `aucune erreur JavaScript (${errs.slice(0, 2).join(' / ')})`);
+  await ctx.close();
+}
+
+// ── 4. Il a déjà touché un article : pas de bulle, il a compris ──
+{
+  const { ctx, p, errs } = await ouvrirCaisse(b, port, neuve());
+  await p.evaluate(() => { document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')); renderProd(DB.articles); etagereToutMettre(); });
+  await p.waitForTimeout(800);
+  await p.evaluate(() => { const a = DB.articles.find(x => x.nm === 'Sucre'); addPanier(a, null); });
+  await p.waitForTimeout(3800);
+  const m = await etat(p);
+  t(!m.bulle, 'il a touché « Sucre » avant la bulle : elle ne vient pas lui expliquer ce qu\'il fait déjà');
+  t(!errs.length, `aucune erreur JavaScript (${errs.slice(0, 2).join(' / ')})`);
+  await ctx.close();
+}
+await b.close(); s.close();
+fin();
