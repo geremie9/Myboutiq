@@ -31,12 +31,13 @@ const attendu = { 'bougie': 'commun-bougie', 'Bougies': 'commun-bougie', 'allume
   'cuvette': 'commun-cuvette', 'chaussures': 'commun-chaussures', 'short': 'commun-short', 'rallonge': 'commun-rallonge', 'Multiprise': 'commun-rallonge', 'gari': 'commun-gari',
   'éponge': 'commun-eponge', 'sachets plastique': 'commun-sachets-plastique', 'tequila': 'commun-tequila', "sachet d'eau": 'commun-sachet-eau',
   'sac': 'commun-sac', 'Sac à main': 'commun-sac', 'lampe rechargeable': 'commun-lampe-rechargeable', 'sac plastique': 'commun-sachets-plastique',
+  'chaussettes': 'commun-chaussettes', 'Paire de chaussettes': 'commun-chaussettes', 'robe': 'commun-robe', 'riz de ndop': 'commun-riz',
   'sardine': 'commun-sardines', 'Sardines': 'commun-sardines', 'sucre (kg)': 'commun-sucre', 'Sucre': 'commun-sucre', 'riz (kg)': 'commun-riz', 'Riz': 'commun-riz',
   // la marque d'abord
   'Lessive Omo': 'lessive-omo', 'Savon Lux': 'savon-lux', 'Riz Bijou': 'riz-bijou', 'Sucre Dangote': 'sucre-dangote-500g', 'Sardines Titus': 'sardines-titus-125g',
   'Riz Yagoua': 'riz-yagoua', '33 Export': 'biere-33-export', 'bière 33 export 33 cl': 'biere-33-export', 'Harp': 'biere-harp', 'Isenbeck': 'biere-isenbeck',
   'Jus planète': 'planet-orange', 'Planet pomme': 'planet-pomme', 'Super Chips': 'quick-chips' };
-const sans = ['Savon Azur', 'Huile d\'arachide', 'Pantalon', 'Diq', 'Câble électrique', 'Bijou'];
+const sans = ['Savon Azur', 'Huile d\'arachide', 'Pantalon', 'Foulard', 'Diq', 'Câble électrique', 'Bijou'];
 const m = await p.evaluate(n => { const r = {}; n.forEach(x => { r[x] = (_photoOff(x) || '').replace('/photos-off/', '').replace('.jpg', ''); }); return r; },
   Object.keys(attendu).concat(sans));
 const rates = Object.keys(attendu).filter(n => m[n] !== attendu[n]);
@@ -45,13 +46,13 @@ t(sans.every(n => !m[n]), `pas de photo quelconque pour ${sans.map(n => n + '=' 
 // ⚠️ « sac » seul a la photo du sac de cuir : un sac de riz, de charbon ou de ciment ne doit pas la prendre.
 const sacs = await p.evaluate(n => n.map(x => (_photoOff(x) || '').replace('/photos-off/', '').replace('.jpg', '')), ['Sac de riz 25 kg', 'sac de charbon', 'Sac ciment']);
 t(sacs.every(x => x !== 'commun-sac'), `un sac de riz, de charbon, de ciment n'a pas la photo du sac à main (${sacs.map(x => x || '∅').join(', ')})`);
-const communs = ['commun-sac', 'commun-lampe-rechargeable', 'commun-eponge', 'commun-sachets-plastique', 'commun-tequila', 'commun-cuvette', 'commun-chaussures', 'commun-short', 'commun-rallonge', 'commun-gari', 'commun-chemise', 'commun-casquette', 'commun-lunettes', 'commun-ecouteurs', 'commun-cable-usb', 'commun-corde-linge', 'commun-bijoux', 'commun-pagne', 'commun-ampoule', 'commun-briquet', 'commun-farine', 'commun-seau', 'commun-torche', 'commun-balai', 'commun-sachet-eau', 'commun-spirale', 'commun-vin', 'commun-chargeur', 'commun-eau', 'commun-sandales', 'commun-sucrerie', 'commun-t-shirt', 'commun-biere', 'commun-bonbons', 'commun-canette', 'commun-credit', 'commun-lait', 'commun-yaourt', 'commun-biscuits', 'commun-cube', 'commun-huile', 'commun-javel', 'commun-jus', 'commun-piles', 'commun-spaghetti', 'commun-allumettes', 'commun-bougie', 'commun-lait-concentre', 'commun-lessive', 'commun-pain', 'commun-riz', 'commun-sardines', 'commun-savon', 'commun-sucre'];
+const communs = ['commun-chaussettes', 'commun-robe', 'commun-sac', 'commun-lampe-rechargeable', 'commun-eponge', 'commun-sachets-plastique', 'commun-tequila', 'commun-cuvette', 'commun-chaussures', 'commun-short', 'commun-rallonge', 'commun-gari', 'commun-chemise', 'commun-casquette', 'commun-lunettes', 'commun-ecouteurs', 'commun-cable-usb', 'commun-corde-linge', 'commun-bijoux', 'commun-pagne', 'commun-ampoule', 'commun-briquet', 'commun-farine', 'commun-seau', 'commun-torche', 'commun-balai', 'commun-sachet-eau', 'commun-spirale', 'commun-vin', 'commun-chargeur', 'commun-eau', 'commun-sandales', 'commun-sucrerie', 'commun-t-shirt', 'commun-biere', 'commun-bonbons', 'commun-canette', 'commun-credit', 'commun-lait', 'commun-yaourt', 'commun-biscuits', 'commun-cube', 'commun-huile', 'commun-javel', 'commun-jus', 'commun-piles', 'commun-spaghetti', 'commun-allumettes', 'commun-bougie', 'commun-lait-concentre', 'commun-lessive', 'commun-pain', 'commun-riz', 'commun-sardines', 'commun-savon', 'commun-sucre'];
 const im = await p.evaluate(async (L) => { const r = []; for (const f of L) {
   const i = new Image(); i.src = '/photos-off/' + f + '.jpg'; await new Promise(z => { i.onload = z; i.onerror = z; setTimeout(z, 3000); }); r.push(i.naturalWidth + 'x' + i.naturalHeight); }
   const lic = await (await fetch('/photos-off/LICENCE.txt')).text();
   const cr = (document.getElementById('st-credits') || {}).textContent || '';
   return { r, cr, manque: L.filter(f => !new RegExp(f + '\\.jpg — Wikimedia Commons, « .+ », .+, (CC0|Public domain|CC BY[^—]*) — https://commons\\.wikimedia\\.org/wiki/File:').test(lic)) }; }, communs);
-t(im.r.every(x => x === '600x600'), `les 54 photos communes en 600×600` + (im.r.every(x => x === '600x600') ? '' : ' : ' + im.r.join(', ')));
+t(im.r.every(x => x === '600x600'), `les 56 photos communes en 600×600` + (im.r.every(x => x === '600x600') ? '' : ' : ' + im.r.join(', ')));
 t(im.manque.length === 0, `chacune avec titre, auteur, licence et page Wikimedia dans LICENCE.txt` + (im.manque.length ? ' — manquent : ' + im.manque.join(', ') : ''));
 t(/Wikimedia Commons/.test(im.cr) && /Open Food Facts/.test(im.cr), `Réglages crédite Wikimedia Commons : « ${im.cr.trim()} »`);
 const tu = await p.evaluate(async () => { appliquerPhotosCatalogue(DB.articles); renderProd(DB.articles);
