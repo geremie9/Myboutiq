@@ -8288,7 +8288,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.74'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.75'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -10131,9 +10131,28 @@ function _lignesPrixProposes(){
   });
   return L;
 }
+// ⭐ 24.75 — L'ACCUEIL : SES PHOTOS ET « TOUCHE UN ARTICLE », RIEN D'AUTRE.
+// Le patron, le 30/11 : « il faut plus de fluidité quand un nouvel
+// utilisateur arrive, lui montrer de façon très fluide et facile à
+// comprendre ». Mesuré sur l'écran juste après « Tout mettre dans ma
+// caisse » : le bandeau « 💡 22 prix proposés par MyBoutiQ — Vérifier › »
+// et un « 📦 ? » sur CHACUNE des 22 tuiles, avant même sa première vente.
+// Trois questions à la fois pour quelqu'un qui ne lit pas toujours.
+// Tant que la boutique remplie par l'étagère n'a rien vendu, on les tait ;
+// à la première vente, ils reviennent tels quels (rien n'est retiré, le
+// crayon ✎ reste : sans lui, il ne trouvait pas comment changer un prix).
+// La marque est posée par l'étagère seulement : une boutique installée
+// autrement (ou les bancs) ne change pas.
+function _accueilEnCours(){
+  if(!DB||!DB.cfg||DB.cfg.accueil!==1)return false;
+  return !(DB.ventes||[]).some(function(v){return v&&!v.annulee;});
+}
+function _marquerAccueil(){
+  try{if(!DB.cfg)DB.cfg={};if(!(DB.ventes||[]).some(function(v){return v&&!v.annulee;}))DB.cfg.accueil=1;}catch(e){}
+}
 function majBandeauPrix(){
   var b=document.getElementById('prix-verif-b');if(!b)return;
-  var n=0;try{n=(role==='patron'||hasPerm('produits'))?_lignesPrixProposes().length:0;}catch(e){}
+  var n=0;try{n=(role==='patron'||hasPerm('produits'))&&!_accueilEnCours()?_lignesPrixProposes().length:0;}catch(e){}
   if(!n){b.style.display='none';return;}
   var fr=(lang!=='en');
   b.style.display='flex';
@@ -15138,6 +15157,7 @@ function _creerArticleRapide(nom,px,o){
     // meilleure pourra la remplacer plus tard, jamais SA photo à lui.
     if(o.img&&!art.img&&srcSure(o.img)){art.img=String(o.img);art._imgCat=true;}
     DB.articles.push(art);
+    if(o.etagere)_marquerAccueil();   // 24.75 — l'accueil commence ici
     try{journalAjouter('creation',nom,'',o.depuisRecherche?(fr?('ajouté depuis la recherche · '+fmt(px)):'added from search'):o.vendre?(fr?('créé en vendant · '+fmt(px)):'created while selling')
                                               :(fr?('créé depuis l\'étagère · '+fmt(px)):'created from the starter shelf'));}catch(x){}
     if(!o.differer)save();   // 23.32 — « Tout mettre » enregistre le lot une seule fois
@@ -15459,7 +15479,7 @@ function _grSansCarton(p,v){
 function _grosConnuVisible(){return !!(role==='patron'||hasPerm('produits'));}
 function majBandeauSansGros(){
   var z=document.getElementById('caisse-sansgros');if(!z||!DB)return;
-  if(!_grosConnuVisible()){z.style.display='none';return;}
+  if(!_grosConnuVisible()||_accueilEnCours()){z.style.display='none';return;}   // 24.75
   var n=_articlesSansPrixGros().length,fr=(lang==='fr');
   if(!n){z.style.display='none';z.textContent='';return;}
   z.style.display='block';
@@ -21413,6 +21433,7 @@ function _barreGros(p){
 }
 function _pucePieceCarton(p){
   if(!p||articleIncomplet(p)||!_grosConnuVisible())return '';
+  if(_accueilEnCours())return '';   // 24.75 — pas 22 « ? » avant sa première vente
   try{if(venteVerrouillee&&venteVerrouillee())return '';}catch(e){}
   if(Number(p.umSac)>1)return '';
   return '<button class="pgros vide pq" onclick="pcPuce(event,'+p.id+')" title="'
@@ -40368,6 +40389,9 @@ function migrateDBData(d){
     var r=_NOMS_ECORCHES[txtNorm(p.nm)];
     if(r)p.nm=r;
   });}catch(e){}
+  // 24.75 — l'accueil finit à la première vente : la marque tombe pour de bon
+  // (une vente annulée ensuite ne refait pas taire le bandeau).
+  try{if(d.cfg&&d.cfg.accueil&&(d.ventes||[]).some(function(v){return v&&!v.annulee;}))delete d.cfg.accueil;}catch(e){}
   // ⭐ 24.08 — LES ARTICLES DE L'ÉTAGÈRE DÉJÀ CRÉÉS SANS UNITÉ. Mesuré en base
   // le 23/11 : Riz (7), Sucre (4), Huile (4) sans unité, vendus à la pièce
   // alors que l'étagère disait « le kilo », « le litre ». Seulement ceux que
