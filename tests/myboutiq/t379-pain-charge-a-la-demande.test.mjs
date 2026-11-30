@@ -12,6 +12,7 @@ const { s, port } = await serveur();
 const b = await chromium.launch();
 const d = nouvelleBoutique();
 d.articles.push({ id: 50, nm: 'Pain', e: '🥖', cat: 'Alimentation', px: 150, pa: 120, stk0: 30, al: 0, vd: 0 });
+d.articles.push({ id: 52, nm: 'Œuf', e: '🥚', cat: 'Alimentation', px: 100, pa: 80, stk0: 30, al: 0, vd: 0 });
 d.articles.push({ id: 51, nm: 'Pain chargé', e: '🥪', cat: 'Alimentation', px: 300, pa: 0, stk0: 0, al: 0, vd: 0, rt: 1 });
 const { ctx, p, errs } = await ouvrirCaisse(b, port, d);
 const garn = () => p.evaluate(() => ({
@@ -76,8 +77,13 @@ const stkAvant = await stock(p, 50);
 const v = await encaisserPanier();
 const ben = await p.evaluate(v => getSaleBenef(DB.ventes.find(x => x.id === v.id)), v);
 t(v && v.total === 3 * 150 + 100 + 50 + 150, `la vente encaissée : ${v && v.total} F (3 pains + 300 F de garnitures)`);
-t(ben === 3 * (150 - 120), `le bénéfice ne compte que le pain (${ben} F) : 100 F de chocolat, l'app ne sait pas ce qu'ils ont coûté`);
-t((await stock(p, 50)) === stkAvant - 3, `le stock du pain baisse de 3, rien d'autre ne bouge`);
+t(ben === 3 * (150 - 120) + (150 - 1.5 * 80), `bénéfice : le pain (90 F) + les œufs (150 F − 1,5 œuf à 80 F = 30 F) = ${ben} F ; le chocolat, sans article, n'en invente pas`);
+t((await stock(p, 50)) === stkAvant - 3, `le stock du pain baisse de 3`);
+// ── 5 bis. 24.67 — « Ajout des œufs » : les œufs sortent du stock d'« Œuf » ──
+t((await stock(p, 52)) === 30 - 1.5, `150 F d'œufs à 100 F l'œuf : 1,5 œuf sort du stock (${await stock(p, 52)} sur 30)`);
+t((await stock(p, 5)) === 12, 'le lait n\'est pas lié tout seul à la boîte de Nido à 3 200 F : son stock ne bouge pas');
+const annul = await p.evaluate(v => { const x = DB.ventes.find(y => y.id === v.id); x.annulee = true; DB = recomputeStock(DB); const s1 = getStk(DB.articles.find(a => a.id === 52)); x.annulee = false; DB = recomputeStock(DB); return s1; }, v);
+t(annul === 30, 'la vente annulée rend les œufs (simulé : annulee posé sur la vente)');
 
 // ── 6. Ses montants à lui : 25 · 75 · 125, et du piment ──
 await tuilePain();
@@ -88,10 +94,26 @@ await p.evaluate(() => { document.getElementById('gn-nv').value = 'piment <b>for
 await toucher('#gn-corps .gn-mt', '＋');
 const mtGardes = await p.evaluate(() => document.getElementById('gn-m1').value);
 t(mtGardes === '75', 'ajouter une garniture n\'efface pas les montants qu\'il vient d\'écrire');
+// N'importe quel article de la boutique : le Nido, cherché et choisi, à 50 F la cuillère
+await p.evaluate(() => { const e = document.getElementById('gn-ch'); e.value = 'nido'; garnChercher(); });
+await toucher('#gn-res .gn-t', 'Nido');
+const lien = await p.evaluate(() => { const k = _gn.edit.findIndex(g => /Nido/.test(g.nm)); const e = document.getElementById('gn-u' + k); if (e) e.value = '50'; return { k, champ: !!e }; });
+t(lien.k >= 0 && lien.champ, 'un article cherché (« nido ») s\'ajoute, avec « 1 = … F » pour dire ce qu\'il vaut dans le pain');
 await toucher('#gn-corps .gn-ok', 'Enregistrer');
 const cfg = await p.evaluate(() => JSON.parse(JSON.stringify(DB.articles.find(x => x.id === 50).garn)));
 t(JSON.stringify(cfg.mt) === '[25,75,125]', `ses montants sont gardés : ${cfg.mt.join(' · ')}`);
+const nido = cfg.l.find(x => /Nido/.test(x.nm)), oeuf = cfg.l.find(x => x.nm === 'Œufs');
+t(nido && nido.pid === 5 && nido.u === 50 && oeuf && oeuf.pid === 52, `liens gardés : Œufs → Œuf, ${nido && nido.nm} → article 5 à ${nido && nido.u} F la part`);
+// « 1 Lait Nido = 50 F » : ce que vaut UNE pièce de l'article dans le pain (réglé exprès très bas pour
+// voir le calcul) : 75 F de Nido = 75 ÷ 50 = 1,5 pièce sortie du stock, au prix d'achat de 2 800 F.
+await p.evaluate(() => { viderPanier(); _gn = { pid: 50, sel: {}, der: null, mode: 'vente' }; const k = DB.articles.find(x => x.id === 50).garn.l.findIndex(g => /Nido/.test(g.nm)); _gn.sel[k] = 75; garnAjouter(false); });
+const lg = await p.evaluate(() => JSON.parse(JSON.stringify(panierLibre.find(x => /Nido/.test(x.nm)))));
+t(lg.ing && lg.ing[0].pid === 5 && lg.ing[0].q === 1.5 && lg.pa === 1.5 * 2800, `75 F de Nido à 50 F la part : ${lg.ing && lg.ing[0].q} sort du stock, coût ${lg.pa} F`);
+const repris = await p.evaluate(() => { _panierSauver(); const l = JSON.parse(JSON.stringify(panierLibre)); panierLibre = l.map(_libreRepris); return panierLibre.find(x => /Nido/.test(x.nm)); });
+t(repris.ing && repris.ing[0].q === 1.5 && repris.pa === 4200, 'un panier mis de côté puis repris garde ce que la garniture prend au stock');
+await p.evaluate(() => viderPanier());
 t(cfg.l.some(x => x.nm === 'Sardine') && cfg.l.some(x => /^Piment/.test(x.nm) && !/[<>]/.test(x.nm)), `ses garnitures : ${cfg.l.map(x => x.nm).join(', ')} (le nom tapé est nettoyé)`);
+await tuilePain();
 await toucher('#gn-corps .gn-t', 'Sardine');
 mts = await p.evaluate(() => [...document.querySelectorAll('#gn-corps .gn-mt')].map(x => x.textContent.replace(/\D/g, '')));
 t(mts.slice(0, 3).join(',') === '25,75,125', `« automatique, que ce soit le lait, le chocolat… » : la sardine propose aussi ${mts.slice(0, 3).join(' · ')}`);

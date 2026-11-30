@@ -8288,7 +8288,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.66'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.67'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -23529,10 +23529,49 @@ function _garnNettoyer(a){
   var g=a.garn;
   if(typeof g!=='object'||!Array.isArray(g.l)){delete a.garn;return;}
   var vus={},l=[];
-  g.l.forEach(function(x){var nm=_garnTexte(x&&x.nm,24);if(!nm||vus[nm.toLowerCase()])return;vus[nm.toLowerCase()]=1;l.push({nm:nm,e:_garnTexte(x&&x.e,8)});});
+  g.l.forEach(function(x){var nm=_garnTexte(x&&x.nm,24);if(!nm||vus[nm.toLowerCase()])return;vus[nm.toLowerCase()]=1;
+    var o={nm:nm,e:_garnTexte(x&&x.e,8)};
+    if(x.pid!=null&&/^[A-Za-z0-9_.-]{1,40}$/.test(String(x.pid)))o.pid=(typeof x.pid==='number')?x.pid:String(x.pid);
+    var u=Math.round(Number(x.u)||0);if(u>0&&u<=1000000)o.u=u;
+    if(x.sansLien)o.sansLien=1;
+    l.push(o);});
   var mt=[];
   (Array.isArray(g.mt)?g.mt:[]).forEach(function(m){m=Math.round(Number(m)||0);if(m>0&&m<=1000000&&mt.indexOf(m)<0&&mt.length<6)mt.push(m);});
   a.garn={l:l.slice(0,24),mt:mt.length?mt:_GARN_MT.slice()};
+}
+// ⭐ 24.67 — « AJOUT DES ŒUFS… ET REGARDE TOUT : TOUT PEUT ÊTRE CHARGEABLE »
+// (le patron, 30/11/2026). Une garniture peut être un ARTICLE de sa boutique :
+// les œufs du pain chargé sortent alors du stock d'« Œuf », et leur bénéfice
+// compte. Combien ? Le montant divisé par ce que vaut UN œuf dans le pain
+// (par défaut son prix de vente) : 100 F d'œufs à 100 F = 1 œuf, 150 F = 1,5.
+// Les suggestions se lient toutes seules à l'article du même nom ; n'importe
+// quel autre article se cherche et s'ajoute dans ✎ Régler.
+var _GARN_MOT={'omelette':'oeuf'};
+function _garnBase(nm){var n=txtNorm(nm||'').split(/\s+/)[0]||'';n=_GARN_MOT[n]||n;return n.replace(/(s|x)$/,'');}
+function _garnArticle(pid){if(pid==null)return null;var a=(DB.articles||[]).find(function(x){return x&&String(x.id)===String(pid);});return (a&&!(a.vr&&a.vr.length))?a:null;}
+function _garnTrouver(nm,painId){
+  var b=_garnBase(nm);if(b.length<3)return null;
+  return (DB.articles||[]).find(function(a){
+    // Seulement ce qui se vend à la pièce pas cher (l'œuf, le sachet de lait) :
+    // lier « Lait » à une boîte de Nido à 3 200 F tout seul ferait sortir
+    // 0,016 boîte par pain. Celle-là, il la choisit lui-même s'il la veut.
+    if(!a||String(a.id)===String(painId)||(a.vr&&a.vr.length)||!(Number(a.px)>0)||Number(a.px)>1000)return false;
+    if(/hygi|entretien|menage|beaut|cosm/.test(txtNorm(a.cat||'')))return false;
+    var w=txtNorm(a.nm||'').split(/\s+/)[0]||'';return w.replace(/(s|x)$/,'')===b;
+  })||null;
+}
+function _garnLier(l,painId){
+  (l||[]).forEach(function(g){if(g&&!g.sansLien&&!_garnArticle(g.pid)){var a=_garnTrouver(g.nm,painId);if(a)g.pid=a.id;}});
+}
+// Ce que vaut UNE pièce de l'article dans le pain (réglable), sinon son prix.
+function _garnUnite(g){var a=_garnArticle(g&&g.pid);if(!a)return 0;var u=Number(g.u)>0?Number(g.u):Number(a.px)||0;return u>0?u:0;}
+function _garnQte(g,m){var u=_garnUnite(g);return u>0?Math.round(m/u*1000)/1000:0;}
+function _libreRepris(x){
+  var o={id:String(x.id||('L'+(++_libreSeq))),nm:String(x.nm||''),px:Number(x.px)||0};
+  if(Number(x.pa)>0)o.pa=Number(x.pa);
+  if(Array.isArray(x.ing))o.ing=x.ing.filter(function(i){return i&&i.pid!=null&&Number(i.q)>0;}).map(function(i){return {pid:i.pid,vid:null,q:Number(i.q),qb:1};});
+  if(x.garn!=null)o.garn=x.garn;
+  return o;
 }
 function _garnArt(){return _gn?(DB.articles||[]).find(function(x){return x&&String(x.id)===String(_gn.pid);}):null;}
 function ouvrirGarn(p){
@@ -23542,7 +23581,7 @@ function ouvrirGarn(p){
 }
 function ctxGarn(){
   var p=artCtx;document.getElementById('ctxm').classList.remove('show');if(!p)return;
-  if(!_garnActif(p)){p.garn={l:_GARN_DEF.slice(0,3).map(function(x){return {nm:x[0],e:x[1]};}),mt:_GARN_MT.slice()};}
+  if(!_garnActif(p)){p.garn={l:_GARN_DEF.slice(0,3).map(function(x){return {nm:x[0],e:x[1]};}),mt:_GARN_MT.slice()};_garnLier(p.garn.l,p.id);}
   delete p.garnNon;
   ouvrirGarn(p);garnRegler();
 }
@@ -23593,6 +23632,17 @@ function _garnDessiner(){
       h+='<div class="gn-t'+(on?' on':'')+'" onclick="garnBascule('+i+')"><div class="gn-e">'+escH(x.e||'🍽️')+'</div><div class="gn-n">'+escH(x.nm)+'</div></div>';
     });
     h+='</div><div class="gn-mts"><input class="gn-in" id="gn-nv" type="text" maxlength="24" placeholder="'+(fr?'Autre chose… (ex : piment)':'Something else…')+'" style="flex:3;font-size:15px" onkeydown="if(event.key===\'Enter\')garnAjouterNom()"><button class="gn-mt" style="flex:1" onclick="garnAjouterNom()">＋</button></div>';
+    // 24.67 — n'importe quel article de sa boutique peut aller dans le pain.
+    h+='<input class="gn-in" id="gn-ch" type="search" placeholder="🔎 '+(fr?'Un article de ta boutique…':'An item from your shop…')+'" style="font-size:15px;margin-bottom:8px" oninput="garnChercher()"><div class="gn-g" id="gn-res" style="margin-bottom:8px"></div>';
+    var lies=_gn.edit.map(function(g,k){return {g:g,k:k,a:_garnArticle(g.pid)};}).filter(function(x){return x.a;});
+    if(lies.length){
+      h+='<div class="gn-q" style="font-size:14px;margin-top:4px">'+(fr?'Sort de ton stock :':'Comes out of your stock:')+'</div>';
+      lies.forEach(function(x){
+        h+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:13px;font-weight:700;color:var(--T)"><span style="flex:2;min-width:0">'+escH(x.g.e||'🍽️')+' '+escH(x.g.nm)+' → « '+escH(x.a.nm)+' » · 1 =</span>'
+          +'<input class="gn-in" id="gn-u'+x.k+'" type="number" inputmode="numeric" min="1" value="'+_garnUnite(x.g)+'" style="flex:1;min-width:0;padding:7px;font-size:15px"><span>F</span>'
+          +'<button class="gn-mt" style="flex:0 0 auto;min-width:0;padding:6px 10px;font-size:14px" onclick="garnDelier('+x.k+')">✕</button></div>';
+      });
+    }
     h+='<button class="gn-ok" onclick="garnSauver()">✅ '+(fr?'Enregistrer':'Save')+'</button>';
     h+='<button class="gn-reg" onclick="garnJamais()">'+(fr?'Ne plus demander : ce pain est toujours nature':'Stop asking: always plain')+'</button>';
   }
@@ -23627,7 +23677,10 @@ function garnAjouter(nature){
   var noms=[];
   if(!nature)Object.keys(_gn.sel).forEach(function(i){
     var g=p.garn.l[i],m=Number(_gn.sel[i])||0;if(!g||!(m>0))return;
-    panierLibre.push({id:'L'+(++_libreSeq),nm:g.nm+(fr?' (pain chargé)':' (filled bread)'),px:m,garn:p.id});
+    var lg={id:'L'+(++_libreSeq),nm:g.nm+(fr?' (pain chargé)':' (filled bread)'),px:m,garn:p.id};
+    var ia=_garnArticle(g.pid),q=ia?_garnQte(g,m):0;
+    if(ia&&q>0){lg.ing=[{pid:ia.id,vid:null,q:q,qb:1}];if(Number(ia.pa)>0)lg.pa=Math.round(q*Number(ia.pa)*100)/100;}
+    panierLibre.push(lg);
     noms.push(g.nm+' '+fmt(m));
   });
   closeSheet('ov-garn');
@@ -23638,6 +23691,7 @@ function garnAjouter(nature){
 function garnOui(){
   var p=_garnArt();if(!p)return;
   p.garn={l:_GARN_DEF.slice(0,3).map(function(x){return {nm:x[0],e:x[1]};}),mt:_GARN_MT.slice()};
+  _garnLier(p.garn.l,p.id);
   delete p.garnNon;
   try{save();}catch(e){}
   _gn.mode='vente';_garnDessiner();
@@ -23651,13 +23705,13 @@ function garnNon(){
 }
 function garnRegler(){
   var p=_garnArt();if(!p||role!=='patron')return;
-  _gn.mode='regler';_gn.mtSaisis=null;_gn.edit=((p.garn&&p.garn.l)||[]).map(function(x){return {nm:x.nm,e:x.e};});
+  _gn.mode='regler';_gn.mtSaisis=null;_gn.edit=((p.garn&&p.garn.l)||[]).map(function(x){return JSON.parse(JSON.stringify(x));});
   _garnDessiner();
 }
 function garnBascule(i){
   var x=_garnChoix()[i];if(!x)return;
   var k=_gn.edit.findIndex(function(y){return y.nm.toLowerCase()===x.nm.toLowerCase();});
-  if(k>=0)_gn.edit.splice(k,1);else _gn.edit.push({nm:x.nm,e:x.e});
+  if(k>=0)_gn.edit.splice(k,1);else{var nv={nm:x.nm,e:x.e};if(x.pid!=null)nv.pid=x.pid;_garnLier([nv],_gn.pid);_gn.edit.push(nv);}
   _garnGarderMontants();_garnDessiner();
 }
 // Redessiner ne doit pas effacer les montants qu'il est en train d'écrire.
@@ -23665,11 +23719,30 @@ function _garnGarderMontants(){
   var p=_garnArt();if(!p)return;var mt=[];
   for(var k=0;k<3;k++){var e=document.getElementById('gn-m'+k);if(!e)return;var m=Math.round(Number(e.value)||0);mt.push(m>0?m:null);}
   _gn.mtSaisis=mt;
+  (_gn.edit||[]).forEach(function(g,k){var e=document.getElementById('gn-u'+k);if(e){var u=Math.round(Number(e.value)||0);if(u>0)g.u=u;else delete g.u;}});
+}
+function garnChercher(){
+  var e=document.getElementById('gn-ch'),r=document.getElementById('gn-res');if(!e||!r||!_gn)return;
+  var q=txtNorm(e.value||'').trim();if(q.length<2){r.innerHTML='';return;}
+  var l=(DB.articles||[]).filter(function(a){return a&&String(a.id)!==String(_gn.pid)&&!(a.vr&&a.vr.length)&&txtNorm(a.nm||'').indexOf(q)>=0;}).slice(0,9);
+  r.innerHTML=l.map(function(a){return '<div class="gn-t" onclick="garnPrendreArticle('+jsStr(String(a.id))+')"><div class="gn-e">'+escH(a.e||'🍽️')+'</div><div class="gn-n">'+escH(a.nm)+'</div><div class="gn-px" style="color:var(--M);font-size:12px">'+fmt(a.px)+'</div></div>';}).join('');
+}
+function garnPrendreArticle(id){
+  var a=_garnArticle(id);if(!a||!_gn)return;
+  var nm=_garnTexte(a.nm,24);
+  var k=_gn.edit.findIndex(function(y){return y.nm.toLowerCase()===nm.toLowerCase();});
+  if(k>=0){_gn.edit[k].pid=a.id;delete _gn.edit[k].sansLien;}
+  else _gn.edit.push({nm:nm,e:_garnTexte(a.e||'🍽️',8),pid:a.id});
+  _garnGarderMontants();_garnDessiner();
+}
+function garnDelier(k){
+  var g=_gn&&_gn.edit[k];if(!g)return;
+  _garnGarderMontants();delete g.pid;delete g.u;g.sansLien=1;_garnDessiner();
 }
 function garnAjouterNom(){
   var e=document.getElementById('gn-nv');if(!e)return;
   var nm=_garnTexte(e.value,24);if(!nm)return;
-  if(!_gn.edit.some(function(y){return y.nm.toLowerCase()===nm.toLowerCase();}))_gn.edit.push({nm:nm.charAt(0).toUpperCase()+nm.slice(1),e:'🍽️'});
+  if(!_gn.edit.some(function(y){return y.nm.toLowerCase()===nm.toLowerCase();})){var nv={nm:nm.charAt(0).toUpperCase()+nm.slice(1),e:'🍽️'};_garnLier([nv],_gn.pid);_gn.edit.push(nv);}
   _garnGarderMontants();_garnDessiner();
 }
 function garnSauver(){
@@ -23678,6 +23751,7 @@ function garnSauver(){
   for(var k=0;k<3;k++){var e=document.getElementById('gn-m'+k);var m=Math.round(Number(e&&e.value)||0);if(m>0&&m<=1000000&&mt.indexOf(m)<0)mt.push(m);}
   if(!mt.length)mt=_GARN_MT.slice();
   if(!_gn.edit.length){garnJamais();return;}
+  _garnGarderMontants();
   p.garn={l:_gn.edit.slice(),mt:mt};
   delete p.garnNon;
   _garnNettoyer(p);
@@ -31953,8 +32027,7 @@ function _panierRestaurer(){
     var lib=[];
     try{
       lib=(o.l||[]).filter(function(x){return x&&Number(x.px)>0;})
-            .map(function(x){return {id:String(x.id||('L'+(++_libreSeq))),
-                                     nm:String(x.nm||''),px:Number(x.px)||0};});
+            .map(_libreRepris);
     }catch(e){}
     if(!n&&!lib.length){_panierOublier();return 0;}
     panier=net;
@@ -32031,7 +32104,7 @@ function reprendreCote(id){
   Object.keys(o.p||{}).forEach(function(k){var pid=String(k).split('-')[0];
     if((DB.articles||[]).some(function(a){return String(a.id)===pid;})&&Number(o.p[k])>0)net[k]=Number(o.p[k]);});
   panier=net;_grosPanier=o.g||{};_negoLigne=o.n||{};
-  panierLibre=(o.l||[]).filter(function(x){return x&&Number(x.px)>0;}).map(function(x){return {id:String(x.id||('L'+(++_libreSeq))),nm:String(x.nm||''),px:Number(x.px)||0};});
+  panierLibre=(o.l||[]).filter(function(x){return x&&Number(x.px)>0;}).map(_libreRepris);
   try{clientVente=(o.cli!=null)?((DB.clients||[]).find(function(c){return c.id===o.cli;})||null):null;updateClientVenteUI();}catch(e){}
   try{renderProd(DB.articles);}catch(e){}
   try{updatePUI((Object.keys(panier)[0]||'0-0').split('-')[0]);}catch(e){}
@@ -38876,7 +38949,7 @@ function calcTotalBrut(){return Object.entries(panier).reduce(function(s,e){var 
 // d'achat : compter son bénéfice à zéro le SOUS-estime, le compter à 100 %
 // serait un mensonge. « Un bénéfice inconnu vaut mieux qu'un bénéfice
 // faux » — la règle est déjà celle de `getSaleBenef`, on ne l'ouvre pas.
-function calcBenBrut(){return Object.entries(panier).reduce(function(s,e){var l=_ligneDe(e[0],e[1]);return s+(l?l.m.benConnu:0);},0);}
+function calcBenBrut(){return Object.entries(panier).reduce(function(s,e){var l=_ligneDe(e[0],e[1]);return s+(l?l.m.benConnu:0);},0)+panierLibre.reduce(function(s,x){return s+(Number(x.pa)>0?(Number(x.px)||0)-Number(x.pa):0);},0);}
 // ⚠️ 23.48 — LES CENTIMES CACHÉS. Audit du 14/11 : 0,35 kg à 700 F donnait
 // 244,99999999999997 — c'est ce nombre-là qui était gardé dans la vente.
 // L'affichage arrondissait partout, donc rien ne se voyait ; mais le premier
@@ -42616,8 +42689,12 @@ encaisser=function(){
   //   `libre: true`→ pour que les rapports puissent les nommer un jour
   //                  sans avoir à les deviner.
   panierLibre.forEach(function(x){
-    lignes.push({nm:x.nm,px:Number(x.px)||0,pa:0,qte:1,qty:1,pid:null,vid:null,
-                 qBase:1,dep:0,gros:null,libre:true});
+    // 24.67 — une garniture liée à un article (les œufs du pain chargé) emporte
+    // son coût et ce qu'elle prend au stock (`ing`, lu par _lignesStock).
+    var _lg={nm:x.nm,px:Number(x.px)||0,pa:Number(x.pa)>0?Number(x.pa):0,qte:1,qty:1,pid:null,vid:null,
+                 qBase:1,dep:0,gros:null,libre:true};
+    if(Array.isArray(x.ing)&&x.ing.length)_lg.ing=x.ing.map(function(i){return {pid:i.pid,vid:null,q:Number(i.q)||0,qb:1};});
+    lignes.push(_lg);
   });
   var now=new Date(),h=now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),dateFr=now.toLocaleDateString('fr-FR');
   var ptsGagnes=0,ptsUtilises=Math.round(remisePoints/1000*100),clientId=null,clientNm='';
