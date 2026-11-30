@@ -1,4 +1,4 @@
-// t380 — LA BOUTIQUE EN ANGLAIS SE COMPORTE COMME LA BOUTIQUE EN FRANÇAIS (24.73).
+// t383 — LA BOUTIQUE EN ANGLAIS SE COMPORTE COMME LA BOUTIQUE EN FRANÇAIS (24.75).
 // Le patron, le 30/11, capture de « KG TECH STORE » (boutique en anglais) :
 // « les articles doivent avoir presque les mêmes comportements ; dans certaines
 // boutiques comme KG Tech Store, certains riz ne se vendent pas en 100 F ou
@@ -11,7 +11,7 @@
 // tout passait par le nom FRANÇAIS de l'étagère (_ETAGERE_PRIX['Riz']).
 import { chromium, serveur, compteur } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
-const { t, fin } = compteur('t380');
+const { t, fin } = compteur('t383');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 

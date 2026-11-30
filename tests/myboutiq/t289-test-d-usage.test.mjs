@@ -31,7 +31,7 @@ await tap(/Tout mettre dans ma caisse/, 'button, [onclick]'); await p.waitForTim
 const sn = await p.evaluate(() => { const b = document.getElementById('etg-snack-b'); if (!b) return null; const cs = getComputedStyle(b); return { t: b.textContent, fond: cs.backgroundColor, neutre: b.classList.contains('neutre') }; });
 t(sn && /Annuler/.test(sn.t) && sn.neutre && /rgba\(0, 0, 0, 0\)|transparent/.test(sn.fond), `après « Tout mettre dans ma caisse », « Annuler » n'est plus le bouton orange de l'écran (fond ${sn && sn.fond})`);
 // 2. La bulle du guide parle.
-await p.waitForTimeout(1500);
+await p.waitForTimeout(4000);   // 24.74 : la bulle suit la barre « N articles dans ta caisse » (3,8 s)
 const dits = await p.evaluate(() => window.__dits.slice());
 t(dits.some(x => /Touche un article pour le vendre/.test(x)) && !dits.some(x => /👆/.test(x)), `la bulle « Touche un article pour le vendre » se dit à voix haute, sans l'émoji (${dits.filter(x => /Touche/.test(x)).join(' | ')})`);
 // 3. Le nom d'un client se dicte.
