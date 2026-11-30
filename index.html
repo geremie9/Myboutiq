@@ -8288,7 +8288,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.70'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.71'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -17497,6 +17497,10 @@ function cmpAddVar(){
 // (journal de « G », 09/09) — tronqué en « Lait concentré À l'u… » sur sa
 // tuile. Une forme générique ne s'ajoute pas au nom de la famille.
 var _FORME_GENERIQUE=/^(à|a)\s*l['’ ]?\s*unit[ée]s?$|^(au\s+)?d[ée]tail$|^unit[ée]s?$|^(la\s+|à\s+la\s+)?pi[èe]ces?$|^normale?$|^simple$|^standard$/i;
+// 24.68 — les noms que l'ancien catalogue photo a écrits (famille + variante
+// qui la portait déjà), mesurés dans catalogue-600.json. Clé : txtNorm du nom.
+var _NOMS_ECORCHES={'pain pain':'Pain','pain mie':'Pain de mie','balai balai':'Balai','pomme pomme':'Pomme',
+  'whisky whisky':'Whisky','yaourt yaourt':'Yaourt','shampooing shampooing':'Shampooing','pomme terre':'Pomme de terre'};
 function _nomFondu(p,v){
   var fam=String(p&&p.nm||'').trim(),sien=String(v&&v.nm||'').trim();
   if(!sien)return fam;
@@ -28300,7 +28304,9 @@ function catalogueIndex(){
       var fsac=e[7]||0,fcont=e[8]||null,fum=e[9]||'pc';
       if(Array.isArray(vr)&&vr.length){
         vr.forEach(function(v){
-          var plein=fam+' '+v[0];
+          // ⚠️ 24.68 — « Pain » + « Pain » donnait « PAIN PAIN » sur la tuile
+          // (capture du patron, 30/11/2026) : _nomFondu ne répète pas la famille.
+          var plein=_nomFondu({nm:fam},{nm:v[0]});
           _catIdx.push({nm:v[0],plein:plein,fam:fam,cat:cat,um:(v[7]||fum||'pc'),sac:v[5]||fsac||0,cont:v[6]||fcont||null,
             e:v[1],img600:v[2],contenance:v[3],pa:0,px:0,
             k:txtNorm(v[0]+' '+fam+' '+plein+' '+(v[4]||''))});
@@ -30968,7 +30974,7 @@ function chaRendre(){
       +'<button type="button" class="cha-ray on" onclick="chaOuvrirFamille('+_chaFam+')">← '+(fr?'Retour':'Back')+'</button>'
       +'<span style="font-size:16px;font-weight:900;color:var(--T)">'+escH(f[0])+'</span></div>';
     (f[6]||[]).forEach(function(v,j){
-      var cle='v'+_chaFam+'_'+j, plein=f[0]+' '+v[0];
+      var cle='v'+_chaFam+'_'+j, plein=_nomFondu({nm:f[0]},{nm:v[0]});   // 24.68 : pas « Pain Pain »
       var vsac=(+v[5]||+f[7]||0), vcont=(v[6]||f[8]||''), vsg=_chaSousGros(vsac,vcont,plein);
       h+=_chaTuile(cle,v[0],v[2],v[1],CAT_IDX_N[f[1]],vsg||v[3],
         'chaFormats(\''+cle+'\',\''+plein.replace(/'/g,"\\'")+'\',\''+f[0].replace(/'/g,"\\'")+'\',\''+v[2]+'\',\''+v[1]+'\',\''+(CAT_IDX_N[f[1]]||'').replace(/'/g,"\\'")+'\','+vsac+',\''+String(vcont).replace(/'/g,"\\'")+'\')',!!vsg);
@@ -40263,6 +40269,16 @@ function migrateDBData(d){
   // texte, une image trop lourde venue d'un autre téléphone) est retiré.
   try{if(d.cfg.logo!=null&&!logoSur(d.cfg.logo))delete d.cfg.logo;}catch(e){}
   try{(d.articles||[]).forEach(_garnNettoyer);}catch(e){}
+  // ⚠️ 24.68 — LES NOMS ÉCORCHÉS PAR LE CATALOGUE PHOTO SONT RÉPARÉS.
+  // Le patron, le 30/11/2026, capture à l'appui : sa tuile disait « Pain Pain »,
+  // et sa voisine « Pain mie ». Le catalogue collait la famille devant une
+  // variante qui la portait déjà. Seuls les noms exacts qu'il a produits sont
+  // touchés — pas « un mot répété » en général : « Chin chin » est un vrai nom.
+  try{(d.articles||[]).forEach(function(p){
+    if(!p||typeof p.nm!=='string')return;
+    var r=_NOMS_ECORCHES[txtNorm(p.nm)];
+    if(r)p.nm=r;
+  });}catch(e){}
   // ⭐ 24.08 — LES ARTICLES DE L'ÉTAGÈRE DÉJÀ CRÉÉS SANS UNITÉ. Mesuré en base
   // le 23/11 : Riz (7), Sucre (4), Huile (4) sans unité, vendus à la pièce
   // alors que l'étagère disait « le kilo », « le litre ». Seulement ceux que
