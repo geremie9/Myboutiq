@@ -9,7 +9,7 @@
 // à 0,9 s par-dessus la barre « 22 articles dans ta caisse ».
 // Le banc n'a aucun réseau : tout ce qui est vérifié ici marche hors ligne.
 import { chromium, serveur, compteur } from './lib.mjs';
-import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
+import { nouvelleBoutique, ouvrirCaisse, vendre } from './caisse.mjs';
 const { t, fin } = compteur('t382');
 const { s, port } = await serveur();
 const b = await chromium.launch();
@@ -54,6 +54,27 @@ const etat = p => p.evaluate(() => ({
   await p.waitForTimeout(4300);
   m = await etat(p);
   t(!m.snack && m.bulle, `3,8 s plus tard : la barre s'est retirée et la bulle « Touche un article pour le vendre » prend la suite (barre ${m.snack}, bulle ${m.bulle})`);
+
+  // ── 3 bis. 24.75 — l'accueil : ses photos et « Touche un article », rien d'autre ──
+  // « Oui » du patron (30/11) : le bandeau « 22 prix proposés — Vérifier » et le
+  // « 📦 ? » sur chaque tuile attendent sa première vente.
+  const vu = () => p.evaluate(() => ({ ban: getComputedStyle(document.getElementById('prix-verif-b')).display !== 'none',
+    pq: document.querySelectorAll('#pgrid .pbas .pq').length, crayon: document.querySelectorAll('#pgrid .pcard .pedit').length,
+    sugg: _lignesPrixProposes().length, marque: (DB.cfg || {}).accueil }));
+  let a1 = await vu();
+  t(a1.sugg >= 20 && !a1.ban, `avant sa première vente : pas de bandeau « ${a1.sugg} prix proposés » (avant : affiché)`);
+  t(a1.pq === 0, `ni « 📦 ? » sur les tuiles (${a1.pq} ; avant : un sur chaque tuile)`);
+  t(a1.crayon >= 20, `le crayon ✎ reste sur chaque tuile pour changer un prix (${a1.crayon})`);
+  // La marque est enregistrée avec la boutique : rouvrir l'app ne refait pas parler le bandeau.
+  const enr = await p.evaluate(() => { try { return JSON.parse(localStorage.getItem('myboutiq_v6')).cfg.accueil; } catch (e) { return 'err'; } });
+  t(a1.marque === 1 && enr === 1, `la marque « accueil » est enregistrée avec la boutique (${enr}) : rouvrir l'app reste calme`);
+  // Sa première vente, par la vraie caisse : tout revient.
+  const idSucre = await p.evaluate(() => DB.articles.find(x => x.nm === 'Sucre').id);
+  await vendre(p, { lignes: [[idSucre, 1]] });
+  await p.evaluate(() => { document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')); renderProd(DB.articles); });
+  const a2 = await vu();
+  const nv = await p.evaluate(() => DB.ventes.filter(v => !v.annulee).length);
+  t(nv === 1 && a2.ban && a2.pq >= 20 && a2.marque === undefined, `après sa 1re vente : le bandeau « Vérifier » et les « 📦 ? » reviennent (${nv} vente, bandeau ${a2.ban}, ${a2.pq} « ? », marque ${a2.marque})`);
   t(!errs.length, `aucune erreur JavaScript (${errs.slice(0, 2).join(' / ')})`);
   await ctx.close();
 }
