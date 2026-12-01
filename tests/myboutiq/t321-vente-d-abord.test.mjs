@@ -115,6 +115,7 @@ const encaisserEtRegarder = (p, o) => p.evaluate((o) => {
 {
   const { ctx, p, errs } = await ouvrirCaisse(b, port, nouvelleBoutique());
   for (let i = 0; i < 3; i++) await vendre(p, { lignes: [[2, 1]] });
+  await p.evaluate(() => { DB.cfg.eclair = true; });   // 24.79 — coupée par défaut : le patron l'a allumée
   await p.waitForTimeout(400);
   const n0 = await p.evaluate(() => DB.ventes.length);
   await p.locator('#pc-3').click(); await p.waitForTimeout(3600);
