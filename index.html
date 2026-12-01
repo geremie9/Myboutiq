@@ -5527,8 +5527,8 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
       <div class="stcd">
         <div class="stit2" style="cursor:default">
           <div class="stico" style="background:#E8F5E9">⚡</div>
-          <div class="stii"><div class="stitl" id="st-eclair">Vente éclair</div><div class="stisub" id="st-eclair-s">La vente se ferme seule 3 secondes après la dernière tuile. Les billets sont sur la barre.</div></div>
-          <button class="tog on" id="tog-eclair" onclick="toggleEclair()"></button>
+          <div class="stii"><div class="stitl" id="st-eclair">Vente éclair</div><div class="stisub" id="st-eclair-s">Allumée : la vente se ferme seule 3 secondes après la dernière tuile, sans toucher « Encaisser ».</div></div>
+          <button class="tog off" id="tog-eclair" onclick="toggleEclair()"></button>
         </div>
       </div>
 
@@ -8298,7 +8298,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.78'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.79'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -12565,8 +12565,8 @@ function appliquerLang(){
   document.getElementById('tog-veille').className='tog '+(DB.cfg.veille?'on':'off');
   var _tne2=document.getElementById('tog-noemoji');if(_tne2)_tne2.className='tog '+(DB.cfg.noEmoji?'on':'off');
   var _tra=document.getElementById('tog-recuauto');if(_tra)_tra.className='tog '+(DB.cfg.recuAuto?'on':'off');
-  try{var _tec=document.getElementById('tog-eclair');if(_tec)_tec.className='tog '+(DB.cfg.eclair===false?'off':'on');
-    if(lang==='en'){document.getElementById('st-eclair').textContent='Flash sale';document.getElementById('st-eclair-s').textContent='The sale closes by itself 3 seconds after the last tile. Banknotes are on the bar.';}}catch(e){}
+  try{var _tec=document.getElementById('tog-eclair');if(_tec)_tec.className='tog '+(DB.cfg.eclair===true?'on':'off');   // 24.79 — coupée par défaut
+    if(lang==='en'){document.getElementById('st-eclair').textContent='Flash sale';document.getElementById('st-eclair-s').textContent='On: the sale closes by itself 3 seconds after the last tile, without tapping “Checkout”.';}}catch(e){}
   try{majExpert();}catch(e){}
   var _sne=document.getElementById('st-noemoji');if(_sne)_sne.textContent=lang==='fr'?'Masquer les emojis':'Hide emojis';
   var _sne2=document.getElementById('st-noemoji-s');if(_sne2)_sne2.textContent=lang==='fr'?'Remplace les emojis par une pastille sobre (initiale)':'Replace emojis with a plain tile (initial)';
@@ -24740,8 +24740,17 @@ function eclairStop(){
   clearTimeout(_eclairT);_eclairT=null;
   var b=document.getElementById('btn-enc');if(b)b.classList.remove('eclair');
 }
+// ⚠️ 24.79 — COUPÉE PAR DÉFAUT. Capture du patron le 01/12 : la vente du sucre
+// s'est fermée toute seule (« 800 F — sold ») pendant qu'il regardait encore
+// la barre. Question posée — plus de temps, coupée, ou « Annuler » après —,
+// sa réponse : « Coupé par défaut ». La vente ne se ferme plus seule que si
+// le patron l'allume dans Réglages (DB.cfg.eclair===true). Les billets de la
+// barre restent : une touche sur le billet que le client tend ferme la vente,
+// c'est un geste à lui, pas une minuterie.
+function _eclairAuto(){return !!(DB&&DB.cfg&&DB.cfg.eclair===true);}
 function eclairArmer(){
   eclairStop();
+  if(!_eclairAuto())return;
   if(!_eclairAppris()||!_venteSansQuestion())return;
   var b=document.getElementById('btn-enc');
   // 24.09 — la barre propose un carton : 5 s pour choisir, pas 3.
@@ -25268,11 +25277,12 @@ document.addEventListener('click',function(e){
 },true);
 function toggleEclair(){
   if(!DB||!DB.cfg)return;
-  DB.cfg.eclair=(DB.cfg.eclair===false);
-  var b=document.getElementById('tog-eclair');if(b)b.className='tog '+(_eclairActif()?'on':'off');
-  if(!_eclairActif())eclairStop();
+  // 24.79 — allumée = true ; éteinte = le défaut (la minuterie se tait, les billets restent).
+  if(DB.cfg.eclair===true)delete DB.cfg.eclair;else DB.cfg.eclair=true;
+  var b=document.getElementById('tog-eclair');if(b)b.className='tog '+(_eclairAuto()?'on':'off');
+  if(!_eclairAuto())eclairStop();
   save();
-  showToast(_eclairActif()?('⚡ '+(lang==='fr'?'Vente éclair : la vente se ferme seule':'Flash sale: the sale closes by itself'))
+  showToast(_eclairAuto()?('⚡ '+(lang==='fr'?'Vente éclair : la vente se ferme seule':'Flash sale: the sale closes by itself'))
                          :('✋ '+(lang==='fr'?'Chaque vente attend « Encaisser »':'Each sale waits for “Checkout”')));
 }
 function encaisser(){
