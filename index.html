@@ -1402,6 +1402,10 @@ html.clavier-app #er-pin-wrap .er-kb{color:rgba(255,255,255,.45)}
 .qte-mt{margin-top:8px}.qte-mt .pl{margin-bottom:6px}
 .qte-mt-ch{display:flex;gap:7px}.qte-mt-ch button{flex:1;border:none;border-radius:11px;background:#1E1B2E;color:var(--A);font-size:14px;font-weight:900;padding:11px 2px;font-family:'Outfit',sans-serif;cursor:pointer}
 .qte-mt-l{display:flex;gap:7px;margin-top:7px}.qte-mt-l input{flex:1;min-width:0}.qte-mt-l button{flex:0 0 76px;border:none;border-radius:11px;background:var(--B);color:#fff;font-weight:900;font-family:'Outfit',sans-serif}
+/* 24.77 — la feuille de pesée : une question à la fois. Les deux champs à taper et « Ajouter au panier » (qui ne sert qu'à eux) attendent « ✏️ Autre ». */
+#ov-qte:not(.qte-libre) .qte-mt-l,#ov-qte:not(.qte-libre) #qte-libre-z{display:none}
+#ov-qte.qte-libre #qte-autre-b{display:none}
+.qte-autre{display:block;width:100%;margin:12px 0 4px;height:52px;border:2px dashed var(--BD,#d9d4cc);border-radius:13px;background:transparent;font:800 16px 'Outfit',sans-serif;color:var(--TX,#1d1b2a);cursor:pointer}
 .cond-mes-t{font-size:12px;font-weight:800;color:var(--M);margin:2px 0 7px}
 .cond-n.cond-pm{border-style:dashed}
 .cond-art{font-size:15px;font-weight:900;color:var(--T)}
@@ -6072,9 +6076,15 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
         <button class="qte-b" onclick="qteRapide(2)">2</button>
         <button class="qte-b" onclick="qteRapide(5)">5</button>
       </div>
+      <!-- ⚠️ 24.77 — capture du patron (01/12) : cinq zones à lire pour peser du sucre.
+           Chaque bouton rapide met déjà au panier d'un toucher ; taper un nombre est
+           rare. Les champs (et le bouton qui ne sert qu'à eux) attendent « Autre ». -->
+      <button type="button" class="qte-autre" id="qte-autre-b" onclick="qteLibre()">✏️ <span id="qte-autre-t">Autre</span></button>
+      <div id="qte-libre-z">
       <div class="pig" style="margin-top:12px"><label class="pl" id="qte-lbl">Autre quantité</label><input class="pi" type="number" step="0.25" min="0" id="qte-inp" inputmode="decimal" placeholder="ex : 1,5" oninput="apercuQte()"></div>
       <div id="qte-apercu" style="font-size:13px;font-weight:800;color:var(--G);margin:2px 0 12px;min-height:17px"></div>
       <button class="bnxt" onclick="validerQte()">🛒 <span id="qte-add">Ajouter au panier</span></button>
+      </div>
     </div>
   </div>
 </div>
@@ -8288,7 +8298,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.76'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.77'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -10143,10 +10153,17 @@ function _lignesPrixProposes(){
 // crayon ✎ reste : sans lui, il ne trouvait pas comment changer un prix).
 // La marque est posée par l'étagère seulement : une boutique installée
 // autrement (ou les bancs) ne change pas.
+function _nbVentesVraies(){var n=0;((DB&&DB.ventes)||[]).forEach(function(v){if(v&&!v.annulee)n++;});return n;}
 function _accueilEnCours(){
   if(!DB||!DB.cfg||DB.cfg.accueil!==1)return false;
-  return !(DB.ventes||[]).some(function(v){return v&&!v.annulee;});
+  return _nbVentesVraies()===0;
 }
+// ⚠️ 24.77 — EN DOUCEUR. La 24.75 rendait tout à la même seconde, à la
+// première vente : le bandeau ET 22 « 📦 ? ». Maintenant le bandeau revient
+// d'abord, en le félicitant ; les « 📦 ? » attendent sa 3e vente (la marque
+// tombe alors pour de bon, voir migrateDBData).
+var ACCUEIL_VENTES=3;
+function _accueilPuces(){return !!(DB&&DB.cfg&&DB.cfg.accueil===1);}
 function _marquerAccueil(){
   try{if(!DB.cfg)DB.cfg={};if(!(DB.ventes||[]).some(function(v){return v&&!v.annulee;}))DB.cfg.accueil=1;}catch(e){}
 }
@@ -10156,6 +10173,10 @@ function majBandeauPrix(){
   if(!n){b.style.display='none';return;}
   var fr=(lang!=='en');
   b.style.display='flex';
+  if(_accueilPuces()){   // 24.77 — ses toutes premières ventes : on le félicite d'abord
+    b.innerHTML='<span style="font-size:20px">🎉</span><span>'+(fr?((_nbVentesVraies()===1?'Bravo, ta 1re vente ! ':'Bravo ! ')+'Vérifie tes '+n+' prix quand tu veux'):((_nbVentesVraies()===1?'Well done, your 1st sale! ':'Well done! ')+'Check your '+n+' prices when you like'))+'</span><b>'+(fr?'Vérifier ›':'Check ›')+'</b>';
+    return;
+  }
   b.innerHTML='<span style="font-size:20px">💡</span><span>'+(fr?(n+' prix proposé'+(n>1?'s':'')+' par MyBoutiQ'):(n+' suggested price'+(n>1?'s':'')))+'</span><b>'+(fr?'Vérifier ›':'Check ›')+'</b>';
 }
 var _vpL=[];
@@ -12575,6 +12596,9 @@ function appliquerLang(){
     _ph('ml-mt',    fr?'ex : 2 500':'e.g. 2,500');
     _ph('ml-nm',    fr?'ex : recharge, sachet, dépannage':'e.g. airtime, bag, quick favour');
     _p('ml-ok',     fr?'Ajouter au panier':'Add to basket');
+    // 24.77 — la feuille de pesée disait « Ajouter au panier » en anglais (capture du patron, 01/12)
+    _p('qte-add',   fr?'Ajouter au panier':'Add to basket');
+    _p('gpx-add',   fr?'Ajouter au panier':'Add to basket');
     _p('ml-av-s',   fr?'Il compte dans la recette du jour, pas dans le bénéfice (l\'app ne sait pas ce qu\'il t\'a coûté). Aucun stock ne bouge.'
                       :'It counts in the day\'s takings, not in the profit (the app does not know what it cost you). No stock moves.');
   })();
@@ -14633,6 +14657,13 @@ var _ETAGERE_EN={'Riz':'Rice','Huile':'Oil','Sucre':'Sugar','Lait':'Milk','Pain'
   'Spirale':'Mosquito coil','Seau':'Bucket','Cuvette':'Basin','Éponge':'Sponge','Balai':'Broom',
   'Sachets plastique':'Plastic bags','Briquet':'Lighter','Corde à linge':'Clothes line',
   'Spaghetti':'Spaghetti','Biscuits':'Biscuits','Bonbons':'Sweets'};
+// 24.77 — le nom français de l'étagère quand il diffère (« Milk » → « Lait »),
+// pour la photo CERTIFIÉE et celle de l'étagère (_photoReelle, photoCatalogue).
+// L'unité et les photos de l'app passent déjà par _cleEtagere (24.77).
+function _nomFrEtagere(nm){
+  var k='';try{k=_cleEtagere(nm);}catch(e){}
+  return (k&&txtNorm(k)!==txtNorm(nm||''))?k:'';
+}
 // ⭐ 23.26 — LE PRIX COURANT, DÉJÀ ÉCRIT.
 // Mesuré le 18/10 : 26 boutiques sur 64 n'ont jamais mis un seul article
 // — 8 de plus ce mois-ci, APRÈS l'étagère. Toucher « Riz » ouvrait un
@@ -14759,6 +14790,11 @@ function etagereRayon(id){
 // découvrait ses photos une ouverture après l'autre. Maintenant : la
 // certifiée si elle est là, sinon celle de l'app — tout de suite, sans réseau.
 function _photoReelle(nm){
+  var fr0=_nomFrEtagere(nm);
+  if(fr0)return _photoReelle0(nm)||_photoReelle0(fr0);
+  return _photoReelle0(nm);
+}
+function _photoReelle0(nm){
   try{
     if(_photoManif&&_photoManif._cert){
       var c=_slugsPourNom(nm);
@@ -15494,7 +15530,7 @@ function _grSansCarton(p,v){
 function _grosConnuVisible(){return !!(role==='patron'||hasPerm('produits'));}
 function majBandeauSansGros(){
   var z=document.getElementById('caisse-sansgros');if(!z||!DB)return;
-  if(!_grosConnuVisible()||_accueilEnCours()){z.style.display='none';return;}   // 24.75
+  if(!_grosConnuVisible()||_accueilPuces()){z.style.display='none';return;}   // 24.75
   var n=_articlesSansPrixGros().length,fr=(lang==='fr');
   if(!n){z.style.display='none';z.textContent='';return;}
   z.style.display='block';
@@ -18245,6 +18281,7 @@ function ouvrirQteMesure(p,remplacer,v){
   document.getElementById('qte-lbl').textContent=(lang==='fr'?'Autre quantité':'Other quantity')+' ('+u+')';
   document.getElementById('qte-inp').value='';
   document.getElementById('qte-apercu').textContent='';
+  try{document.getElementById('ov-qte').classList.remove('qte-libre');document.getElementById('qte-autre-t').textContent=(lang==='fr'?'Autre':'Other');}catch(e){}
   try{_qteRendreMesures(p);}catch(e){}
   try{_qteRendreHabitudes(p,!!remplacer);}catch(e){}
   document.getElementById('ov-qte').classList.add('show');
@@ -18270,6 +18307,11 @@ function ouvrirQteMesure(p,remplacer,v){
 //  repesé au prix du kilo du jour).
 // ══════════════════════════════════════════════════════════════════
 var _qteRemplace=null;
+function qteLibre(){
+  var o=document.getElementById('ov-qte');if(!o)return;
+  o.classList.add('qte-libre');
+  try{var mt=document.getElementById('qte-mt-i');(mt||document.getElementById('qte-inp')).focus();}catch(e){}
+}
 // 23.90 — « Plus de stock ! » ne disait ni combien il en reste, ni quoi faire.
 function _resteMesure(p,reste){
   var fr=(lang==='fr');reste=Math.max(0,Math.round((Number(reste)||0)*1000)/1000);
@@ -21448,7 +21490,7 @@ function _barreGros(p){
 }
 function _pucePieceCarton(p){
   if(!p||articleIncomplet(p)||!_grosConnuVisible())return '';
-  if(_accueilEnCours())return '';   // 24.75 — pas 22 « ? » avant sa première vente
+  if(_accueilPuces())return '';   // 24.75 — pas 22 « ? » avant ses premières ventes (24.77 : sa 3e)
   try{if(venteVerrouillee&&venteVerrouillee())return '';}catch(e){}
   if(Number(p.umSac)>1)return '';
   return '<button class="pgros vide pq" onclick="pcPuce(event,'+p.id+')" title="'
@@ -25140,6 +25182,12 @@ function cartonCombien(){
 function _barreMaj(nb,total){
   var box=document.getElementById('fbil'),fc=document.getElementById('fcart');if(!box||!fc)return;
   if(!(nb>0))eclairStop();
+  // ⚠️ 24.77 — SA PREMIÈRE VENTE : UN SEUL BOUTON, « ENCAISSER ». Vu en la
+  // refaisant : la bulle « 💵 Maintenant, encaisse » se posait sur une rangée
+  // de billets (1 000 · 2 000 · 5 000) flottant juste au-dessus du bouton
+  // vert — deux façons de payer, la bulle en travers. Tant que la boutique
+  // neuve n'a rien vendu, rien ne flotte ; les billets reviennent ensuite.
+  try{if(_accueilEnCours()){box.innerHTML='';box.classList.remove('show');fc.classList.remove('avec-bil');document.body.classList.remove('avec-bil');return;}}catch(e){}
   var cc=(nb>0)?_cartonCible():null;
   if(cc){
     var fr=(lang!=='en'),ic=(function(){try{return _iconeCont(cc.g.mot);}catch(e){return '📦';}})();
@@ -27689,6 +27737,7 @@ function photoCatalogue(nom){
   // 23.72 — …ou une vraie photo d'Open Food Facts, choisie une à une (voir
   // _PHOTOS_OFF) : elle passe APRÈS la certifiée, jamais avant.
   try{var _o=_photoOff(nom);if(_o)return _o;}catch(e){}
+  try{var _fr=_nomFrEtagere(nom);if(_fr)return photoCatalogue(_fr);}catch(e){}   // 24.77 — la certifiée du « Lait » pour « Milk »
   return '';
 }
 // ══════════════════════════════════════════════════════════════════
@@ -40415,9 +40464,10 @@ function migrateDBData(d){
     var r=_NOMS_ECORCHES[txtNorm(p.nm)];
     if(r)p.nm=r;
   });}catch(e){}
-  // 24.75 — l'accueil finit à la première vente : la marque tombe pour de bon
-  // (une vente annulée ensuite ne refait pas taire le bandeau).
-  try{if(d.cfg&&d.cfg.accueil&&(d.ventes||[]).some(function(v){return v&&!v.annulee;}))delete d.cfg.accueil;}catch(e){}
+  // 24.75 — l'accueil finit avec ses premières ventes : la marque tombe pour
+  // de bon (une vente annulée ensuite ne refait pas taire le bandeau).
+  // 24.77 — à la 3e vente, pas à la 1re : les « 📦 ? » reviennent en douceur.
+  try{if(d.cfg&&d.cfg.accueil){var _nv=0;(d.ventes||[]).forEach(function(v){if(v&&!v.annulee)_nv++;});if(_nv>=(typeof ACCUEIL_VENTES==='number'?ACCUEIL_VENTES:3))delete d.cfg.accueil;}}catch(e){}
   // ⭐ 24.08 — LES ARTICLES DE L'ÉTAGÈRE DÉJÀ CRÉÉS SANS UNITÉ. Mesuré en base
   // le 23/11 : Riz (7), Sucre (4), Huile (4) sans unité, vendus à la pièce
   // alors que l'étagère disait « le kilo », « le litre ». Seulement ceux que
@@ -41240,7 +41290,11 @@ function _guideDire(t){
 // doit se pousser pour ne pas sortir de l'écran.
 function _guidePlacer(){
   var b=document.getElementById('demo-bulle'),c=document.querySelector('.demo-cible');
-  if(!b||!c||b.style.display==='none')return;
+  if(!b||b.style.display==='none')return;
+  // ⚠️ 24.77 — vu au banc : la caisse redessinée, la tuile désignée perd sa
+  // marque ; on sortait AVANT de regarder les panneaux, et la bulle « Touche
+  // un article » restait par-dessus la feuille de pesée, sur son titre.
+  if(!c){if(document.querySelector('.ov.show'))b.style.visibility='hidden';return;}
   // ⚠️ Vu au banc : il touche « Bière » au lieu de Coca-Cola, le panneau
   // des bières s'ouvre… et la bulle restait PAR-DESSUS, sur « 33 Export »,
   // en montrant une tuile cachée derrière. Pendant qu'un panneau est
@@ -41289,11 +41343,20 @@ function _guideDemo(etape){
     // premier geste deviendrait deux.
     var cible=null;
     try{
-      var a=(DB.articles||[]).find(function(x){return !(x.vr&&x.vr.length)&&getStk(x)>0&&/coca/i.test(x.nm);})
-          ||(DB.articles||[]).find(function(x){return !(x.vr&&x.vr.length)&&getStk(x)>0;})
+      // ⚠️ 24.77 — ET QUI PART D'UNE SEULE TAPE. Vu en refaisant la première
+      // vente d'une boutique neuve : la bulle désignait le Riz (la première
+      // tuile, vendue au kilo) — son tout premier toucher ouvrait la feuille
+      // de pesée, trois titres et douze boutons. Un article à la pièce
+      // d'abord (Sardines, Cube…) : toucher, encaisser, deux gestes.
+      var _1t=function(x){try{return !seVendAuDetail(x)&&!_garnAQuestion(x);}catch(e){return true;}};
+      var _cherche=function(ok){
+        return (DB.articles||[]).find(function(x){return ok(x)&&!(x.vr&&x.vr.length)&&getStk(x)>0&&/coca/i.test(x.nm);})
+          ||(DB.articles||[]).find(function(x){return ok(x)&&!(x.vr&&x.vr.length)&&getStk(x)>0;})
           // Une boutique neuve n'a souvent pas encore compté son stock : un
           // article simple qui a son prix fait l'affaire.
-          ||(DB.articles||[]).find(function(x){return !(x.vr&&x.vr.length)&&Number(x.px)>0;});
+          ||(DB.articles||[]).find(function(x){return ok(x)&&!(x.vr&&x.vr.length)&&Number(x.px)>0;});
+      };
+      var a=_cherche(_1t)||_cherche(function(){return true;});
       if(a)cible=document.getElementById('pc-'+a.id);
     }catch(e){}
     _guideCible(cible);
