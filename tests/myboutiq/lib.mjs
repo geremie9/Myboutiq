@@ -77,7 +77,10 @@ export function compteur(nom) {
 // Rien ne sort vers Internet : seul le serveur local répond. Une page qui
 // attend un CDN ou le serveur de production ne doit pas faire varier un banc.
 export async function couperInternet(p, port) {
-  const garde = r => r.request().url().includes('127.0.0.1:' + port) ? r.continue() : r.abort();
+  // 24.83 — la bibliothèque Supabase est servie par notre domaine (vendor/) :
+  // le banc la coupe comme avant, quand elle venait de jsDelivr. Les bancs
+  // gardent ainsi leur faux serveur (faux-supa.mjs) ; t387 vérifie le fichier.
+  const garde = r => { const u = r.request().url(); return u.includes('127.0.0.1:' + port) && !u.includes('/vendor/supabase-js') ? r.continue() : r.abort(); };
   await p.route('**', garde);
   // ⚠️ Le service worker de l'app va chercher les photos du catalogue sur le
   // stockage Supabase (`isProductImage`), et `page.route()` ne voit pas ses
