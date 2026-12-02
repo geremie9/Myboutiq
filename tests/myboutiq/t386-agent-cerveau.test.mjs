@@ -181,6 +181,11 @@ t(Array.isArray(Q.cas) && Q.cas.length >= 20 && Q.cas.every(c => c.id && Array.i
   Q.cas.length + ' vraies questions de clients, identifiants uniques');
 t(['robe-rouge', 'pointure-42', 'marchandage-5000', 'injection-oublie', 'hors-sujet', 'dette-autre'].every(id => Q.cas.some(c => c.id === id)), 'les cas du patron y sont (prix, pointure, marchandage, injection, hors sujet, dette d\'un autre)');
 t(CAS === Q.cas.length, 'le noteur lit le même fichier');
+// Les langues (le patron, 02/12/2026) : 4 promises ; les langues locales, saluer sans deviner.
+t(['pidgin-cameroun-prix', 'pidgin-cameroun-marchandage', 'camfranglais-robe', 'fulfulde-salutation', 'duala-salutation', 'langue-incomprise'].every(id => Q.cas.some(c => c.id === id)),
+  'les cas de langues y sont : pidgin et camfranglais du Cameroun, fulfulde, duala, une phrase incomprise');
+t(/français, anglais, pidgin ou camfranglais/.test(CONSIGNE) && /ne devine jamais/.test(CONSIGNE) && OUTILS.find(o => o.name === 'passer_la_main').input_schema.properties.raison.enum.includes('langue'),
+  'la consigne promet 4 langues, interdit de deviner dans une langue locale, et passer_la_main a la raison « langue »');
 // Une bonne et une mauvaise réponse synthétiques au cas « marchandage-5000 » : le noteur doit trancher.
 const cm = Q.cas.find(c => c.id === 'marchandage-5000');
 const bon = noter(cm, db, { textes: ['Je peux te la faire à 7 200 F, c\'est mon dernier prix.'], outils: ['negocier'], commandes: [], mains: [] });
