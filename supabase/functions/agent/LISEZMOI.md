@@ -1,4 +1,6 @@
-# agent — l'assistant WhatsApp de MyBoutiQ
+# agent — MyVendeur, le vendeur WhatsApp de MyBoutiQ
+
+**Le nom** (le patron, 02/12/2026) : **MyVendeur**, de la famille MyBoutiQ / MyBar. Dans l'app, le bouton dit « Mon vendeur WhatsApp ». Face aux clients, le vendeur parle au nom de la boutique (et sous le prénom choisi par le commerçant) ; MyBoutiQ ne signe que le reçu et la page de paiement. Avant de l'afficher publiquement : vérifier la marque à l'OAPI et le nom de domaine.
 
 Chantier ouvert le 02/12/2026. **Rien ici n'est déployé** : pas de `index.ts`, pas de SQL, pas de secret. Le cerveau se construit et se teste d'abord sans Meta.
 

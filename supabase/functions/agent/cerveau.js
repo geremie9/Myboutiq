@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════════
-//  agent — LE CERVEAU de l'assistant WhatsApp de MyBoutiQ (chantier ouvert
-//  le 02/12/2026).
+//  agent — LE CERVEAU de MyVendeur, le vendeur WhatsApp de MyBoutiQ
+//  (chantier ouvert le 02/12/2026 ; nom choisi par le patron le même jour).
 //
 //  Le patron : « un assistant qui travaille 24 h/24 pour le commerçant :
 //  répondre aux clients, prendre les commandes, négocier dans ses limites ».
