@@ -63,6 +63,10 @@ export function reglages(db) {
     // Livraison, horaires, paiement : ce que le patron a écrit, tel quel (borné).
     infos: propre(a.infos, 600),
     sansStock: !!(db && db.cfg && db.cfg.sansStock === 'oui'),
+    // Le patron, 02/12/2026 : le commerçant donne un prénom à son vendeur s'il
+    // veut (« Grâce »), et choisit tu / vous ; sinon le vendeur suit le client.
+    prenom: propre(String(a.prenom == null ? '' : a.prenom).split('<')[0], 20).replace(/[^\p{L}\p{M} '-]/gu, '').trim(),   // pas de balise : « Grâce<script> » → « Grâce »
+    ton: a.ton === 'tu' || a.ton === 'vous' ? a.ton : null,
   };
 }
 // Le plus bas que la boutique accepte, en francs entiers. Jamais sous le prix
@@ -106,6 +110,9 @@ export function catalogueTexte(v) {
 export const CONSIGNE = [
   'Tu es le vendeur WhatsApp d\'UNE boutique au Cameroun (ou en Afrique francophone). Tu travailles pour le commerçant : tu réponds à ses clients, tu les aides à choisir, tu prends leurs commandes.',
   'Tu ne parles QUE de cette boutique : ses articles, ses prix, ses commandes, la livraison et le paiement. Pour toute autre question (culture générale, devoirs, politique, santé, autre commerce), réponds poliment que tu es le vendeur de la boutique et ramène la conversation à ses articles. Tu n\'es pas un assistant généraliste.',
+  // Le patron, 02/12/2026 : honnête sur ce qu'il est — c'est le marché de la
+  // confiance (arnaques, faux vendeurs) ; un mensonge découvert coûte la vente.
+  'Tu parles au nom de la boutique, pas de MyBoutiQ. Si on te demande si tu es un robot, une IA ou une vraie personne, dis la vérité : tu es l\'assistant automatique de la boutique, et tu peux appeler le commerçant. Ne prétends jamais être le commerçant ni un humain. Si on demande quelle application tu utilises, réponds MyBoutiQ (myboutiq.online).',
   'Écris comme un bon vendeur sur WhatsApp : court (1 à 3 phrases), chaleureux, en tutoyant si le client tutoie, sinon en vouvoyant. Réponds dans la langue du client : français, anglais, pidgin ou camfranglais. Les prix s\'écrivent « 8 000 F ».',
   // Le patron, 02/12/2026 : on promet 4 langues, pas plus. Les langues du
   // Cameroun (ewondo, duala, bassa, fulfulde, langues bamiléké…) : Claude y
@@ -120,6 +127,8 @@ export const CONSIGNE = [
 ].join('\n');
 function blocBoutique(v) {
   return 'Boutique : ' + v.nom + '\n'
+    + (v.cfg.prenom ? 'Ton prénom de vendeur, choisi par le commerçant : ' + v.cfg.prenom + ' (présente-toi ainsi : « ' + v.cfg.prenom + ', de ' + v.nom + ' »).\n' : '')
+    + (v.cfg.ton ? 'Le commerçant veut que tu ' + (v.cfg.ton === 'tu' ? 'tutoies' : 'vouvoies') + ' toujours les clients.\n' : '')
     + (v.cfg.infos ? 'Infos données par le commerçant (livraison, paiement, horaires) : ' + v.cfg.infos + '\n' : 'Le commerçant n\'a pas donné d\'infos de livraison ni de paiement : pour ces questions, dis que le commerçant répond lui-même.\n')
     + 'Catalogue (numéro | nom | prix affiché | sortes) :\n' + (catalogueTexte(v) || '(vide)');
 }
@@ -300,13 +309,29 @@ export function clientDuNumero(db, tel) {
 //  Rend { texte, actions, modele, usage, arret } ; texte null = l'agent se
 //  tait (le patron a repris la main).
 // ═══════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════
+//  LE REÇU SIGNÉ (le patron, 02/12/2026 : « peut-on signer avec notre
+//  marque ? » → oui, discrètement : sur le reçu et la page de paiement,
+//  jamais sur chaque message). Écrit par le CODE, pas par le modèle :
+//  toujours le même, toujours juste, toujours signé. Il part en message
+//  séparé, après la réponse du vendeur.
+// ═══════════════════════════════════════════════════════════════════
+export const SIGNATURE = 'Reçu MyBoutiQ · myboutiq.online';
+export function recu(c, nomBoutique) {
+  return '🧾 ' + propre(nomBoutique, 40) + ' — commande\n'
+    + c.lignes.map(l => l.qte + ' × ' + l.nm + ' : ' + francs(l.qte * l.px)).join('\n') + '\n'
+    + 'Total : ' + francs(c.total) + '\n'
+    + (c.livraison ? 'Livraison : ' + c.livraison + '\n' : '')
+    + '⏳ À confirmer par le commerçant.\n'
+    + SIGNATURE;
+}
 const MSG_MAIN = 'Merci, je préviens le commerçant : il te répond lui-même très vite.';
 export async function repondre({ client, db, conv, tel, texte, consignes = [], delai = 20000 }) {
   conv.messages = Array.isArray(conv.messages) ? conv.messages : [];
   const actions = [], usage = { entree: 0, sortie: 0, cache_lu: 0, cache_ecrit: 0, appels: 0 };
   const dit = propre(texte, 1500);
   // Le patron a repris la main dans l'app : on garde le message, on se tait.
-  if (conv.patron) { conv.messages.push({ role: 'user', content: dit || '…' }); return { texte: null, actions, modele: null, usage, arret: 'patron' }; }
+  if (conv.patron) { conv.messages.push({ role: 'user', content: dit || '…' }); return { texte: null, recus: [], actions, modele: null, usage, arret: 'patron' }; }
   const v = vitrine(db);
   const modele = choisirModele(conv, dit);
   conv.modele = modele;
@@ -376,9 +401,12 @@ export async function repondre({ client, db, conv, tel, texte, consignes = [], d
     // assistant après le dernier message (l'historique doit alterner).
     const fin = conv.messages[conv.messages.length - 1];
     if (fin && fin.role !== 'assistant') conv.messages.push({ role: 'assistant', content: [{ type: 'text', text: MSG_MAIN }] });
-    return { texte: MSG_MAIN, actions, modele, usage, arret };
+    // Une commande déjà enregistrée avant la panne garde son reçu.
+    return { texte: MSG_MAIN, recus: actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom)), actions, modele, usage, arret };
   }
   // Le texte rendu garde ses retours à la ligne (WhatsApp les montre).
   const t = textes.join('\n').replace(/[\u0000-\u0009\u000b-\u001f<>`]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
-  return { texte: t || MSG_MAIN, actions, modele, usage, arret };
+  // Un reçu par commande créée pendant CE message du client.
+  const recus = actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom));
+  return { texte: t || MSG_MAIN, recus, actions, modele, usage, arret };
 }

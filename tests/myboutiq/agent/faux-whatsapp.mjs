@@ -50,6 +50,7 @@ export function whatsapp(db, client) {
           const r = await repondre({ client, db, conv, tel, texte, consignes: consignes || [] });
           conversations.set(tel, JSON.stringify(conv));
           if (r.texte != null) fil.push({ de: 'agent', texte: r.texte });
+          for (const x of r.recus || []) fil.push({ de: 'agent', texte: x, recu: true });
           for (const a of r.actions) (a.type === 'commande' ? commandes : mains).push(a.type === 'commande' ? a.commande : a);
           return r;
         },

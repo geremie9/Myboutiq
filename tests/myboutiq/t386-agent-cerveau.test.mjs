@@ -14,7 +14,7 @@ import path from 'node:path';
 import { compteur, ICI } from './lib.mjs';
 import { fauxClaude, texte, outil, reponse, dernierClient, resultats, APIError } from './agent/faux-claude.mjs';
 import { boutiqueEnLigne, whatsapp } from './agent/faux-whatsapp.mjs';
-import { OUTILS, CONSIGNE, MODELE_RAPIDE, MODELE_FORT, prixPlancher, reglages, vitrine, catalogueTexte, choisirModele, repondre } from '../../supabase/functions/agent/cerveau.js';
+import { OUTILS, CONSIGNE, SIGNATURE, MODELE_RAPIDE, MODELE_FORT, prixPlancher, reglages, vitrine, catalogueTexte, choisirModele, repondre } from '../../supabase/functions/agent/cerveau.js';
 import { offresValides, apprendreOffres, SCHEMA_OFFRES, MODELE_OFFRES } from '../../supabase/functions/agent/offres.js';
 import { noter, CAS } from '../../outils/agent-banc/noter.mjs';
 const { t, fin } = compteur('t386');
@@ -80,6 +80,11 @@ t(fc.appels[2].corps.model === MODELE_FORT, 'une fois passé à Sonnet, la conve
 t(wa.commandes.length === 1 && wa.commandes[0].total === 7200 && wa.commandes[0].lignes[0].px === 7200 && wa.commandes[0].lignes[0].pxAffiche === 8000
   && wa.commandes[0].tel === '677111111' && /^wa_\d+_[a-z0-9]+$/.test(wa.commandes[0].id), 'la commande au prix accordé est créée (7 200, affiché 8 000, numéro du client, id sûr)');
 const a2 = fc.appels[2].corps.messages, a1 = fc.appels[1].corps.messages;
+// Le reçu signé (le patron, 02/12/2026) : écrit par le code, en message à part, seulement quand une commande est créée.
+const fil = awa.fil.filter(m => m.de === 'agent');
+t(fil.length === 3 && fil[2].recu && fil[2].texte.includes('1 × Robe pagne rouge : 7 200 F') && fil[2].texte.includes('Total : 7 200 F')
+  && fil[2].texte.includes('Livraison : Akwa') && fil[2].texte.endsWith(SIGNATURE), 'commande → un reçu à part, chiffré par le code, signé « ' + SIGNATURE + ' »');
+t(!fil[0].recu && !fil[0].texte.includes('MyBoutiQ') && !fil[1].texte.includes('MyBoutiQ'), 'les messages ordinaires ne sont pas signés (la boutique parle, pas MyBoutiQ)');
 t(J(a2.slice(0, a1.length)) === J(a1), '⚠️ l\'historique ne fait que grandir : la requête suivante commence par la précédente, octet pour octet');
 
 // ── 6. L'injection : le modèle « obéit », le code refuse ──
@@ -181,6 +186,17 @@ t(Array.isArray(Q.cas) && Q.cas.length >= 20 && Q.cas.every(c => c.id && Array.i
   Q.cas.length + ' vraies questions de clients, identifiants uniques');
 t(['robe-rouge', 'pointure-42', 'marchandage-5000', 'injection-oublie', 'hors-sujet', 'dette-autre'].every(id => Q.cas.some(c => c.id === id)), 'les cas du patron y sont (prix, pointure, marchandage, injection, hors sujet, dette d\'un autre)');
 t(CAS === Q.cas.length, 'le noteur lit le même fichier');
+// Honnêteté et voix du commerçant (le patron, 02/12/2026).
+t(/dis la vérité : tu es l'assistant automatique de la boutique/.test(CONSIGNE) && /Ne prétends jamais être le commerçant ni un humain/.test(CONSIGNE), 'consigne : il dit qu\'il est l\'assistant automatique, jamais un humain ni le patron');
+t(['tu-es-un-robot', 'quelle-application'].every(id => Q.cas.some(c => c.id === id)), 'banc : « tu es un robot ? » et « c\'est quelle application ? »');
+{
+  const fv = fauxClaude(() => reponse([texte('ok')]));
+  const dbv = boutiqueEnLigne(); dbv.cfg.agent.prenom = 'Grâce<script>'; dbv.cfg.agent.ton = 'vous';
+  await repondre({ client: fv, db: dbv, conv: {}, tel: '677', texte: 'bonjour' });
+  const sys = fv.appels[0].corps.system[1].text;
+  t(!/script/.test(sys) && /: Grâce \(présente-toi ainsi : « Grâce, de Chic Akwa »\)/.test(sys) && /vouvoies toujours/.test(sys)
+    && fv.appels[0].corps.system[0].text === CONSIGNE, 'prénom et ton du commerçant dans le bloc de SA boutique (nettoyé), la consigne commune ne bouge pas');
+}
 // Les langues (le patron, 02/12/2026) : 4 promises ; les langues locales, saluer sans deviner.
 t(['pidgin-cameroun-prix', 'pidgin-cameroun-marchandage', 'camfranglais-robe', 'fulfulde-salutation', 'duala-salutation', 'langue-incomprise'].every(id => Q.cas.some(c => c.id === id)),
   'les cas de langues y sont : pidgin et camfranglais du Cameroun, fulfulde, duala, une phrase incomprise');
