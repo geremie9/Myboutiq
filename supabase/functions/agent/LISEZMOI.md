@@ -20,6 +20,15 @@ Chantier ouvert le 02/12/2026. **Rien ici n'est déployé** : pas de `index.ts`,
 - `node tests/myboutiq/run.mjs t386` : faux Claude piloté par scénario + faux WhatsApp (`tests/myboutiq/agent/`). Ce banc est gratuit et tourne avec les autres.
 - `outils/agent-banc/evaluer.mjs` : les vraies questions de `tests/myboutiq/agent/questions.json`, posées au **vrai** Claude et notées par du code. **C'est payant** : il faut la clé et l'accord du patron. Aucune version de l'assistant ne part sans ce banc.
 
+## Coexistence (le patron, 02/12/2026 : « la coexistence est possible »)
+
+Le commerçant garde son numéro et son app WhatsApp Business, et l'API se branche sur le même numéro. Ce n'est pas encore essayé sur un vrai numéro camerounais : à faire au pilote de février.
+- **Branchement** : Embedded Signup de Meta (version 4 ; la v2 est retirée depuis le 15/10/2026), puis un QR code scanné depuis l'app WhatsApp Business. Meta envoie aussi le lien du QR par WhatsApp au même numéro, pratique quand tout se fait sur un seul téléphone. **Ne jamais désinscrire le numéro de l'app** : la coexistence en a besoin.
+- **Historique** : jusqu'à 6 mois repris, si le commerçant accepte. Il servira à proposer au patron des prix, des réponses et des clients fidèles déjà vus, toujours à valider par lui.
+- **Échos** : les messages que le patron envoie depuis son app reviennent à l'API (à reconfirmer sur la doc). Dès que le patron répond lui-même, l'agent passe en `conv.patron` et se tait, sans bouton.
+- **Limites** : les listes de diffusion se coupent (prévenir le commerçant avant de brancher), les groupes ne sont pas repris, et l'agent de Meta ne tourne sans doute pas en même temps que le nôtre sur le même numéro.
+- **Groupes** : l'agent ne répond pas dans les groupes existants. La Groups API de Meta ne gère que les groupes qu'elle crée elle-même, 8 participants au plus, et ne sert pas aux groupes de clients.
+
 ## Reste à faire (décisions du patron d'abord)
 
 1. `index.ts` : l'authentification (compte du patron ou PIN), le quota par boutique, une table de conversations (RLS fermée, accès seulement par RPC, puis `revoke … from anon, authenticated`).
