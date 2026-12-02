@@ -114,7 +114,13 @@ function installer() {
       }
       if (q.op === 'insert' || q.op === 'upsert') {
         var l = Array.isArray(q.payload) ? q.payload : [q.payload];
-        l.forEach(function (p) { var r = copie(p); if (r.id == null) r.id = 'id-' + Math.random().toString(16).slice(2); tab.push(r); });
+        // Comme le vrai : `boutiques.code` est unique (contrainte boutiques_code_key).
+        // Sans elle, le banc ne pouvait pas voir deux envois créer la même boutique.
+        if (q.table === 'boutiques' && l.some(function (p) { return tab.some(function (r) { return r.code === p.code; }); })) {
+          await attendre(0); noter('insert-refuse', q.table, '', 0);
+          return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "boutiques_code_key"' } };
+        }
+        l.forEach(function (p) { var r = copie(p); if (r.id == null) r.id = 'id-' + Math.random().toString(16).slice(2); if (r.created_at == null) r.created_at = new Date().toISOString(); tab.push(r); });
         await attendre(0); noter(q.op, q.table, '', taille(q.payload));
         return { data: null, error: null };
       }

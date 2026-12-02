@@ -8298,7 +8298,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.81'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.82'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -9174,7 +9174,21 @@ async function syncToSupa(){
       }
       var ins=await supa.from('boutiques').insert(Object.assign({actif:true,plan:'gratuit'},payload));
       if(!ins.error){DB.cfg.code=formatShopCode(DB.cfg.code);persistDB(false);_artSnapPrendre();var cv4=document.getElementById('code-val');if(cv4)cv4.textContent=DB.cfg.code;return true;}
-      if(String(ins.error.message||'').toLowerCase().indexOf('boutiques_code_key')!==-1){DB.cfg.code=genCode();continue;}
+      // ⚠️⚠️ 24.82 — « CODE DÉJÀ PRIS » NE VEUT PAS DIRE « PRIS PAR UN AUTRE ».
+      // On tirait un code neuf et on recréait la boutique. Mais le plus
+      // souvent, celui qui venait de prendre ce code, c'était NOUS : un autre
+      // envoi du même téléphone, parti une demi-seconde plus tôt. MESURÉ EN
+      // BASE : « Teko », DIX boutiques vides en douze secondes le 05/11 ;
+      // « Reines shop » trois dans la seconde ; et 89 boutiques pour 49
+      // numéros. Chaque copie changeait aussi le code du téléphone. On
+      // regarde donc à qui est ce code : s'il est à ce compte, on repasse par
+      // la mise à jour ; un code neuf seulement s'il est vraiment à un autre.
+      if(String(ins.error.message||'').toLowerCase().indexOf('boutiques_code_key')!==-1){
+        var _aNous=null;
+        try{if(user)_aNous=await supa.from('boutiques').select('id').eq('owner_id',user.id).eq('code',DB.cfg.code).limit(1);}catch(e){}
+        if(!(_aNous&&!_aNous.error&&_aNous.data&&_aNous.data.length))DB.cfg.code=genCode();
+        continue;
+      }
       throw ins.error;
     }
     // ⚠️ 24.04 — TROIS CONFLITS DE VERSION D'AFFILÉE (quelques ventes rapides :
@@ -41928,7 +41942,27 @@ function sauverEtEnvoyerVite(){
 save=function(skipNotif){DB=migrateDBData(DB);persistDB();if(!skipNotif)checkNotifications(true);if(typeof updateNotifBadge==='function')updateNotifBadge();};
 // S2 : marquer l'heure de la dernière sauvegarde RÉUSSIE (sans relancer de sync)
 var _syncToSupaBase=syncToSupa;
-syncToSupa=async function(){
+// ⚠️⚠️ 24.82 — UN SEUL ENVOI À LA FOIS. Rien n'empêchait deux envois de
+// partir ensemble, et la fin de la création d'une boutique en lance
+// plusieurs (la sauvegarde à 800 ms, la fin du démarrage, le retour du
+// réseau…). Pour une boutique NEUVE, chacun voyait « pas encore au serveur »
+// et la créait : c'est ainsi que « Teko » a eu dix boutiques en douze
+// secondes (t386). Désormais un envoi demandé pendant un autre ne part pas
+// en parallèle : il est noté, et un seul envoi repart juste après — avec
+// les dernières ventes, rien n'est perdu.
+var _syncEnVol=null,_syncARelancer=false;
+syncToSupa=function(){
+  if(_syncEnVol){_syncARelancer=true;return _syncEnVol;}
+  _syncEnVol=(async function(){
+    try{
+      var r;
+      do{_syncARelancer=false;r=await _syncToSupaUne();}while(_syncARelancer&&r===true);
+      return r;
+    }finally{_syncEnVol=null;}
+  })();
+  return _syncEnVol;
+};
+async function _syncToSupaUne(){
   var r=await _syncToSupaBase.apply(this,arguments);
   if(r===true){_offlinePending=false;_offlineToastShown=false;_syncRefusEcrasement=0;}
   if(r===true&&DB&&DB.cfg){
