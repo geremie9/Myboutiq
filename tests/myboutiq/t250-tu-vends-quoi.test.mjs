@@ -32,7 +32,7 @@ const fermer = p => p.evaluate(() => { document.querySelectorAll('.ov').forEach(
       coupe: ch.some(x => { const e = x.querySelector('.etg-ray-t'); return e.scrollWidth > e.clientWidth + 1; }),
       bouton: bt ? bt.textContent.trim() : '', vu: !!r && r.bottom <= innerHeight };
   });
-  t(/Tu vends quoi/.test(v.titre) && v.n === 2 && v.on === 'boutique', `« ${v.titre.trim()} » et deux commerces en images — la boutique et le dépôt de boissons —, la boutique choisie d'office (${v.n}, ${v.on})`);
+  t(/Tu vends quoi/.test(v.titre) && v.n === 3 && v.on === 'boutique', `« ${v.titre.trim()} » et trois commerces en images — la boutique, le dépôt de boissons, la téléphonie (24.78) —, la boutique choisie d'office (${v.n}, ${v.on})`);
   t(!v.coupe, 'aucun nom de commerce coupé à 360 px');
   t(/Tout mettre dans ma caisse \(22\)/.test(v.bouton) && v.vu, `« ${v.bouton} », visible sans faire défiler`);
 
@@ -61,7 +61,7 @@ const fermer = p => p.evaluate(() => { document.querySelectorAll('.ov').forEach(
   // Il vend aussi des boissons : les métiers restent sous « Tu vends aussi… ? »
   await fermer(p);
   const reste = await p.evaluate(() => ({ sep: /Tu vends aussi/.test(document.getElementById('pgrid').textContent), n: document.querySelectorAll('#pgrid .etg-ray').length }));
-  t(reste.sep && reste.n === 2, 'le dépôt est rangé, la boutique reste proposée');
+  t(reste.sep && reste.n === 3, 'le dépôt est rangé, la boutique et la téléphonie restent proposées (24.78 : trois commerces)');
   await p.evaluate(() => document.querySelector('.etg-ray[data-rayon=boutique]').scrollIntoView({ block: 'center' }));
   await p.locator('.etg-ray[data-rayon=boutique]').tap(); await p.waitForTimeout(400);
   await p.evaluate(() => { const c = [...document.querySelectorAll('#pgrid .pcard.etg')].find(x => /Insecticide/.test(x.textContent)); c.scrollIntoView({ block: 'center' }); });
@@ -125,8 +125,8 @@ const fermer = p => p.evaluate(() => { document.querySelectorAll('.ov').forEach(
       .map(n => n + '=' + (_rayonDuNom(n) || '·')),
     cats: (() => { const o = {}; ['Sucrerie', 'Bougie', 'Pile', 'Riz', 'Savon'].forEach(n => { o[n] = _rayonCat(n, 'boutique'); }); return o; })()
   }));
-  t(r.libs.join(' | ') === 'Boutique · Alimentation, ménage, maison | Dépôt de boissons' && r.on === 'boutique' && !r.libs.includes('Cosmétiques') && !r.libs.some(x => /Prêt-à-porter/.test(x)),
-    `deux commerces seulement, les mots des enseignes d'ici, la boutique d'office : ${r.libs.join(' | ')}`);
+  t(r.libs.join(' | ') === 'Boutique · Alimentation, ménage, maison | Dépôt de boissons | Téléphonie, accessoires' && r.on === 'boutique' && !r.libs.includes('Cosmétiques') && !r.libs.some(x => /Prêt-à-porter/.test(x)),
+    `trois commerces seulement (24.78), les mots des enseignes d'ici, la boutique d'office : ${r.libs.join(' | ')}`);
   t(['Riz', 'Sardines', 'Sucrerie', 'Bière', 'Savon', 'Biscuits', 'Pile', 'Eau de javel', 'Ampoule'].every(n => r.noms.includes(n)) && !r.noms.includes('Farine'),
     `la boutique : alimentation, boissons, ménage et maison dans la même liste (${r.noms.length} articles)`);
   t(r.cats.Sucrerie === 'Boissons' && r.cats.Bougie === 'Maison' && r.cats.Pile === 'Maison' && r.cats.Savon === 'Ménage' && r.cats.Riz === 'Alimentation',

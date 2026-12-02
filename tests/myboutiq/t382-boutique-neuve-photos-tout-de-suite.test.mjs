@@ -68,13 +68,28 @@ const etat = p => p.evaluate(() => ({
   // La marque est enregistrée avec la boutique : rouvrir l'app ne refait pas parler le bandeau.
   const enr = await p.evaluate(() => { try { return JSON.parse(localStorage.getItem('myboutiq_v6')).cfg.accueil; } catch (e) { return 'err'; } });
   t(a1.marque === 1 && enr === 1, `la marque « accueil » est enregistrée avec la boutique (${enr}) : rouvrir l'app reste calme`);
-  // Sa première vente, par la vraie caisse : tout revient.
+  // 24.77 — au panier, pendant sa première vente : un seul bouton, « Encaisser »
   const idSucre = await p.evaluate(() => DB.articles.find(x => x.nm === 'Sucre').id);
+  const idLait = await p.evaluate(() => DB.articles.find(x => x.nm === 'Lait').id);
+  await p.click('#pc-' + idLait); await p.waitForTimeout(400);
+  const bil = await p.evaluate(() => ({ n: Object.keys(panier).length, bil: document.getElementById('fbil').classList.contains('show'), nb: document.querySelectorAll('#fbil button').length }));
+  t(bil.n === 1 && !bil.bil && bil.nb === 0, `sa 1re vente au panier : aucun billet ni bouton ne flotte au-dessus de « Encaisser » (${bil.nb} boutons ; avant : 1 000 · 2 000 · 5 000)`);
+  await p.evaluate(() => viderPanier());
+  // Sa première vente, par la vraie caisse : le bandeau revient en le félicitant, pas encore les « 📦 ? ».
   await vendre(p, { lignes: [[idSucre, 1]] });
   await p.evaluate(() => { document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')); renderProd(DB.articles); });
   const a2 = await vu();
+  const txt2 = await p.evaluate(() => document.getElementById('prix-verif-b').textContent);
   const nv = await p.evaluate(() => DB.ventes.filter(v => !v.annulee).length);
-  t(nv === 1 && a2.ban && a2.pq >= 20 && a2.marque === undefined, `après sa 1re vente : le bandeau « Vérifier » et les « 📦 ? » reviennent (${nv} vente, bandeau ${a2.ban}, ${a2.pq} « ? », marque ${a2.marque})`);
+  t(nv === 1 && a2.ban && /Bravo, ta 1re vente/.test(txt2) && /Vérifier/.test(txt2), `après sa 1re vente : « ${txt2.trim()} »`);
+  t(a2.pq === 0 && a2.marque === 1, `les « 📦 ? » attendent encore (${a2.pq} ; 24.75 : les 22 d'un coup)`);
+  const bil2 = await p.evaluate(() => { addPanier(DB.articles.find(x => x.nm === 'Riz'), 0); _barreMaj(1, 600); const r = document.getElementById('fbil').classList.contains('show'); viderPanier(); return r; });
+  t(bil2, 'dès sa 1re vente faite, les billets de la barre reviennent');
+  await vendre(p, { lignes: [[idSucre, 1]] }); await vendre(p, { lignes: [[idSucre, 1]] });
+  await p.evaluate(() => { document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')); renderProd(DB.articles); });
+  const a3 = await vu();
+  const txt3 = await p.evaluate(() => document.getElementById('prix-verif-b').textContent);
+  t(a3.pq >= 20 && a3.marque === undefined && /prix proposés/.test(txt3), `à sa 3e vente : les « 📦 ? » reviennent (${a3.pq}) et le bandeau redevient « ${txt3.trim()} », la marque est tombée`);
   t(!errs.length, `aucune erreur JavaScript (${errs.slice(0, 2).join(' / ')})`);
   await ctx.close();
 }

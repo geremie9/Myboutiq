@@ -19,6 +19,8 @@ d.articles = [
   { id: 5, nm: 'Huile', e: '', cat: 'Alimentation', px: 1200, pa: 0, stk0: 0, al: 0, um: 'pc', umSac: 15, umCont: 'carton', vr: [{ id: 1, nm: 'Diamaor', px: 1500, pa: 1300, stk0: 60, qBase: 1, umSac: 15, umCont: 'bidon', pxGros: 1400 }, { id: 2, nm: 'Mayor', px: 1100, pa: 900, stk0: 60, qBase: 1, umSac: 14, umCont: 'carton', pxGros: 1450 }, { id: 3, nm: 'Locale', px: 900, pa: 700, stk0: 60, qBase: 1 }] },
   { id: 9, nm: 'Savon', e: '', cat: 'Hygiène', px: 250, pa: 200, stk0: 300, al: 0, vd: 0, vr: [], umSac: 24, umCont: 'carton' }];
 const { ctx, p, errs } = await ouvrirCaisse(b, port, d, { tactile: true });
+// 24.79 — la vente éclair est coupée par défaut ; ce banc la veut allumée (Réglages).
+await p.evaluate(() => { DB.cfg.eclair = true; });
 await p.setViewportSize({ width: 360, height: 760 });
 const tuileRiz = async () => { await p.evaluate(() => { document.querySelectorAll('.ov.show').forEach(o => o.classList.toggle('show', false)); renderProd(DB.articles); document.getElementById('pc-2').scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(200); await p.tap('#pc-2 .vtile', { position: { x: 60, y: 70 } }); await p.waitForTimeout(250); };
 const payer = () => p.evaluate(async () => { procederPmt(); selPmntVente('especes'); await encaisser(); fermerSucces(); document.querySelectorAll('.ov.show').forEach(o => o.classList.toggle('show', false)); });

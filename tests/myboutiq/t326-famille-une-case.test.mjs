@@ -23,6 +23,7 @@ d.articles.push(
 const { ctx, p, errs } = await ouvrirCaisse(b, port, d, { tactile: true });
 await p.setViewportSize({ width: 360, height: 640 });
 for (let i = 0; i < 3; i++) await vendre(p, { lignes: [[2, 1]] });   // boutique rodée : la vente éclair est active
+await p.evaluate(() => { DB.cfg.eclair = true; });   // 24.79 — coupée par défaut : le patron l'a allumée dans Réglages
 await p.evaluate(() => { fermerSucces(); renderProd(DB.articles); document.getElementById('pc-105').scrollIntoView({ block: 'center' }); });
 await p.waitForTimeout(500);
 

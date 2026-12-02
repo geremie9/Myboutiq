@@ -19,7 +19,33 @@ const jauge = (p) => p.evaluate(() => document.getElementById('btn-enc').classLi
 const billets = (p) => p.evaluate(() => Array.from(document.querySelectorAll('#fbil.show .bil')).map(x => Number(x.dataset.v)));
 const ouvert = (p, id) => p.evaluate(id => document.getElementById(id).classList.contains('show'), id);
 // Une boutique qui a déjà vendu trois fois : elle connaît le geste entier.
-const rodee = async (p) => { for (let i = 0; i < 3; i++) await vendre(p, { lignes: [[2, 1]] }); };
+// 24.79 — « Coupé par défaut » (le patron, 01/12) : la minuterie ne tourne que
+// si le patron l'allume dans Réglages ; ces bancs l'allument, par son bouton.
+const rodee = async (p, allumer = true) => {
+  for (let i = 0; i < 3; i++) await vendre(p, { lignes: [[2, 1]] });
+  if (allumer) await p.evaluate(() => { if (DB.cfg.eclair !== true) toggleEclair(); });
+};
+
+// ── 0) 24.79 — COUPÉE PAR DÉFAUT : RIEN NE PART SEUL, LES BILLETS RESTENT ──
+{
+  const { ctx, p, errs } = await ouvrirCaisse(b, port, nouvelleBoutique());
+  await rodee(p, false);
+  const n0 = await ventes(p);
+  await p.locator('#pc-2').click(); await p.waitForTimeout(3600);
+  t(await ventes(p) === n0 && !(await jauge(p)), 'boutique rodée, réglage par défaut : 3,5 s après la touche, rien n\'est vendu tout seul, le vert ne se remplit pas');
+  t(JSON.stringify(await billets(p)) === '[1000,2000,5000]', `les billets restent sur la barre (${JSON.stringify(await billets(p))}) : une touche sur le billet tendu ferme la vente`);
+  const tg = await p.evaluate(() => document.getElementById('tog-eclair').className);
+  t(/off/.test(tg), `dans Réglages, « Vente éclair » est éteinte (${tg})`);
+  await p.evaluate(() => barreBillet(1000)); await p.waitForTimeout(400);
+  t(await ventes(p) === n0 + 1, 'il touche « 1 000 » : la vente part, par son geste');
+  await p.evaluate(() => toggleEclair());
+  const on = await p.evaluate(() => ({ c: DB.cfg.eclair, tg: document.getElementById('tog-eclair').className }));
+  t(on.c === true && /on/.test(on.tg), 'il l\'allume dans Réglages : DB.cfg.eclair = true, le bouton passe à « on »');
+  await p.evaluate(() => toggleEclair());
+  t(await p.evaluate(() => DB.cfg.eclair === undefined), 'il l\'éteint : retour au défaut (coupée, billets gardés)');
+  t(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
+  await ctx.close();
+}
 
 // ── 1) LES TROIS PREMIÈRES VENTES GARDENT LE GESTE ENTIER ─────────────
 {
