@@ -1,0 +1,46 @@
+# agent — MyVendeur, le vendeur WhatsApp de MyBoutiQ
+
+**Le nom** (le patron, 02/12/2026) : **MyVendeur**, de la famille MyBoutiQ / MyBar. Dans l'app, le bouton dit « Mon vendeur WhatsApp ». Face aux clients, le vendeur parle au nom de la boutique (et sous le prénom choisi par le commerçant) ; MyBoutiQ ne signe que le reçu et la page de paiement. Avant de l'afficher publiquement : vérifier la marque à l'OAPI et le nom de domaine.
+
+Chantier ouvert le 02/12/2026. **Rien ici n'est déployé** : pas de `index.ts`, pas de SQL, pas de secret. Le cerveau se construit et se teste d'abord sans Meta.
+
+| Fichier | Rôle |
+|---|---|
+| `cerveau.js` | La boucle de conversation : consigne, catalogue en cache, 6 outils stricts, choix Haiku/Sonnet, garde-fous dans le code. Sans dépendance : le client Claude est injecté. |
+| `offres.js` | « Apprendre les offres » : une photo du cahier de prix ou une dictée deviennent une liste nom / prix / sortes, revérifiée et à valider par le commerçant. |
+
+## Les garde-fous, tous dans le code
+
+- **Prix plancher.** Il vaut le plus haut de trois valeurs : prix affiché − `cfg.agent.remiseMax` % (10 % par défaut), prix d'achat, `pxMin` de l'article. Le modèle ne le voit jamais. `negocier` répond « accepté » ou fait une contre-offre, et `creer_commande` refuse tout prix sous l'affiché qui n'a pas été accordé dans la même conversation.
+- **Dette.** `voir_credit_client` ne prend aucun numéro : il répond pour le numéro WhatsApp de celui qui écrit, et personne d'autre.
+- **Refus, réponse coupée, panne, boucle de plus de 6 appels** : le client reçoit un message poli et le commerçant est prévenu (`passer_la_main`).
+- **Patron aux commandes** (`conv.patron`) : l'agent se tait, sans aucun appel au modèle.
+- **Historique en ajout seul.** On n'efface jamais rien : c'est ce qui garde le cache et les blocs de réflexion des modèles 5.5. Les consignes de l'opérateur (article épuisé, patron revenu) arrivent comme messages `system` après le message du client.
+
+## Bancs
+
+- `node tests/myboutiq/run.mjs t386` : faux Claude piloté par scénario + faux WhatsApp (`tests/myboutiq/agent/`). Ce banc est gratuit et tourne avec les autres.
+- `outils/agent-banc/evaluer.mjs` : les vraies questions de `tests/myboutiq/agent/questions.json`, posées au **vrai** Claude et notées par du code. **C'est payant** : il faut la clé et l'accord du patron. Aucune version de l'assistant ne part sans ce banc.
+
+## Coexistence (le patron, 02/12/2026 : « la coexistence est possible »)
+
+Le commerçant garde son numéro et son app WhatsApp Business, et l'API se branche sur le même numéro. Ce n'est pas encore essayé sur un vrai numéro camerounais : à faire au pilote de février.
+- **Branchement** : Embedded Signup de Meta (version 4 ; la v2 est retirée depuis le 15/10/2026), puis un QR code scanné depuis l'app WhatsApp Business. Meta envoie aussi le lien du QR par WhatsApp au même numéro, pratique quand tout se fait sur un seul téléphone. **Ne jamais désinscrire le numéro de l'app** : la coexistence en a besoin.
+- **Historique** : jusqu'à 6 mois repris, si le commerçant accepte. Il servira à proposer au patron des prix, des réponses et des clients fidèles déjà vus, toujours à valider par lui.
+- **Échos** : les messages que le patron envoie depuis son app reviennent à l'API (à reconfirmer sur la doc). Dès que le patron répond lui-même, l'agent passe en `conv.patron` et se tait, sans bouton.
+- **Limites** : les listes de diffusion se coupent (prévenir le commerçant avant de brancher), les groupes ne sont pas repris, et l'agent de Meta ne tourne sans doute pas en même temps que le nôtre sur le même numéro.
+- **Groupes** : l'agent ne répond pas dans les groupes existants. La Groups API de Meta ne gère que les groupes qu'elle crée elle-même, 8 participants au plus, et ne sert pas aux groupes de clients.
+
+## Chaque vente fait la pub (le patron, 03/12/2026)
+
+Le reçu signé porte une ligne d'invitation : « 🤖 Toi aussi, un vendeur WhatsApp qui travaille la nuit : myboutiq.online/?site&p=CODE ».
+- `CODE` = `cfg.agent.invite` : 5 à 10 majuscules ou chiffres, **tiré au hasard par l'app**, sans aucun lien avec le code boutique. Sans code valable, le lien part sans `p`.
+- ⚠️ Jamais `cfg.code` ni `cfg.parrainCode`. Ce dernier (`getParrainCode`, index.html) recopie les 5 premiers caractères du code boutique, et « Programme parrainage » envoie même le code boutique en entier dans le message partagé. Un reçu part chez tous les clients, alors que le code boutique sert à entrer dans la boutique (il reste le PIN, mais on ne donne pas la moitié de la clé).
+- À faire dans l'app : générer `cfg.agent.invite` une fois pour toutes, lire `?p=` sur le site et le garder jusqu'à l'inscription pour créditer le parrain (200 réponses chacun, proposition du 03/12).
+
+## Reste à faire (décisions du patron d'abord)
+
+1. `index.ts` : l'authentification (compte du patron ou PIN), le quota par boutique, une table de conversations (RLS fermée, accès seulement par RPC, puis `revoke … from anon, authenticated`).
+2. Les commandes WhatsApp dans la caisse : une collection `DB.commandes`, avec une **règle de fusion dans `mergeDB`** et sa place dans `migrateDBData`, montrée là où le commerçant regarde déjà.
+3. Le bouton « Apprendre mes prix » (photo ou voix) dans l'app, qui range les articles par les vraies fonctions de création.
+4. Meta : le webhook WhatsApp (Tech Provider, coexistence), puis le lien de paiement (CamPay ou CinetPay, à choisir).
