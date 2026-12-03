@@ -67,6 +67,11 @@ export function reglages(db) {
     // veut (« Grâce »), et choisit tu / vous ; sinon le vendeur suit le client.
     prenom: propre(String(a.prenom == null ? '' : a.prenom).split('<')[0], 20).replace(/[^\p{L}\p{M} '-]/gu, '').trim(),   // pas de balise : « Grâce<script> » → « Grâce »
     ton: a.ton === 'tu' || a.ton === 'vous' ? a.ton : null,
+    // Le code d'invitation du reçu (le patron, 03/12/2026 : « chaque vente fait
+    // la pub »). Un code À PART, tiré au hasard par l'app — JAMAIS le code
+    // boutique ni cfg.parrainCode (qui en contient les 5 premiers chiffres) :
+    // le reçu part chez tous les clients, et le code boutique ouvre la porte.
+    invite: /^[A-Z0-9]{5,10}$/.test(String(a.invite || '')) && !/^PR/.test(String(a.invite)) ? String(a.invite) : null,
   };
 }
 // Le plus bas que la boutique accepte, en francs entiers. Jamais sous le prix
@@ -317,13 +322,20 @@ export function clientDuNumero(db, tel) {
 //  séparé, après la réponse du vendeur.
 // ═══════════════════════════════════════════════════════════════════
 export const SIGNATURE = 'Reçu MyBoutiQ · myboutiq.online';
-export function recu(c, nomBoutique) {
+// La ligne qui fait la pub : les clients des vendeurs en ligne sont souvent
+// eux-mêmes revendeurs. Le lien ouvre le site (?site) ; « p » porte le code
+// d'invitation du commerçant pour le parrainage.
+export function invitation(code) {
+  return '🤖 Toi aussi, un vendeur WhatsApp qui travaille la nuit : myboutiq.online/?site' + (code ? '&p=' + code : '');
+}
+export function recu(c, nomBoutique, code) {
   return '🧾 ' + propre(nomBoutique, 40) + ' — commande\n'
     + c.lignes.map(l => l.qte + ' × ' + l.nm + ' : ' + francs(l.qte * l.px)).join('\n') + '\n'
     + 'Total : ' + francs(c.total) + '\n'
     + (c.livraison ? 'Livraison : ' + c.livraison + '\n' : '')
     + '⏳ À confirmer par le commerçant.\n'
-    + SIGNATURE;
+    + SIGNATURE + '\n'
+    + invitation(code);
 }
 const MSG_MAIN = 'Merci, je préviens le commerçant : il te répond lui-même très vite.';
 export async function repondre({ client, db, conv, tel, texte, consignes = [], delai = 20000 }) {
@@ -402,11 +414,11 @@ export async function repondre({ client, db, conv, tel, texte, consignes = [], d
     const fin = conv.messages[conv.messages.length - 1];
     if (fin && fin.role !== 'assistant') conv.messages.push({ role: 'assistant', content: [{ type: 'text', text: MSG_MAIN }] });
     // Une commande déjà enregistrée avant la panne garde son reçu.
-    return { texte: MSG_MAIN, recus: actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom)), actions, modele, usage, arret };
+    return { texte: MSG_MAIN, recus: actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom, v.cfg.invite)), actions, modele, usage, arret };
   }
   // Le texte rendu garde ses retours à la ligne (WhatsApp les montre).
   const t = textes.join('\n').replace(/[\u0000-\u0009\u000b-\u001f<>`]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
   // Un reçu par commande créée pendant CE message du client.
-  const recus = actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom));
+  const recus = actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom, v.cfg.invite));
   return { texte: t || MSG_MAIN, recus, actions, modele, usage, arret };
 }

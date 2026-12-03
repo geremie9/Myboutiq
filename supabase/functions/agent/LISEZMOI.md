@@ -31,6 +31,13 @@ Le commerçant garde son numéro et son app WhatsApp Business, et l'API se branc
 - **Limites** : les listes de diffusion se coupent (prévenir le commerçant avant de brancher), les groupes ne sont pas repris, et l'agent de Meta ne tourne sans doute pas en même temps que le nôtre sur le même numéro.
 - **Groupes** : l'agent ne répond pas dans les groupes existants. La Groups API de Meta ne gère que les groupes qu'elle crée elle-même, 8 participants au plus, et ne sert pas aux groupes de clients.
 
+## Chaque vente fait la pub (le patron, 03/12/2026)
+
+Le reçu signé porte une ligne d'invitation : « 🤖 Toi aussi, un vendeur WhatsApp qui travaille la nuit : myboutiq.online/?site&p=CODE ».
+- `CODE` = `cfg.agent.invite` : 5 à 10 majuscules ou chiffres, **tiré au hasard par l'app**, sans aucun lien avec le code boutique. Sans code valable, le lien part sans `p`.
+- ⚠️ Jamais `cfg.code` ni `cfg.parrainCode`. Ce dernier (`getParrainCode`, index.html) recopie les 5 premiers caractères du code boutique, et « Programme parrainage » envoie même le code boutique en entier dans le message partagé. Un reçu part chez tous les clients, alors que le code boutique sert à entrer dans la boutique (il reste le PIN, mais on ne donne pas la moitié de la clé).
+- À faire dans l'app : générer `cfg.agent.invite` une fois pour toutes, lire `?p=` sur le site et le garder jusqu'à l'inscription pour créditer le parrain (200 réponses chacun, proposition du 03/12).
+
 ## Reste à faire (décisions du patron d'abord)
 
 1. `index.ts` : l'authentification (compte du patron ou PIN), le quota par boutique, une table de conversations (RLS fermée, accès seulement par RPC, puis `revoke … from anon, authenticated`).

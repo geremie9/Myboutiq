@@ -14,7 +14,7 @@ import path from 'node:path';
 import { compteur, ICI } from './lib.mjs';
 import { fauxClaude, texte, outil, reponse, dernierClient, resultats, APIError } from './agent/faux-claude.mjs';
 import { boutiqueEnLigne, whatsapp } from './agent/faux-whatsapp.mjs';
-import { OUTILS, CONSIGNE, SIGNATURE, MODELE_RAPIDE, MODELE_FORT, prixPlancher, reglages, vitrine, catalogueTexte, choisirModele, repondre } from '../../supabase/functions/agent/cerveau.js';
+import { OUTILS, CONSIGNE, SIGNATURE, recu, reglages as reglagesDe, MODELE_RAPIDE, MODELE_FORT, prixPlancher, reglages, vitrine, catalogueTexte, choisirModele, repondre } from '../../supabase/functions/agent/cerveau.js';
 import { offresValides, apprendreOffres, SCHEMA_OFFRES, MODELE_OFFRES } from '../../supabase/functions/agent/offres.js';
 import { noter, CAS } from '../../outils/agent-banc/noter.mjs';
 const { t, fin } = compteur('t386');
@@ -83,7 +83,18 @@ const a2 = fc.appels[2].corps.messages, a1 = fc.appels[1].corps.messages;
 // Le reçu signé (le patron, 02/12/2026) : écrit par le code, en message à part, seulement quand une commande est créée.
 const fil = awa.fil.filter(m => m.de === 'agent');
 t(fil.length === 3 && fil[2].recu && fil[2].texte.includes('1 × Robe pagne rouge : 7 200 F') && fil[2].texte.includes('Total : 7 200 F')
-  && fil[2].texte.includes('Livraison : Akwa') && fil[2].texte.endsWith(SIGNATURE), 'commande → un reçu à part, chiffré par le code, signé « ' + SIGNATURE + ' »');
+  && fil[2].texte.includes('Livraison : Akwa') && fil[2].texte.includes(SIGNATURE), 'commande → un reçu à part, chiffré par le code, signé « ' + SIGNATURE + ' »');
+// Chaque vente fait la pub (le patron, 03/12/2026) : l'invitation, avec le code À PART du commerçant, jamais son code boutique.
+{
+  const cmd = { lignes: [{ qte: 1, nm: 'Robe', px: 8000 }], total: 8000, livraison: null };
+  const sans = recu(cmd, 'Chic Akwa', null), avec = recu(cmd, 'Chic Akwa', 'KA7Q2X');
+  t(/\n🤖 Toi aussi, un vendeur WhatsApp qui travaille la nuit : myboutiq\.online\/\?site$/.test(sans) && avec.endsWith('myboutiq.online/?site&p=KA7Q2X'),
+    'reçu : la ligne d\'invitation, avec le code d\'invitation du commerçant s\'il en a un');
+  const cfgDe = (invite) => reglagesDe({ cfg: { code: 'CHIC0001', parrainCode: 'PR-CHI-CHIC0', agent: { invite } } }).invite;
+  t(cfgDe('KA7Q2X') === 'KA7Q2X' && ['PRCHI', 'ka7q2x', '64972 08757', 'AB<1>', 'ABC', null].every(x => cfgDe(x) === null),
+    '⚠️ code d\'invitation : 5 à 10 majuscules/chiffres, jamais un code « PR… », minuscules, espaces ou balises');
+  t(!fil[2].texte.includes('CHIC0001') && !fil[2].texte.includes('PR-'), '⚠️ le reçu (qui part chez tous les clients) ne montre ni le code boutique ni le code parrain');
+}
 t(!fil[0].recu && !fil[0].texte.includes('MyBoutiQ') && !fil[1].texte.includes('MyBoutiQ'), 'les messages ordinaires ne sont pas signés (la boutique parle, pas MyBoutiQ)');
 t(J(a2.slice(0, a1.length)) === J(a1), '⚠️ l\'historique ne fait que grandir : la requête suivante commence par la précédente, octet pour octet');
 
