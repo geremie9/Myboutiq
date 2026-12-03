@@ -1,4 +1,4 @@
-const CACHE_NAME='myboutiq-v480';
+const CACHE_NAME='myboutiq-v483';
 const IMG_CACHE='myboutiq-images-v1';
 // ⚠️ Les polices vivaient hors du cache : chaque ouverture repartait les
 // chercher chez Google, et hors ligne la boutique s'affichait dans une police
@@ -124,7 +124,8 @@ self.addEventListener('fetch',function(e){
   // le lecteur de page l'attendait (voir le commentaire de sa balise).
   // Même traitement que les polices : cache d'abord, réseau seulement la
   // première fois.
-  if(url.hostname==='cdn.jsdelivr.net'){
+  // 24.83 — la bibliothèque est maintenant servie par nous (/vendor/), même traitement.
+  if(url.hostname==='cdn.jsdelivr.net'||(url.origin===self.location.origin&&url.pathname.indexOf('/vendor/')===0)){
     e.respondWith(
       caches.open(FONT_CACHE).then(function(c){
         return c.match(e.request).then(function(garde){

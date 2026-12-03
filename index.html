@@ -472,7 +472,15 @@ window.addEventListener('appinstalled',function(){
      `assurerConnexionSupa()` rattrape la synchronisation.
      Le service worker le garde maintenant en cache, comme les polices.
      ══════════════════════════════════════════════════════════════════ -->
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- ⚠️ 24.83 — LA BIBLIOTHÈQUE DU SERVEUR EST CHEZ NOUS, VERSION FIGÉE.
+     Elle venait de jsDelivr sous « @2 » : n'importe quelle nouvelle version
+     publiée entrait d'office dans la caisse de TOUS les commerçants, sans
+     contrôle — et elle a la main sur la boutique et le PIN. Si ce paquet ou
+     ce site était un jour piraté, le code pirate tournait chez tout le monde
+     (audit sécurité du 02/12). Copiée depuis npm (@supabase/supabase-js
+     2.119.1, dist/umd, licence MIT dans vendor/), servie par notre domaine.
+     Pour la mettre à jour : nouvelle copie, nouveau nom de fichier, banc. -->
+<script defer src="/vendor/supabase-js-2.119.1.js"></script>
 <style>
 /* ── L'attente du script, dite honnêtement (voir le commentaire du <html>) ── */
 html.js-attente .vt-act{opacity:.5;pointer-events:none;position:relative}
@@ -8298,7 +8306,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.80'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.83'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -8578,7 +8586,7 @@ function chargerBibliothequeSupa(){
          return String(x.src||'').indexOf('supabase-js')>=0; }))return; }catch(e){}
   var s=document.createElement('script');
   s.id='supa-lib-2';
-  s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  s.src='/vendor/supabase-js-2.119.1.js';   // 24.83 — hébergée chez nous, version figée (voir la balise d'origine)
   s.onload=function(){try{assurerConnexionSupa();}catch(e){}};
   s.onerror=function(){var e=document.getElementById('supa-lib-2');if(e)e.remove();};
   document.head.appendChild(s);
@@ -9174,7 +9182,21 @@ async function syncToSupa(){
       }
       var ins=await supa.from('boutiques').insert(Object.assign({actif:true,plan:'gratuit'},payload));
       if(!ins.error){DB.cfg.code=formatShopCode(DB.cfg.code);persistDB(false);_artSnapPrendre();var cv4=document.getElementById('code-val');if(cv4)cv4.textContent=DB.cfg.code;return true;}
-      if(String(ins.error.message||'').toLowerCase().indexOf('boutiques_code_key')!==-1){DB.cfg.code=genCode();continue;}
+      // ⚠️⚠️ 24.82 — « CODE DÉJÀ PRIS » NE VEUT PAS DIRE « PRIS PAR UN AUTRE ».
+      // On tirait un code neuf et on recréait la boutique. Mais le plus
+      // souvent, celui qui venait de prendre ce code, c'était NOUS : un autre
+      // envoi du même téléphone, parti une demi-seconde plus tôt. MESURÉ EN
+      // BASE : « Teko », DIX boutiques vides en douze secondes le 05/11 ;
+      // « Reines shop » trois dans la seconde ; et 89 boutiques pour 49
+      // numéros. Chaque copie changeait aussi le code du téléphone. On
+      // regarde donc à qui est ce code : s'il est à ce compte, on repasse par
+      // la mise à jour ; un code neuf seulement s'il est vraiment à un autre.
+      if(String(ins.error.message||'').toLowerCase().indexOf('boutiques_code_key')!==-1){
+        var _aNous=null;
+        try{if(user)_aNous=await supa.from('boutiques').select('id').eq('owner_id',user.id).eq('code',DB.cfg.code).limit(1);}catch(e){}
+        if(!(_aNous&&!_aNous.error&&_aNous.data&&_aNous.data.length))DB.cfg.code=genCode();
+        continue;
+      }
       throw ins.error;
     }
     // ⚠️ 24.04 — TROIS CONFLITS DE VERSION D'AFFILÉE (quelques ventes rapides :
@@ -27897,6 +27919,10 @@ function photoCatalogue(nom){
 //  (le bouton d'une bombe qui pulvérise : « Insecticide » seul, 6 articles en
 //  base ; Rambo, Raid, Baygon gardent leur photo, l'expression la plus longue
 //  gagne). ⚠️ Refusés : clé USB (SanDisk encore), gin (étiquettes partout).
+//  24.81 — chocolat en poudre (un bol de cacao), clé USB (une clé sans marque :
+//  le petit emblème du bout repeint en noir), photocopie (une photocopieuse
+//  rognée au-dessus de son logo). ⚠️ Toujours refusés : préservatif (paquets
+//  de marque), énergisant et gin (étiquettes).
 // ══════════════════════════════════════════════════════════════════
 var _PHOTOS_OFF_BASE='/photos-off/';
 var _PHOTOS_OFF=[["arachides-grillees-mafor","arachide grillee|arachides grillees|arachide mafor|mafor","6780201501301"],["biere-beaufort-65cl","beaufor|beaufort|biere beaufort|bofort","9501100003072"],["biere-k44-33cl","biere k44|k 44|k44|ka44","6176000000990"],["biere-kadji-33cl","biere kadji|biere kadji 33 cl|kadji|kadji beer|kadji 33","6176000001072"],["biere-mutzig-65cl","biere mutzig|moutzig|mutzig|mutzik","6176000000136"],["biscuits-biskrem","biscrem|biscuit biskrem|biscuits biskrem|biskream|biskrem","8690504114154"],["biscuits-parle-g","biscuit parle g|biscuits parle g|parle|parle g|parleg","8901719101014"],["boisson-predator","boisson predator|predator","5061013962506"],["bournvita","bonvita|borvita|bourn vita|bournvita","7622201679187"],["cerelac-250g","bouillie bebe|cerelac|cerelak|serelac","6221007032540"],["chips-de-plantain-200g","chips de plantain|chips plantain|croustille|ships plantain","6177000003790"],["coca-cola-1l","coca|coca cola|cocacola|coka|coke","5449000054227"],["couches-pampers","couches pampers|pamper|pampers|panpers","8700216664448"],["dentifrice-colgate","colgat|colgate|dentifrice colgate|dentifrice colgate 75 ml|kolgate","6920354812521"],["dentifrice-signal","dentifrice signal|signal|signale","6221048407796"],["deodorant-rexona","deodorant rexona|rexona|rexonna","8714100019733"],["djino-orange","dino|djino|djinot|jino","9501100006608"],["eau-supermont-0-5l","eau supermont 0 5 l|supermont 0 5 l|supermont 50cl|supermont petit","0853148003019"],["eau-supermont-1-5l","eau supermont|eau supermont 1 5 l|super mont|supermon|supermont|supermont 1 5 l","0853148003002"],["eau-tangui","eau tangui|tangui","6174000003010"],["eau-vitale","eau vitale|vital|vitale","9501100000958"],["fanta-orange-33cl","fanta|fanta orange|fenta","5449000011527"],["gin-gordons-1l","gin gordon|gordon|gordons","5000289925433"],["guinness-65cl","biere guinness|ginness|guiness|guinnes|guinness|guness","5000213013007"],["heineken-33cl","heineken|heineken 33 cl","87120158"],["huile-diamaor-1l","diamaor|diamaor 1 l|diamaore|diamor|huile coton|huile diamaor|huile diamaor 1 l","6171003000008"],["huile-mayor-1l","huile mayor|huile mayor 1 l|huile palme raffinee|l huile mayor 1l|maior|mayor|mayor 1 l|mayor 1l|mayore|uile mayor","6171100000017"],["indomie-poulet-70g","endomie|indomi|indomie|indomie poulet|indomy","0089686130010"],["insecticide-baygon","baigon|baygon|begon|insecticide baygon","6001298899752"],["jus-chivita-1l","chivita|chivitta|jus chivita","6151100050014"],["lait-bebe-nan-400g","lait nan|nan|nan optipro|lait bebe nan","7613035502727"],["lait-bonnet-rouge-boite","bonet rouge|bonnet rouge|lait bonnet rouge","8716200674904"],["lait-cowbell-sachet","cow bell|cowbell|kobel|lait cowbell","6008155009330"],["lait-dano-poudre-400g","danno|dano|lait dano","6044000141053"],["lait-gloria-410g","glori|gloria|lait evapore|lait gloria|lait non sucre","6033000082107"],["lait-nido-sachet","lait nido|nedo|nidaux|nido","6171100031325"],["lait-peak-boite","lait peak|peack|peak|pik","8716200449250"],["lait-three-crowns-boite","3 crowns|lait three crowns|three crowns|tri crown","04443544"],["maggi-crevette","bouillon maggi crevette|maggi crevette|maggie crevette|magi crevette","6181002001265"],["malta-guinness","malta|malta guiness|malta guinness|maltina","5000213021828"],["mambo-25g","chococam|chocolat mambo|mambo|manbo","6171100013819"],["margarine-blue-band-450g","beurre|blu band|blue band|blueband|margarin|margarine blue band","6034000482072"],["mayonnaise-calve-450ml","calve|mayo|mayonaise|mayonnaise|mayonnaise calve|mayonnez","6181001998061"],["milo-400g","milau|milo|mylo","6033000089199"],["nescafe-classic","cafe soluble|nes cafe|nescaf|nescafe","6111018903161"],["nivea-creme-150ml","creme nivea|nivea|niveya","4005800001192"],["orangina-1l","orangena|orangina|oranjina","8435185961914"],["ovaltine-800g","olvatine|ovaltin|ovaltine|ovomaltine","7612100062760"],["pastis-51-70cl","pasti|pastis|pastis 51","3047100000247"],["piles-duracell-aa","duracel|duracell|durasel|pile duracell|piles duracell","5000394176027"],["poivre-blanc-de-penja-250g","blanc de penja|pepper|poivr|poivre blanc|poivre blanc de penja|poivre penja|pwavre","6177000014277"],["pringles-original-165g","chips pringles|pringels|pringle|pringles","5053990127726"],["quaker-white-oats-500g","kwaker|oats|quacker|quaker|quaker flocons d avoine","5000108478119"],["reaktor","jus reaktor|reaktor","0853148003835"],["riz-bijou","riz bijou","6033000382498"],["sardines-omega-125g","du maroc omega|sardine du maroc omega|sardine maroc|sardine omega|sardines du maroc|sardinne","6111255761494"],["sardines-titus-125g","sardine titus|sardines titus|sardinne|titus|tutus","6111239500026"],["savon-protex","protek|protex|protexe|savon protex","8718951697980"],["semoule-de-mais","polenta|semoul mais|semoule de mais","7611631143078"],["serviettes-always","always|alwayz|olways|serviette always|serviettes always","8006540822340"],["smirnoff-ice-275ml","ice|smirnof|smirnoff|smirnoff ice","5410316992060"],["spaghetti-golden-penny-500g","golden penny spaghetti|goldenpenny spaghetti|spaghetti golden penny","6156000032207"],["sprite-1l","spraite|sprit|sprite","5449000006295"],["sucre-dangote-500g","dangote sugar|sucre dangote","6156000061016"],["tartina","chococam|tartina|tartinat|tartine","6171100014526"],["the-lipton-yellow-label","lipeton|lipton|lipton en boite|the lipton|yellow label","6221048700705"],["tomate-tasty-tom","tasti tom|tasty tom|tasty tome|tomate concentree|tomate concentree tasty tom|tomate tasty tom","6033000300140"],["top-ananas-1l","top ananas|top ananas 1l","6174000001573"],["top-pamplemousse-1l","top pamplemousse","6174000001566"],["vache-qui-rit","la vache qui rit|vache qui rit|vachkiri","3073781175011"],["vaseline-100ml","vaseline|vaselinne|vasline|vazeline","6001085120946"],["vimto-33cl","jus vimto|vimto|vimtoh|vinto","5010438007187"],["whisky-jameson","jameson|jamesson|whisky jameson|wisky","5011007003227"],["whisky-johnnie-walker-red-75cl","johnnie walker|johnnie walker red|johny walker|red label|whisky johnnie walker red|wisky","5000267014005"],["yaourt-dolait","dolait|yaourt dolait","6500220585430"],
@@ -28039,6 +28065,9 @@ var _PHOTOS_OFF=[["arachides-grillees-mafor","arachide grillee|arachides grillee
   ["commun-foulard","foulard|foulards|foulard de tete|mouchoir de tete","wikimedia"],
   ["commun-carte-memoire","carte memoire|carte micro sd|micro sd|carte sd|cartes memoire","wikimedia"],
   ["commun-insecticide","insecticide|bombe insecticide|insecticide spray|aerosol insecticide","wikimedia"],
+  ["commun-chocolat-poudre","chocolat en poudre|chocolat en poudre sachet|cacao en poudre|poudre de cacao","wikimedia"],
+  ["commun-cle-usb","cle usb|cles usb|flash disque|flash disk","wikimedia"],
+  ["commun-photocopie","photocopie|photocopies|photocopieuse","wikimedia"],
   ["commun-credit","credit|credit tel|credit telephone|recharge|unites","wikimedia"],
   ["commun-lait","lait|lait en poudre|lait poudre","wikimedia"],
   ["commun-yaourt","yaourt|yaourt nature|yaourts|yogourt","wikimedia"],
@@ -41921,7 +41950,27 @@ function sauverEtEnvoyerVite(){
 save=function(skipNotif){DB=migrateDBData(DB);persistDB();if(!skipNotif)checkNotifications(true);if(typeof updateNotifBadge==='function')updateNotifBadge();};
 // S2 : marquer l'heure de la dernière sauvegarde RÉUSSIE (sans relancer de sync)
 var _syncToSupaBase=syncToSupa;
-syncToSupa=async function(){
+// ⚠️⚠️ 24.82 — UN SEUL ENVOI À LA FOIS. Rien n'empêchait deux envois de
+// partir ensemble, et la fin de la création d'une boutique en lance
+// plusieurs (la sauvegarde à 800 ms, la fin du démarrage, le retour du
+// réseau…). Pour une boutique NEUVE, chacun voyait « pas encore au serveur »
+// et la créait : c'est ainsi que « Teko » a eu dix boutiques en douze
+// secondes (t386). Désormais un envoi demandé pendant un autre ne part pas
+// en parallèle : il est noté, et un seul envoi repart juste après — avec
+// les dernières ventes, rien n'est perdu.
+var _syncEnVol=null,_syncARelancer=false;
+syncToSupa=function(){
+  if(_syncEnVol){_syncARelancer=true;return _syncEnVol;}
+  _syncEnVol=(async function(){
+    try{
+      var r;
+      do{_syncARelancer=false;r=await _syncToSupaUne();}while(_syncARelancer&&r===true);
+      return r;
+    }finally{_syncEnVol=null;}
+  })();
+  return _syncEnVol;
+};
+async function _syncToSupaUne(){
   var r=await _syncToSupaBase.apply(this,arguments);
   if(r===true){_offlinePending=false;_offlineToastShown=false;_syncRefusEcrasement=0;}
   if(r===true&&DB&&DB.cfg){
