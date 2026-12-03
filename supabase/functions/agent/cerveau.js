@@ -71,7 +71,7 @@ export function reglages(db) {
     // la pub »). Un code À PART, tiré au hasard par l'app — JAMAIS le code
     // boutique ni cfg.parrainCode (qui en contient les 5 premiers chiffres) :
     // le reçu part chez tous les clients, et le code boutique ouvre la porte.
-    invite: /^[A-Z0-9]{5,10}$/.test(String(a.invite || '')) && !/^PR/.test(String(a.invite)) ? String(a.invite) : null,
+    invite: (() => { const x = String((db && db.cfg && db.cfg.invite) || a.invite || ''); return /^[A-Z0-9]{5,10}$/.test(x) && !/^PR/.test(x) ? x : null; })(),   // l'app range le code dans cfg.invite (24.84)
   };
 }
 // Le plus bas que la boutique accepte, en francs entiers. Jamais sous le prix

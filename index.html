@@ -8306,7 +8306,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.83'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.84'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -35914,23 +35914,37 @@ function demanderResetSupport(){
     :('Hello MyBoutiQ support. I request server PIN reset.\n\nPhone: '+tel+'\nStore code: '+lb+'\nRef: '+ref);
   window.open('https://wa.me/'+SUPPORT_TEL+'?text='+encodeURIComponent(msg),'_blank');
 }
-function getParrainCode(){
+// ⚠️ 24.84 — LE PARRAINAGE NE DONNE PLUS LE CODE DE LA BOUTIQUE.
+// Le message partagé disait « Mon code boutique : 64972 08757 » en entier, et
+// le « code parrain » PR-XXX-xxxxx en recopiait les 5 premiers caractères.
+// Or le code boutique est la moitié de la clé (l'autre est le PIN) : on ne
+// l'envoie pas à des inconnus. Le code d'invitation est maintenant TIRÉ AU
+// HASARD, sans aucun lien avec le code boutique : 6 lettres/chiffres sans
+// les confusions (0/O, 1/I). Le même sert au reçu de MyVendeur
+// (supabase/functions/agent/cerveau.js lit cfg.invite).
+var _INVITE_OK=/^[A-HJ-NP-Z2-9]{6}$/;
+function getInviteCode(){
   if(!DB||!DB.cfg)return '';
-  if(!DB.cfg.parrainCode){
-    var c=(DB.cfg.code||'').replace(/\s+/g,'');
-    var p=(DB.cfg.nom||'BOUTIQUE').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3);
-    DB.cfg.parrainCode='PR-'+p+'-'+c.slice(0,5);
+  if(!_INVITE_OK.test(String(DB.cfg.invite||''))){
+    var A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',c='',r=null;
+    try{r=new Uint8Array(6);crypto.getRandomValues(r);}catch(e){r=null;}
+    for(var i=0;i<6;i++)c+=A.charAt((r?r[i]:Math.floor(Math.random()*256))%A.length);
+    if(c.indexOf('PR')===0)c='K'+c.slice(1);     // jamais confondu avec un ancien PR-…
+    DB.cfg.invite=c;
     save();
   }
-  return DB.cfg.parrainCode;
+  return DB.cfg.invite;
+}
+function getParrainCode(){return getInviteCode();}
+function messageParrainage(){
+  var c=getInviteCode(),lien='https://myboutiq.online/?site&p='+c,nom=(DB.cfg.nom||'');
+  return lang==='fr'
+    ?('🤝 *MyBoutiQ*\n\nJ\'encaisse avec MyBoutiQ'+(nom?' ('+nom+')':'')+' : la caisse, le stock, les crédits, sur le téléphone.\nInstalle-la avec mon lien : '+lien+'\nMon code d\'invitation : *'+c+'*')
+    :('🤝 *MyBoutiQ*\n\nI run my shop with MyBoutiQ'+(nom?' ('+nom+')':'')+': till, stock and credit on the phone.\nInstall it with my link: '+lien+'\nMy invitation code: *'+c+'*');
 }
 function ouvrirParrainage(){
-  var pcode=getParrainCode();
-  if(!pcode){showToast(lang==='fr'?'⚠️ Ouvre ta boutique patron d\'abord':'⚠️ Open your owner store first');return;}
-  var msg=lang==='fr'
-    ?('🤝 *Parrainage MyBoutiQ*\n\nMa boutique: '+(DB.cfg.nom||'')+'\nMon code boutique: '+(DB.cfg.code||'')+'\nMon code parrain: *'+pcode+'*\n\nInstalle MyBoutiQ et donne ce code au support pour activer ton bonus.')
-    :('🤝 *MyBoutiQ referral*\n\nMy store: '+(DB.cfg.nom||'')+'\nMy store code: '+(DB.cfg.code||'')+'\nMy referral code: *'+pcode+'*\n\nInstall MyBoutiQ and share this code with support to activate your bonus.');
-  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+  if(!getInviteCode()){showToast(lang==='fr'?'⚠️ Ouvre ta boutique patron d\'abord':'⚠️ Open your owner store first');return;}
+  window.open('https://wa.me/?text='+encodeURIComponent(messageParrainage()),'_blank');
   showToast('🤝 '+(lang==='fr'?'Message parrainage prêt':'Referral message ready'));
 }
 // ── MES BOUTIQUES (multi-boutiques pour un même patron, sur le même appareil) ──
@@ -40513,6 +40527,9 @@ function migrateDBData(d){
   // texte, une image trop lourde venue d'un autre téléphone) est retiré.
   try{if(d.cfg.logo!=null&&!logoSur(d.cfg.logo))delete d.cfg.logo;}catch(e){}
   try{(d.articles||[]).forEach(_garnNettoyer);}catch(e){}
+  // 24.84 — l'ancien code parrain recopiait le début du code boutique : il
+  // disparaît ; un code d'invitation abîmé aussi (il sera retiré au hasard).
+  try{delete d.cfg.parrainCode;if(d.cfg.invite!=null&&!/^[A-HJ-NP-Z2-9]{6}$/.test(String(d.cfg.invite)))delete d.cfg.invite;}catch(e){}
   // ⚠️ 24.68 — LES NOMS ÉCORCHÉS PAR LE CATALOGUE PHOTO SONT RÉPARÉS.
   // Le patron, le 30/11/2026, capture à l'appui : sa tuile disait « Pain Pain »,
   // et sa voisine « Pain mie ». Le catalogue collait la famille devant une
