@@ -79,5 +79,33 @@ await appel({ ...P, action: 'traiter', id: '22222222-2222-2222-2222-222222222222
 await appel({ ...P, action: 'traiter', id: '11111111-1111-1111-1111-111111111111' });
 t(BASE.agent_propositions[0].statut === 'appliquee' && BASE.agent_propositions[1].statut === 'en_attente', '⚠️ traiter : on ne touche jamais la proposition d\'une autre boutique');
 t(!BASE.journal.some(x => x.table === 'boutiques' && (x.update || x.upsert)), '⚠️ le serveur n\'écrit JAMAIS dans les données de la boutique');
+
+// ── WhatsApp, de bout en bout dans index.ts (04/12/2026) ──
+const graphe = [];
+globalThis.fetch = async (u, o) => { graphe.push({ u: String(u), o }); return new Response('{}', { status: 200 }); };
+const get = async (q) => { const r = await handler(new Request('https://x/agent?' + q, { method: 'GET' })); return { s: r.status, t: await r.text() }; };
+t((await get('hub.mode=subscribe&hub.verify_token=JV&hub.challenge=42')).s === 403, 'GET sans jeton de vérification posé : refusé');
+env.WA_JETON_VERIF = 'JV';
+const g = await get('hub.mode=subscribe&hub.verify_token=JV&hub.challenge=42');
+t(g.s === 200 && g.t === '42' && (await get('hub.mode=subscribe&hub.verify_token=X&hub.challenge=42')).s === 403, 'GET de Meta : le bon jeton rend le défi, un faux est refusé');
+const wa = { object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: 'PN1' }, contacts: [{ wa_id: '237677111111', profile: { name: 'Awa' } }], messages: [{ from: '237677111111', id: 'wamid.A', timestamp: '1', type: 'text', text: { body: 'la robe ?' } }] } }] }] };
+const brut = JSON.stringify(wa);
+const signer = async (c, s) => { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(s), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return 'sha256=' + Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(c)))).map(b => b.toString(16).padStart(2, '0')).join(''); };
+const post = async (sig) => { const r = await handler(new Request('https://x/agent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-hub-signature-256': sig }, body: brut })); return r.status; };
+t(await post(await signer(brut, 'SA')) === 401, '⚠️ secret de l\'app Meta pas posé : tout message est refusé');
+env.WA_SECRET_APP = 'SA';
+t(await post(await signer(brut, 'AUTRE')) === 401 && graphe.length === 0, '⚠️ mauvaise signature : refusé, rien n\'est envoyé');
+BASE.agent_numeros.push({ phone_number_id: 'PN1', role: 'boutique', code: 'CHIC 0001', jeton: 'JET-B', actif: true });
+BASE.agent_reglages.push({ id: 1, plafond_jour: 300, images_jour: 60, offertes_mois: 1000, payant_des: null });
+BASE.agent_boutiques.push({ code: 'CHIC 0001', actif: true, recharge: 0 });
+globalThis.__claude.reponse = () => ({ content: [{ type: 'text', text: 'La robe pagne est à 8 000 F 😊' }], stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 20 } });
+const nAvant = comptes.length;
+t(await post(await signer(brut, 'SA')) === 200, 'bonne signature : 200 pour Meta');
+const envoi = graphe.find(x => /\/PN1\/messages$/.test(x.u));
+t(!!envoi && envoi.o.headers.Authorization === 'Bearer JET-B' && JSON.parse(envoi.o.body).to === '237677111111' && JSON.parse(envoi.o.body).text.body.includes('8 000'), 'la réponse de MyVendeur part chez Meta, depuis le numéro PN1 de la boutique, avec son jeton');
+t(BASE.agent_conversations.some(x => x.code === 'CHIC 0001' && x.tel === '237677111111' && x.canal === 'client') && comptes.length === nAvant + 1, 'la conversation du client est gardée, l\'usage compté');
+const n2 = graphe.length;
+await post(await signer(brut, 'SA'));
+t(graphe.length === n2, 'Meta renvoie le même message : aucune deuxième réponse');
 console.log(ko ? 'ÉCHECS ' + ko : 'agent serveur : ' + ok + ' vérifications');
 process.exit(ko ? 1 : 0);
