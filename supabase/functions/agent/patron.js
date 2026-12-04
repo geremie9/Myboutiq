@@ -80,7 +80,8 @@ export function executerPatron(nom, entree, { db, maintenant, fuseau }) {
   if (nom === 'ventes_du_jour') {
     if (!f.aujourdhui) return { ok: true, contenu: f.texte };
     const m = r.modes || {};
-    return avec({ ventes: r.ventes.n, total: francs(r.ventes.total), especes: francs(m.especes), orange_money: francs(m.orange), mtn_momo: francs(m.mtn), credit: francs(m.credit), depenses: francs(r.depenses) });
+    const mv = r.myvendeur && Number(r.myvendeur.n) > 0 ? { myvendeur_7_jours: { commandes: Number(r.myvendeur.n), total: francs(r.myvendeur.total) } } : {};
+    return avec({ ventes: r.ventes.n, total: francs(r.ventes.total), especes: francs(m.especes), orange_money: francs(m.orange), mtn_momo: francs(m.mtn), credit: francs(m.credit), depenses: francs(r.depenses), ...mv });
   }
   if (nom === 'caisse_du_jour') {
     if (!f.aujourdhui) return { ok: true, contenu: f.texte };

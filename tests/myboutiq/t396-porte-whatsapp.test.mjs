@@ -1,4 +1,4 @@
-// t394 — LA PORTE WHATSAPP (04/12/2026, « go pour tout »), prête pour
+// t396 — LA PORTE WHATSAPP (04/12/2026, « go pour tout »), prête pour
 // l'accès Meta. De faux messages au format exact de l'API Cloud de Meta,
 // le VRAI cerveau (cerveau.js), le vrai assistant du patron (patron.js) et
 // un faux Claude. On vérifie ce qui protège le commerçant : la signature de
@@ -12,7 +12,7 @@ import { signatureValide, verifierAbonnement, lireWebhook, traiter, messageTexte
 import { repondre } from '../../supabase/functions/agent/cerveau.js';
 import { repondrePatron } from '../../supabase/functions/agent/patron.js';
 import { politique } from '../../supabase/functions/agent/recharge.js';
-const { t, fin } = compteur('t394');
+const { t, fin } = compteur('t396');
 const J = (x) => JSON.stringify(x);
 
 // ── Un message au format de Meta ──

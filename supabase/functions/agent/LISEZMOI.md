@@ -48,6 +48,12 @@ Le reçu signé porte une ligne d'invitation : « 🤖 Toi aussi, un vendeur Wha
 - Photos des clients : 3 au plus. ⚠️ Une capture de paiement n'est jamais un paiement : aucun outil ne marque « payé », seul l'opérateur (CamPay ou CinetPay) le fera côté serveur.
 - Pas encore fait : l'outil de rendez-vous (mission « rdv ») ; les relances et promos (modèles de messages Meta) ; les images au banc de vraies questions (attendre de vraies photos).
 
+## Perçu comme un vendeur qui rapporte (24.93, le patron : « go 1, 2 et 3 »)
+
+- **Régler mon vendeur** (Réglages, et « ⚙️ Régler » dans l'essai) : prénom, tu/vous, remise maximale montrée sur un vrai article, livraison (quartiers et prix, dictable), moyens de paiement cochés, horaires, missions avec leur coût en réponses. Rangé dans `cfg.agent` (`livraison`, `paiement[]`, `horaires`, `infos`…) ; `infosBoutique()` (cerveau.js) les recolle en un texte pour le vendeur. Un moyen de paiement inconnu est ignoré.
+- **Le bilan en francs** : une commande WhatsApp préparée par la caisse marque sa livraison `c.agt=1` (avec `maj`, la fusion des livraisons garde la plus récente). `agtBilan(7)` → bandeau « Cette semaine, MyVendeur t'a fait vendre … » dans Commandes WhatsApp, ligne « 🤖 Dont vendu par MyVendeur » dans Rapports, `DB.resume.myvendeur` pour l'assistant du patron (`ventes_du_jour`). Une vente annulée ne compte plus.
+- **Le téléphone du patron sonne** : `whatsapp.js` appelle `S.alerter` après chaque proposition (`commande`, `main`) ; `index.ts` appelle l'action `alerte` de la fonction `notifier` avec le secret de tournée. Une sonnerie par commande (clé `agt:CODE:id`), 40 par boutique et par jour, téléphones du compte propriétaire seulement. Toucher la notification ouvre `/index.html?cmdwa` (ou, app ouverte, le service worker lui passe le lien) : la feuille des commandes s'ouvre. Une panne du push ne bloque jamais la commande.
+
 ## Reste à faire (décisions du patron d'abord)
 
 1. `index.ts` : l'authentification (compte du patron ou PIN), le quota par boutique, une table de conversations (RLS fermée, accès seulement par RPC, puis `revoke … from anon, authenticated`).

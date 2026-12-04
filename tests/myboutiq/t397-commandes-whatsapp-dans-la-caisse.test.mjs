@@ -1,4 +1,4 @@
-// t395 — LES COMMANDES DE MYVENDEUR DANS LA CAISSE (24.90, « go pour tout »).
+// t397 — LES COMMANDES DE MYVENDEUR DANS LA CAISSE (24.90, « go pour tout »).
 // Un client commande sur WhatsApp ; le serveur PROPOSE (faux serveur ici,
 // dans la page). On vérifie : la pastille « 💬 » n'apparaît que si
 // MyVendeur est allumé ; « Préparer » remplit le panier AU PRIX NÉGOCIÉ et
@@ -8,7 +8,7 @@
 // serveur est échappé.
 import { chromium, serveur, compteur } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse, stock } from './caisse.mjs';
-const { t, fin } = compteur('t395');
+const { t, fin } = compteur('t397');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 const { p, errs } = await ouvrirCaisse(b, port, nouvelleBoutique());

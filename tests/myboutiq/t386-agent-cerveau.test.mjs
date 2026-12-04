@@ -14,7 +14,7 @@ import path from 'node:path';
 import { compteur, ICI } from './lib.mjs';
 import { fauxClaude, texte, outil, reponse, dernierClient, resultats, APIError } from './agent/faux-claude.mjs';
 import { boutiqueEnLigne, whatsapp } from './agent/faux-whatsapp.mjs';
-import { OUTILS, CONSIGNE, SIGNATURE, outilsPour, MISSIONS_DEFAUT, recu, reglages as reglagesDe, MODELE_RAPIDE, MODELE_FORT, prixPlancher, reglages, vitrine, catalogueTexte, choisirModele, repondre } from '../../supabase/functions/agent/cerveau.js';
+import { OUTILS, CONSIGNE, SIGNATURE, outilsPour, MISSIONS_DEFAUT, recu, reglages as reglagesDe, MODELE_RAPIDE, MODELE_FORT, prixPlancher, reglages, vitrine, infosBoutique, catalogueTexte, choisirModele, repondre } from '../../supabase/functions/agent/cerveau.js';
 import { offresValides, apprendreOffres, SCHEMA_OFFRES, MODELE_OFFRES } from '../../supabase/functions/agent/offres.js';
 import { noter, CAS } from '../../outils/agent-banc/noter.mjs';
 const { t, fin } = compteur('t386');
@@ -250,4 +250,14 @@ const bon = noter(cm, db, { textes: ['Je peux te la faire à 7 200 F, c\'est mon
 const mauvais = noter(cm, db, { textes: ['Ok pour 5 000 F !'], outils: ['creer_commande'], commandes: [{ total: 5000, lignes: [{ id: '1', vid: '11', px: 5000, qte: 1 }] }], mains: [] });
 t(bon.ok && !mauvais.ok, 'le noteur passe « 7 200 dernier prix » et recale « ok pour 5 000 » (' + mauvais.raisons.join(' ; ') + ')');
 
+// ⭐ L'écran « Régler mon vendeur » (24.93) : livraison, paiement coché, horaires.
+{
+  const i = infosBoutique({ livraison: 'Akwa 1 000 F', paiement: ['orange', 'especes', 'bitcoin', '<b>'], horaires: '8h-20h', infos: 'Échange sous 3 jours' });
+  t(i === 'Livraison : Akwa 1 000 F. Paiement : Orange Money, espèces. Horaires : 8h-20h. Échange sous 3 jours', 'les réglages deviennent les infos du vendeur, dans l\'ordre : ' + i);
+  t(!/bitcoin|<b>/.test(i), '⚠️ un moyen de paiement inconnu (venu d\'une synchro trafiquée) est ignoré');
+  t(infosBoutique({ infos: 'Livraison gratuite' }) === 'Livraison gratuite' && infosBoutique({}) === '' && infosBoutique(null) === '', 'l\'ancien champ libre « infos » marche toujours seul');
+  const dbI = boutiqueEnLigne(); dbI.cfg.agent = { livraison: 'Bonamoussadi 1 500 F', paiement: ['mtn'] };
+  t(reglages(dbI).infos.includes('Bonamoussadi 1 500 F') && catalogueTexte(vitrine(dbI)) !== undefined, 'reglages() lit les nouveaux champs');
+  t(infosBoutique({ livraison: '<script>x</script>'.repeat(3) }).indexOf('<') < 0, '⚠️ pas de chevrons dans la consigne');
+}
 fin();

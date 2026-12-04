@@ -5811,6 +5811,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
       <div class="sttit" id="lbl-assist">🤖 Assistance</div>
       <div class="stcd">
         <div class="stit2 agt-entree" style="display:none" onclick="ouvrirEssaiVendeur()"><div class="stico" style="background:#DCFCE7">🤖</div><div class="stii"><div class="stitl">Mon vendeur WhatsApp</div><div class="stisub">Essaie-le avec tes prix</div></div><span class="starr">›</span></div>
+        <div class="stit2 agt-entree" style="display:none" onclick="ouvrirReglagesVendeur()"><div class="stico" style="background:#DCFCE7">⚙️</div><div class="stii"><div class="stitl">Régler mon vendeur</div><div class="stisub">Remise, livraison, paiement</div></div><span class="starr">›</span></div>
         <div class="stit2" onclick="goScreen('s-assist');initAssistance()"><div class="stico" style="background:#E3F2FD">🤖</div><div class="stii"><div class="stitl" id="st-assist">Aide & Support</div><div class="stisub" id="st-assist-s">FAQ, chat, vocal</div></div><span class="starr">›</span></div>
       </div>
     </div>
@@ -7398,7 +7399,8 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
 <div class="ov" id="ov-agt-cmds" onclick="closeOv(event,'ov-agt-cmds')">
   <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
     <div class="shhdr"><div class="shtit">💬 <span id="agc-tit">Commandes WhatsApp</span></div><button class="bcl" onclick="closeSheet('ov-agt-cmds')">✕</button></div>
-    <div style="padding:6px 15px 18px;overflow-y:auto;max-height:78vh" id="agc-liste"></div>
+    <div id="agc-bilan"></div>
+    <div style="padding:6px 15px 18px;overflow-y:auto;max-height:72vh" id="agc-liste"></div>
   </div>
 </div>
 <style>
@@ -7411,6 +7413,34 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
 .agc-b .bnxt{margin:0;flex:1}
 .agc-b .eg-btn2{flex:none;margin:0}
 </style>
+<!-- ⭐ 24.93 — MYVENDEUR : régler son vendeur (prénom, remise, livraison, paiement, missions) -->
+<div class="ov" id="ov-agt-regl" onclick="closeOv(event,'ov-agt-regl')">
+  <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
+    <div class="shhdr"><div class="shtit">⚙️ <span id="agr-tit">Régler mon vendeur</span></div><button class="bcl" onclick="closeSheet('ov-agt-regl')">✕</button></div>
+    <div class="pstps" style="overflow-y:auto;max-height:80vh">
+      <div class="pig"><label class="pl" id="agr-l-prenom">Son prénom (facultatif)</label><input class="pi sm" type="text" id="agr-prenom" maxlength="20" placeholder="ex : Grâce"></div>
+      <div class="pig"><label class="pl" id="agr-l-ton">Il parle aux clients</label><div class="agr-ch" id="agr-ton"></div></div>
+      <div class="pig"><label class="pl" id="agr-l-remise">Il peut baisser le prix jusqu'à</label><div class="agr-ch" id="agr-remise"></div><div class="agr-ex" id="agr-remise-ex"></div></div>
+      <div class="pig"><label class="pl" id="agr-l-liv">🛵 Livraison : quartiers et prix</label><div style="position:relative"><textarea class="pi sm" id="agr-liv" maxlength="300" rows="2" placeholder="ex : Akwa 1 000 F, Bonamoussadi 1 500 F. Pas de livraison le dimanche." style="padding-right:52px;resize:vertical"></textarea><button type="button" id="mic-agrliv" onclick="dicterDans('agr-liv','mic-agrliv')" aria-label="Dicter" style="position:absolute;right:6px;top:8px;width:40px;height:40px;border:none;border-radius:12px;background:var(--P);color:#fff;font-size:18px;cursor:pointer">🎤</button></div></div>
+      <div class="pig"><label class="pl" id="agr-l-pay">💰 Le client peut payer par</label><div class="agr-ch" id="agr-pay"></div></div>
+      <div class="pig"><label class="pl" id="agr-l-hor">🕘 Horaires</label><input class="pi sm" type="text" id="agr-hor" maxlength="120" placeholder="ex : 8 h – 20 h, fermé le dimanche"></div>
+      <div class="pig"><label class="pl" id="agr-l-mis">Son travail</label><div class="agr-ch agr-mis" id="agr-mis"></div><div class="agr-ex" id="agr-mis-ex"></div></div>
+      <div class="pig"><label class="pl" id="agr-l-infos">Autre chose à savoir (facultatif)</label><textarea class="pi sm" id="agr-infos" maxlength="600" rows="2" placeholder="ex : retouches gratuites, échange sous 3 jours avec le ticket" style="resize:vertical"></textarea></div>
+      <button class="bnxt" onclick="agtReglagesEnregistrer()">✅ <span id="agr-ok">Enregistrer</span></button>
+      <button class="eg-btn2" style="margin-top:8px" onclick="agtReglagesEnregistrer(true)">🤖 <span id="agr-essai">Enregistrer et l'essayer</span></button>
+    </div>
+  </div>
+</div>
+<style>
+.agr-ch{display:flex;flex-wrap:wrap;gap:7px}
+.agr-ch button{border:1.5px solid #D1D5DB;background:var(--W,#fff);color:var(--T,#111);border-radius:999px;padding:8px 13px;font-weight:800;font-size:13.5px;font-family:inherit;cursor:pointer}
+.agr-ch button.on{border-color:#16A34A;background:#DCFCE7;color:#14532D}
+.agr-ch button[disabled]{opacity:.45;cursor:default}
+.agr-ch button small{font-weight:700;opacity:.75;margin-left:4px}
+.agr-ex{font-size:12.5px;color:var(--M);font-weight:600;margin-top:6px;line-height:1.4}
+.agc-bil{margin:2px 15px 4px;padding:10px 12px;border-radius:14px;background:#DCFCE7;color:#14532D;font-weight:800;font-size:14px;line-height:1.35}
+.agc-bil b{font-size:18px}
+</style>
 <!-- ⭐ 24.89 — MYVENDEUR : le patron joue au client -->
 <div class="ov" id="ov-agt-essai" onclick="closeOv(event,'ov-agt-essai')">
   <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
@@ -7421,7 +7451,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
         <input class="sinp" id="age-txt" maxlength="500" placeholder="ex : c'est combien la robe rouge ?" style="flex:1;min-width:0" onkeydown="if(event.key==='Enter')agtEssaiEnvoyer()">
         <button class="bnxt" style="width:auto;padding:0 16px;margin:0" onclick="agtEssaiEnvoyer()" aria-label="Envoyer">➤</button>
       </div>
-      <button class="eg-btn2" style="margin-top:8px" onclick="agtEssaiRecommencer()" id="age-rec">↺ Recommencer</button>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="eg-btn2" style="margin:0;flex:1" onclick="agtEssaiRecommencer()" id="age-rec">↺ Recommencer</button><button class="eg-btn2" style="margin:0;flex:1" onclick="closeSheet('ov-agt-essai');ouvrirReglagesVendeur()" id="age-regl">⚙️ Régler</button></div>
       <div id="age-msg" style="margin-top:8px;font-size:11px;font-weight:600;color:var(--M)"></div>
     </div>
   </div>
@@ -8509,7 +8539,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.92'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.93'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -32008,6 +32038,7 @@ function _agtLigneTxt(l){
 }
 function agtRendreCommandes(){
   var fr=(lang==='fr'),z=document.getElementById('agc-liste');if(!z)return;
+  try{var zb=document.getElementById('agc-bilan');if(zb)zb.innerHTML=_agtBilanHtml();}catch(e){}
   if(!_agtProps.length){z.innerHTML='<div style="padding:22px 4px;text-align:center;color:var(--M);font-weight:700">'+(fr?'Aucune commande WhatsApp en attente.':'No WhatsApp order waiting.')+'</div>';return;}
   z.innerHTML=_agtProps.map(function(p){
     var d=p.data||{},id=String(p.id).replace(/[^0-9a-f-]/g,'');
@@ -32067,8 +32098,137 @@ function agtPreparer(id){
 }
 async function agtValiderLivraison(){
   var c=await validerLivraison();
+  // ⭐ 24.93 — la commande porte la marque de MyVendeur (c.agt) : c'est ce qui
+  // fait « Cette semaine, MyVendeur t'a fait vendre 87 000 F ». Marquée sur
+  // la LIVRAISON (fusion : la plus récemment touchée gagne, maj ci-dessous),
+  // jamais sur la vente, que la fusion ne réécrit pas.
+  if(c&&_agtPropEnCours){c.agt=1;c.maj=Date.now();try{save();}catch(e){}}
   if(c&&_agtPropEnCours){var id=_agtPropEnCours;_agtPropEnCours=null;await agtTraiter(id,'appliquee');}
 }
+
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 24.93 — CE QUE MYVENDEUR A FAIT VENDRE, EN FRANCS (« go 1, 2 et 3 »).
+//  Le patron, 04/12/2026 : « qu'est-ce qui manque pour qu'il soit perçu comme
+//  un vendeur bénéfique ? » — un chiffre. Les commandes WhatsApp préparées
+//  par la caisse (livraisons c.agt), dont la vente n'est pas annulée. Le
+//  montant est celui de la VENTE (frais de livraison compris), comme dans
+//  Rapports. Pas de collection nouvelle : rien à fusionner de plus.
+// ══════════════════════════════════════════════════════════════════
+function agtBilan(jours){
+  var r={n:0,total:0},depuis=Date.now()-(Number(jours)||7)*86400e3;
+  _livListe().forEach(function(c){
+    if(!c||!c.agt||c.etat==='annulee'||_livVenteAnnulee(c))return;
+    var t=Date.parse(c.ts||'');if(!(t>=depuis))return;
+    r.n++;r.total+=_livTotal(c);
+  });
+  r.total=Math.round(r.total);
+  return r;
+}
+function _agtBilanHtml(){
+  var fr=(lang==='fr'),b=agtBilan(7);
+  if(!b.n)return '';
+  return '<div class="agc-bil">🤖 '+(fr?'Cette semaine, MyVendeur t\'a fait vendre ':'This week, MyVendeur sold for you ')+'<b>'+fmt(b.total)+'</b>'
+    +' <span style="font-weight:700">('+b.n+' '+(fr?(b.n>1?'commandes':'commande'):(b.n>1?'orders':'order'))+')</span></div>';
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 24.93 — RÉGLER MON VENDEUR. Jusqu'ici cfg.agent n'avait aucun écran :
+//  sans livraison ni paiement donnés, MyVendeur répondait « le commerçant
+//  te dira » à la moitié des questions. Une feuille, des pastilles, des
+//  chiffres ; la remise se montre sur UN VRAI article (« Robe 8 000 F → pas
+//  moins de 7 200 F »). Le serveur relit DB.cfg.agent à chaque message
+//  (cerveau.reglages / infosBoutique) : rien d'autre à brancher.
+//  ⚠️ Rien de ce qui est tapé ici ne passe par innerHTML (valeurs de champs).
+// ══════════════════════════════════════════════════════════════════
+var AGT_PAIEMENTS=[['especes','💵','Espèces','Cash'],['orange','🟠','Orange Money','Orange Money'],['mtn','🟡','MTN MoMo','MTN MoMo'],['moov','🔵','Moov Money','Moov Money'],['livraison','🛵','À la livraison','On delivery']];
+// Ce que chaque mission coûte en réponses de recharge (cerveau.js, COUT).
+var AGT_MISSIONS=[['repondre','💬','Répondre aux clients','Answer customers','1',true],['commandes','🛒','Prendre les commandes','Take orders','1',true],['bilan','📊','Le bilan du soir','Evening report','0',true],
+  ['rdv','📅','Rendez-vous','Appointments','1',false],['relances','🔁','Relancer les clients','Follow-ups','1',false],['promos','📣','Promos','Promotions','5',false]];
+var _agr=null;
+function _agrLire(){
+  var a=(DB&&DB.cfg&&DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
+  var r=Number(a.remiseMax);
+  var mis=Array.isArray(a.missions)?a.missions.filter(function(x){return AGT_MISSIONS.some(function(m){return m[0]===x;});}):[];
+  return {ton:(a.ton==='tu'||a.ton==='vous')?a.ton:'',remiseMax:(isFinite(r)&&r>=0&&r<=50)?r:10,
+    paiement:Array.isArray(a.paiement)?a.paiement.filter(function(k){return AGT_PAIEMENTS.some(function(p){return p[0]===k;});}):[],
+    missions:mis.length?mis:['repondre','commandes','bilan']};
+}
+function ouvrirReglagesVendeur(){
+  if(!agentAllume()){showToast(lang==='fr'?'MyVendeur n\'est pas encore ouvert pour ta boutique.':'MyVendeur is not open for your shop yet.');return;}
+  var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
+  _agr=_agrLire();
+  document.getElementById('agr-prenom').value=String(a.prenom||'');
+  document.getElementById('agr-liv').value=String(a.livraison||'');
+  document.getElementById('agr-hor').value=String(a.horaires||'');
+  document.getElementById('agr-infos').value=String(a.infos||'');
+  _agrRendre();
+  document.getElementById('ov-agt-regl').classList.add('show');
+}
+function _agrBtn(on,attr,html,off){return '<button type="button" class="'+(on?'on':'')+'"'+(off?' disabled':'')+' onclick="'+attr+'">'+html+'</button>';}
+function _agrRendre(){
+  var fr=(lang==='fr'),g=_agr;if(!g)return;
+  document.getElementById('agr-ton').innerHTML=[['',fr?'Comme le client':'Like the customer'],['tu',fr?'Il tutoie':'Casual'],['vous',fr?'Il vouvoie':'Formal']]
+    .map(function(x){return _agrBtn(g.ton===x[0],"_agr.ton='"+x[0]+"';_agrRendre()",x[1]);}).join('');
+  document.getElementById('agr-remise').innerHTML=[0,5,10,15,20].map(function(n){return _agrBtn(g.remiseMax===n,'_agr.remiseMax='+n+';_agrRendre()',n?(n+' %'):(fr?'Pas de remise':'No discount'));}).join('');
+  // L'exemple sur un vrai article de la boutique : un prix se lit avant un mot.
+  var ex=(DB.articles||[]).find(function(p){return p&&!p.supprime&&!p.archive&&(Number(p.px)||0)>=500;});
+  var exz=document.getElementById('agr-remise-ex');
+  if(exz){
+    if(ex){var px=Math.round(Number(ex.px)||0),pl=Math.min(px,Math.max(Math.floor(px*(1-g.remiseMax/100)),Number(ex.pa)>0?Math.round(Number(ex.pa)):0,Number(ex.pxMin)>0?Math.round(Number(ex.pxMin)):0));
+      exz.innerHTML=escH(String(ex.nm||'').slice(0,30))+' '+fmt(px)+' → '+(fr?'jamais moins de ':'never below ')+'<b>'+fmt(pl)+'</b>'+(pl>Math.floor(px*(1-g.remiseMax/100))?(' <span>('+(fr?'ton prix d\'achat':'your cost price')+')</span>'):'');}
+    else exz.textContent='';
+  }
+  document.getElementById('agr-pay').innerHTML=AGT_PAIEMENTS.map(function(p){return _agrBtn(g.paiement.indexOf(p[0])>=0,"_agrBascule('paiement','"+p[0]+"')",p[1]+' '+(fr?p[2]:p[3]));}).join('');
+  document.getElementById('agr-mis').innerHTML=AGT_MISSIONS.map(function(m){
+    var cout=m[4]==='0'?(fr?'gratuit':'free'):(m[4]+(fr?' rép.':' ans.'));
+    return _agrBtn(m[0]==='repondre'||g.missions.indexOf(m[0])>=0,m[5]&&m[0]!=='repondre'?"_agrBascule('missions','"+m[0]+"')":'',m[1]+' '+(fr?m[2]:m[3])+(m[5]?'<small>'+cout+'</small>':'<small>'+(fr?'bientôt':'soon')+'</small>'),!m[5]||m[0]==='repondre');
+  }).join('');
+  var me=document.getElementById('agr-mis-ex');
+  if(me)me.textContent=fr?'Le chiffre = ce que ça prend sur la recharge, par message.':'The number = what it uses from your top-up, per message.';
+}
+function _agrBascule(cle,k){
+  if(!_agr)return;var l=_agr[cle],i=l.indexOf(k);
+  if(i>=0)l.splice(i,1);else l.push(k);
+  _agrRendre();
+}
+function agtReglagesEnregistrer(essayer){
+  if(!_agr||!DB||!DB.cfg)return;
+  var fr=(lang==='fr');
+  function champ(id,n){return String((document.getElementById(id)||{}).value||'').replace(/[<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,n);}
+  var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
+  a.prenom=champ('agr-prenom',20);
+  a.ton=_agr.ton||null;
+  a.remiseMax=_agr.remiseMax;
+  a.livraison=champ('agr-liv',300);
+  a.paiement=_agr.paiement.slice(0,5);
+  a.horaires=champ('agr-hor',120);
+  a.infos=champ('agr-infos',600);
+  var m=_agr.missions.filter(function(x){return x!=='repondre';});
+  a.missions=['repondre'].concat(m);
+  a.maj=Date.now();
+  DB.cfg.agent=a;
+  save();
+  closeSheet('ov-agt-regl');
+  showToast('✅ '+(fr?'Ton vendeur connaît tes règles':'Your seller knows your rules'));
+  if(essayer){var fil=document.getElementById('age-fil');if(fil)fil.innerHTML='';_agtRecommencer=true;ouvrirEssaiVendeur();}
+}
+
+// ⭐ 24.93 — une notification « 🛒 Commande WhatsApp » touchée : la feuille
+// des commandes s'ouvre. App fermée : /index.html?cmdwa ; app déjà ouverte :
+// le service worker la met devant et lui passe le lien (message « notif »).
+function _agtOuvrirDepuisNotif(){
+  try{if(!agentAllume())return false;}catch(e){return false;}
+  ouvrirCommandesWhatsApp();return true;
+}
+try{
+  if(/[?&]cmdwa(=|&|$)/.test(location.search)){
+    try{history.replaceState(null,'',location.pathname+location.search.replace(/([?&])cmdwa(=[^&]*)?&?/,'$1').replace(/[?&]$/,'')+location.hash);}catch(e){}
+    setTimeout(function(){if(!_agtOuvrirDepuisNotif())setTimeout(_agtOuvrirDepuisNotif,6000);},1500);
+  }
+  if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(e){
+    var d=e&&e.data;if(d&&d.mb==='notif'&&/[?&]cmdwa/.test(String(d.u||'')))_agtOuvrirDepuisNotif();
+  });
+}catch(e){}
 // Toutes les 2 minutes quand l'app est ouverte, et au retour sur l'app.
 try{setInterval(function(){if(!document.hidden)agtChargerPropositions();},120000);
     document.addEventListener('visibilitychange',function(){if(!document.hidden)agtChargerPropositions();});}catch(e){}
@@ -35820,14 +35980,17 @@ function renderRpt(){
   var _livCarteRpt='';
   try{
     var _idsLiv={};(DB.livraisons||[]).forEach(function(c){if(c&&c.venteId&&c.etat!=='annulee')_idsLiv[c.venteId]=1;});
-    var _vLiv=0,_vBout=0;
-    _vp.forEach(function(v){if(!v||v.annulee||_estRetour(v))return;var t=Number(v.total)||0;if(_idsLiv[v.id])_vLiv+=t;else _vBout+=t;});
+    var _vLiv=0,_vBout=0,_vAgt=0,_idsAgt={};
+    // 24.93 — ce que MyVendeur a fait vendre sur la période (livraisons c.agt).
+    (DB.livraisons||[]).forEach(function(c){if(c&&c.agt&&c.venteId&&c.etat!=='annulee')_idsAgt[c.venteId]=1;});
+    _vp.forEach(function(v){if(!v||v.annulee||_estRetour(v))return;var t=Number(v.total)||0;if(_idsLiv[v.id])_vLiv+=t;else _vBout+=t;if(_idsAgt[v.id])_vAgt+=t;});
     var _RL=_livResume();
     if(_vLiv>0||_RL.n>0){
       var _fr=(lang==='fr');
       _livCarteRpt='<div class="rcd rpt-liv"><div class="rctit">'+(_fr?'Boutique et livraisons':'Shop and deliveries')+'</div>'
         +'<div class="rrow"><span class="rlbl">🏪 '+(_fr?'Vendu au comptoir':'Sold at the counter')+'</span><span class="rval">'+fmt(_vBout)+'</span></div>'
         +'<div class="rrow"><span class="rlbl">🛵 '+(_fr?'Vendu en livraison':'Sold for delivery')+'</span><span class="rval">'+fmt(_vLiv)+'</span></div>'
+        +(_vAgt>0?('<div class="rrow rpt-agt"><span class="rlbl">🤖 '+(_fr?'Dont vendu par MyVendeur (WhatsApp)':'Of which sold by MyVendeur (WhatsApp)')+'</span><span class="rval" style="color:#15803D">'+fmt(_vAgt)+'</span></div>'):'')
         +'<div class="rrow" onclick="ouvrirLivraisons()" style="cursor:pointer"><span class="rlbl">💰 '+(_fr?'Argent encore chez les livreurs':'Money still with couriers')+'</span><span class="rval" style="color:'+(_RL.chezLivreurs>0?'var(--O)':'inherit')+'">'+fmt(_RL.chezLivreurs)+'</span></div>'
         +(_RL.aEncaisser>_RL.chezLivreurs?('<div class="rrow" onclick="ouvrirLivraisons()" style="cursor:pointer"><span class="rlbl">🛵 '+(_fr?'À encaisser sur les commandes en cours':'To collect on open orders')+'</span><span class="rval">'+fmt(_RL.aEncaisser-_RL.chezLivreurs)+'</span></div>'):'')
         +'</div>';
@@ -42919,7 +43082,9 @@ function _resumeDuJour(){
     depenses:Math.round(totalDepJour()),
     vendeurs:Object.keys(parV).map(function(k){return parV[k];}).sort(function(a,c){return c.total-a.total;}).slice(0,10),
     bas:bas.slice(0,15),nbBas:bas.length,
-    dettes:{total:dettes.reduce(function(s,c){return s+c.du;},0),n:dettes.length,top:dettes.slice(0,10)}};
+    dettes:{total:dettes.reduce(function(s,c){return s+c.du;},0),n:dettes.length,top:dettes.slice(0,10)},
+    // 24.93 — ce que MyVendeur a fait vendre (7 jours), pour le bilan sur WhatsApp.
+    myvendeur:(function(){try{return agtBilan(7);}catch(e){return null;}})()};
 }
 function persistDB(delaiMs){
   if(_boutiqueEffacee)return;
