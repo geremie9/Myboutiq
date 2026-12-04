@@ -19381,7 +19381,12 @@ function _echelleVar(p){
 }
 function _varParEchelle(p){var l=_echelleVar(p);return !!(l&&l.length);}
 // « Robe M » porte déjà la taille M (« Robe XL » ne porte pas « L »).
-function _tailleDuNom(nm,f){
+// ⚠️ 24.93 — S'APPELAIT `_tailleDuNom`, comme la fonction du conditionnement
+// plus bas (« 50 cl » lu dans un nom). Dans ce fichier sans modules, la
+// seconde déclaration remplaçait celle-ci EN SILENCE : la grille des tailles
+// ne voyait jamais « Robe M » déjà créée, et la reproposait. Trouvé par le
+// contrôle « aucun nom global déclaré deux fois » (banc syntaxe).
+function _tailleDansNom(nm,f){
   var a=txtNorm(nm),b=txtNorm(f);
   return a===b||a.slice(-(b.length+1))===' '+b;
 }
@@ -19401,7 +19406,7 @@ function _groupesTailles(p){
 }
 function choisirGroupeTailles(g){
   var p=varArtCours,gr=_groupesTailles(p)[g];if(!p||!gr)return;
-  var libres=gr.filter(function(f){return f!==_fmtActuel&&!(p.vr||[]).some(function(v){return _tailleDuNom(v.nm,f);});});
+  var libres=gr.filter(function(f){return f!==_fmtActuel&&!(p.vr||[]).some(function(v){return _tailleDansNom(v.nm,f);});});
   var tous=libres.length&&libres.every(function(f){return _fmtSel.indexOf(f)>=0;});
   // Deuxième toucher : il les retire toutes.
   if(tous)_fmtSel=_fmtSel.filter(function(f){return libres.indexOf(f)<0;});
@@ -19466,7 +19471,7 @@ function _besoinFmtActuel(p){
 // comme l'échelle l'écrit, pour que les deux se reconnaissent.
 function _fmtDuNom(p){
   var _tl=_echelleTailles(p);
-  if(_tl){var _t='';_tl.forEach(function(f){if(!_t&&_tailleDuNom(p.nm,f))_t=f;});return _t;}
+  if(_tl){var _t='';_tl.forEach(function(f){if(!_t&&_tailleDansNom(p.nm,f))_t=f;});return _t;}
   var m=String(p&&p.nm||'').match(/\d+[.,]?\d*\s*(cl|ml|l)\b\.?/i);
   if(!m)return '';
   var cle=txtNorm(m[0]).replace(/\.$/,'');
@@ -19490,7 +19495,7 @@ function majFormatsVariante(p){
   // Les formats DÉJÀ créés sont écartés : on ne propose pas un doublon.
   var pris={};
   (p.vr||[]).forEach(function(v){
-    if(_tt){_ech.forEach(function(f){if(_tailleDuNom(v.nm,f))pris[txtNorm(f)]=1;});return;}
+    if(_tt){_ech.forEach(function(f){if(_tailleDansNom(v.nm,f))pris[txtNorm(f)]=1;});return;}
     var m=String(v.nm||'').match(/\d+[.,]?\d*\s*(cl|ml|l)\b/i);
     if(m)pris[txtNorm(m[0])]=1;
   });

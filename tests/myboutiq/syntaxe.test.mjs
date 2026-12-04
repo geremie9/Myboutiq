@@ -106,7 +106,10 @@ for (const f of ['manifest.json', 'vercel.json', 'catalogue-600.json', 'photos-c
   const attendu = v[1] ? (Number(v[1]) - 20) * 100 + Number(v[2]) : NaN;
   t(Number(c[1]) === attendu, `APP_BUILD ${v[1]}.${v[2]} et CACHE_NAME myboutiq-v${c[1]} vont ensemble (attendu v${attendu})`);
   // Un numéro de banc par banc. t153, t235, t292 : doublons anciens, connus.
-  const anciens = new Set(['t153', 't235', 't292']), par = {};
+  // t386, t387, t389 : un de chaque session (caisse et vendeur WhatsApp), publiés
+  // le 03-04/12 avant que ce contrôle arrive sur main. On ne les renomme pas : la
+  // session WhatsApp modifie encore les siens sur sa branche.
+  const anciens = new Set(['t153', 't235', 't292', 't386', 't387', 't389']), par = {};
   for (const f of fs.readdirSync(path.join(RACINE, 'tests', 'myboutiq'))) { const m = f.match(/^(t\d+)-/); if (m) (par[m[1]] = par[m[1]] || []).push(f); }
   const dup = Object.keys(par).filter(k => par[k].length > 1 && !anciens.has(k));
   t(dup.length === 0, 'tests/myboutiq : un numéro par banc' + (dup.length ? ' : ' + dup.map(k => par[k].join(' + ')).join(' ; ') : ''));
