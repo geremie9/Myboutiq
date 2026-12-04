@@ -25,7 +25,7 @@ import { propre, francs, MODELE_RAPIDE } from './cerveau.js';
 
 const TOURS_MAX = 4;
 const fin9 = (s) => String(s || '').replace(/\D/g, '').slice(-9);
-const sansAccent = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const sansAccent = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export function estPatron(db, tel) {
   const a = fin9(tel), b = fin9(db && db.cfg && db.cfg.tel);
