@@ -8306,7 +8306,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.84'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.85'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -41841,8 +41841,46 @@ function _fusionnerSecours(d){
 // autre commerçant » efface le téléphone puis recharge 0,9 s plus tard :
 // dans cet intervalle, la boutique effacée pouvait se réécrire et revenir.
 var _boutiqueEffacee=false;
+// ⭐ 24.85 — LE RÉSUMÉ DU JOUR POUR MYBOUTIQ SUR WHATSAPP.
+// Le patron, 04/12/2026 : « étant commerçant, est-ce possible que je parle à
+// MyBoutiQ dans mon WhatsApp ? » — « go pour tout ». Le serveur ne recalcule
+// RIEN : il lit ce résumé, fait ICI par les mêmes fonctions que la clôture et
+// Rapports (caisseAttendue, getTodaySales, paiementBreakdown, getStk). Le
+// chiffre de WhatsApp est donc celui de l'app, au centime — et il a l'âge de
+// la dernière synchro, ce que l'assistant dit (`ts`).
+// Un résumé n'est pas une collection : il est refait à chaque sauvegarde, la
+// fusion peut garder celui de l'autre téléphone, le suivant le remplace.
+function _resumeDuJour(){
+  var vs=getTodaySales(),tot=0,parV={};
+  vs.forEach(function(v){
+    var t=Number(v.total)||0;tot+=t;
+    var k=String(v.vendeur||'Patron').slice(0,30);
+    (parV[k]=parV[k]||{nm:k,n:0,total:0});parV[k].n++;parV[k].total+=t;
+  });
+  var b=paiementBreakdown(vs);
+  var bas=[];
+  (DB.articles||[]).forEach(function(p){
+    if(!p||p.supprime||p.archive)return;
+    var st=getStk(p),al=Number(p.al)||0;
+    if(st<=0||(al>0&&st<=al))bas.push({nm:String(p.nm||'').slice(0,40),stk:Math.round(st*100)/100});
+  });
+  bas.sort(function(a,c){return a.stk-c.stk;});
+  var dettes=(DB.clients||[]).filter(function(c){return c&&(Number(c.credit)||0)>0;})
+    .map(function(c){return {nm:String(c.nm||'').slice(0,40),du:Math.round(Number(c.credit)||0)};})
+    .sort(function(a,c){return c.du-a.du;});
+  return {v:1,jour:isoJour(new Date()),ts:Date.now(),
+    ventes:{n:vs.length,total:Math.round(tot)},
+    caisse:Math.round(caisseAttendue()),
+    modes:{especes:Math.round(b.especes),orange:Math.round(b.orange||0),mtn:Math.round(b.mtn||0),moov:Math.round(b.moov||0),credit:Math.round(b.credit)},
+    depenses:Math.round(totalDepJour()),
+    vendeurs:Object.keys(parV).map(function(k){return parV[k];}).sort(function(a,c){return c.total-a.total;}).slice(0,10),
+    bas:bas.slice(0,15),nbBas:bas.length,
+    dettes:{total:dettes.reduce(function(s,c){return s+c.du;},0),n:dettes.length,top:dettes.slice(0,10)}};
+}
 function persistDB(delaiMs){
   if(_boutiqueEffacee)return;
+  // Jamais bloquant : un résumé raté ne doit pas empêcher d'enregistrer une vente.
+  try{if(DB&&DB.cfg&&!estDemo())DB.resume=_resumeDuJour();}catch(e){}
   _sauvJour();
   try{_navChiffresPlus();}catch(e){}
   try{_parcoursMaj();}catch(e){}
