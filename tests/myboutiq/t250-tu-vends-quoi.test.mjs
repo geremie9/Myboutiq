@@ -40,7 +40,7 @@ const fermer = p => p.evaluate(() => { document.querySelectorAll('.ov').forEach(
   const g = await p.evaluate(() => ({ rayon: DB.cfg.rayon, noms: [...document.querySelectorAll('#pgrid .pcard.etg .pnm-ov')].map(x => x.textContent),
     on: (document.querySelector('.etg-ray.on') || {}).dataset.rayon, bouton: document.getElementById('etg-tout').textContent.trim() }));
   t(g.rayon === 'boissons' && g.on === 'boissons' && g.noms.includes('Malta') && !g.noms.includes('Riz'),
-    `« Dépôt de boissons » : la liste change (${g.noms.slice(0, 4).join(', ')}…), plus de riz`);
+    `« Boissons » (dépôt, bar, buvette — 24.86) : la liste change (${g.noms.slice(0, 4).join(', ')}…), plus de riz`);
   t(/\(11\)/.test(g.bouton), `le bouton compte ce commerce : « ${g.bouton} »`);
 
   await p.locator('#etg-tout').tap(); await p.waitForTimeout(800);
@@ -125,7 +125,7 @@ const fermer = p => p.evaluate(() => { document.querySelectorAll('.ov').forEach(
       .map(n => n + '=' + (_rayonDuNom(n) || '·')),
     cats: (() => { const o = {}; ['Sucrerie', 'Bougie', 'Pile', 'Riz', 'Savon'].forEach(n => { o[n] = _rayonCat(n, 'boutique'); }); return o; })()
   }));
-  t(r.libs.join(' | ') === 'Boutique · Alimentation, ménage, maison | Dépôt de boissons | Téléphonie, accessoires' && r.on === 'boutique' && !r.libs.includes('Cosmétiques') && !r.libs.some(x => /Prêt-à-porter/.test(x)),
+  t(r.libs.join(' | ') === 'Boutique · Alimentation, ménage, maison | Boissons · Dépôt, bar, buvette | Téléphonie, accessoires' && r.on === 'boutique' && !r.libs.includes('Cosmétiques') && !r.libs.some(x => /Prêt-à-porter/.test(x)),
     `trois commerces seulement (24.78), les mots des enseignes d'ici, la boutique d'office : ${r.libs.join(' | ')}`);
   t(['Riz', 'Sardines', 'Sucrerie', 'Bière', 'Savon', 'Biscuits', 'Pile', 'Eau de javel', 'Ampoule'].every(n => r.noms.includes(n)) && !r.noms.includes('Farine'),
     `la boutique : alimentation, boissons, ménage et maison dans la même liste (${r.noms.length} articles)`);

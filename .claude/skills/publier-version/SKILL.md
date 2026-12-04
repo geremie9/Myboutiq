@@ -1,6 +1,6 @@
 ---
 name: publier-version
-description: Publie une nouvelle version de MyBoutiQ (ou de MyBar) en production sur myboutiq.online — numéro de version et cache du service worker montés ensemble, banc complet deux fois, message de commit à la manière du projet, fusion de main, envoi sur main et sur la branche de travail, puis vérification du déploiement Vercel. Utilise-la dès qu'un changement de index.html, sw.js ou bar/ est prêt à partir, et chaque fois que le patron dit « publie », « mets en ligne », « envoie », « déploie », « sors la version », « release », « push en prod », même sans parler de version. Pour un changement qui ne touche que les bancs, la doc ou la CI, elle dit aussi quoi NE PAS faire (pas de numéro de version).
+description: Publie une nouvelle version de MyBoutiQ en production sur myboutiq.online — numéro de version et cache du service worker montés ensemble, banc complet deux fois, message de commit à la manière du projet, fusion de main, envoi sur main et sur la branche de travail, puis vérification du déploiement Vercel. Utilise-la dès qu'un changement de index.html, sw.js ou bar/ est prêt à partir, et chaque fois que le patron dit « publie », « mets en ligne », « envoie », « déploie », « sors la version », « release », « push en prod », même sans parler de version. Pour un changement qui ne touche que les bancs, la doc ou la CI, elle dit aussi quoi NE PAS faire (pas de numéro de version).
 ---
 
 # Publier une version de MyBoutiQ
@@ -23,7 +23,7 @@ poussée sans `main` (rien en ligne).
 
 ```bash
 bash .claude/skills/publier-version/scripts/bump.sh          # 22.93 → 22.94, myboutiq-v293 → v294
-bash .claude/skills/publier-version/scripts/bump.sh --bar    # MyBar : BUILD et mybar-vN
+# (MyBar est devenu une page d’adieu en 24.86 : plus de version à monter.)
 bash .claude/skills/publier-version/scripts/bump.sh 23.00    # version imposée (après 22.99)
 ```
 
