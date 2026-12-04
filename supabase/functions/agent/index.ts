@@ -148,6 +148,16 @@ const servicesWhatsApp = (cleA: string) => ({
   politique: politiqueServeur,
   compter: (code: string, r: number, i: number, a: number, c: number) => compter(code, r, i, a, c),
   proposer: async (code: string, type: string, data: unknown) => { await db.from('agent_propositions').insert({ code, type, data }); },
+  // Le patron est prévenu sur son téléphone (Web Push) par la fonction
+  // `notifier`, avec le secret de tournée qu'elle partage avec ce serveur.
+  alerter: async (code: string, a: Record<string, unknown>) => {
+    const { data: k } = await db.from('notif_cles').select('secret_tournee').eq('id', 1).maybeSingle();
+    if (!k || !k.secret_tournee) return;
+    await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/notifier', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tournee': k.secret_tournee },
+      body: JSON.stringify({ action: 'alerte', code, ...a }),
+    });
+  },
   telecharger: async (id: string, jeton: string) => {
     if (!jeton || !/^[0-9A-Za-z_-]{1,80}$/.test(id)) return null;
     const m = await fetch(GRAPH + '/' + id, { headers: { Authorization: 'Bearer ' + jeton } });

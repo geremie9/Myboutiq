@@ -8,7 +8,7 @@
 import { compteur } from './lib.mjs';
 import { fauxClaude, texte, outil, reponse } from './agent/faux-claude.mjs';
 import { boutiqueEnLigne } from './agent/faux-whatsapp.mjs';
-import { signatureValide, verifierAbonnement, lireWebhook, traiter, messageTexte, SILENCE_PATRON_MS } from '../../supabase/functions/agent/whatsapp.js';
+import { signatureValide, verifierAbonnement, lireWebhook, traiter, messageTexte, SILENCE_PATRON_MS, alerte } from '../../supabase/functions/agent/whatsapp.js';
 import { repondre } from '../../supabase/functions/agent/cerveau.js';
 import { repondrePatron } from '../../supabase/functions/agent/patron.js';
 import { politique } from '../../supabase/functions/agent/recharge.js';
@@ -54,7 +54,7 @@ function monde({ script, actif = true, patron = null } = {}) {
   const db = boutiqueEnLigne();
   db.cfg.tel = '+237 699 88 77 66';
   const fc = fauxClaude(script || (() => reponse([texte('La robe pagne rouge est à 8 000 F 😊')])));
-  const W = { envois: [], props: [], comptes: [], convs: {}, telecharges: [], transcrits: [], fc, db,
+  const W = { envois: [], props: [], alertes: [], comptes: [], convs: {}, telecharges: [], transcrits: [], fc, db,
     usage: { jour: { reponses: 0, images: 0 }, mois: { reponses: 0 } }, actif, maintenant: 1796380000000 };
   W.S = {
     numero: async (id) => id === NUM_BOUTIQUE ? { role: 'boutique', code: 'CHIC0001', jeton: 'J-BOUT' } : id === NUM_MYBOUTIQ ? { role: 'myboutiq', code: null, jeton: 'J-MB' } : null,
@@ -65,6 +65,7 @@ function monde({ script, actif = true, patron = null } = {}) {
     politique: async () => politique({ plafond_jour: 300 }, W.actif ? { actif: true, recharge: 0 } : null, W.usage),
     compter: async (...a) => { W.comptes.push(a); },
     proposer: async (code, type, data) => { W.props.push({ code, type, data }); },
+    alerter: async (code, a) => { W.alertes.push({ code, ...a }); if (W.pushEnPanne) throw new Error('push en panne'); },
     telecharger: async (id, jeton) => { W.telecharges.push([id, jeton]); return id === 'VIDE' ? null : { mime: id.startsWith('A') ? 'audio/ogg' : 'image/jpeg', base64: 'QUJD' }; },
     transcrire: async (b64, mime, mots) => { W.transcrits.push([mime, mots.length]); return W.transcription == null ? 'la robe rouge c\'est combien' : W.transcription; },
     envoyer: async (numeroId, jeton, m) => { W.envois.push({ numeroId, jeton, to: m.to, body: m.text.body }); },
@@ -99,11 +100,21 @@ W = monde({ script: (c, i) => i === 0 ? reponse([outil('creer_commande', { ligne
 await traiter(premier(textMsg('237677111111', 'Je prends 2 crèmes karité, livrez à Akwa')), W.S);
 t(W.props.length === 1 && W.props[0].type === 'commande' && W.props[0].data.total === 5000 && W.props[0].data.nomWhatsApp === 'Awa' && W.props[0].code === 'CHIC0001', 'la commande est PROPOSÉE à la caisse de la boutique (5 000 F, nom WhatsApp)');
 t(W.envois.length === 2 && /Reçu MyBoutiQ/.test(W.envois[1].body), 'le client reçoit la réponse puis le reçu signé, en deux messages');
+t(W.alertes.length === 1 && W.alertes[0].code === 'CHIC0001' && W.alertes[0].type === 'agt-commande' && W.alertes[0].titre === '🛒 Commande WhatsApp · 5 000 F' && /^Awa : 2 articles\./.test(W.alertes[0].message) && W.alertes[0].ref === W.props[0].data.id,
+  'le téléphone du patron sonne : « 🛒 Commande WhatsApp · 5 000 F — Awa : 2 articles » ' + J(W.alertes[0]));
+W = monde({ script: (c, i) => i === 0 ? reponse([outil('creer_commande', { lignes: [{ article_id: '2', sorte_id: null, qte: 1, prix_unitaire: 2500 }], nom_client: 'Awa', livraison: null })]) : reponse([texte('Noté !')]) });
+W.pushEnPanne = true;
+await traiter(premier(textMsg('237677111111', 'Je prends une crème')), W.S);
+t(W.props.length === 1 && W.envois.length === 2, '⚠️ push en panne : la commande arrive quand même à la caisse et le client a sa réponse');
 
 // « Je veux parler au patron » : une alerte pour la caisse.
 W = monde({ script: (c, i) => i === 0 ? reponse([outil('passer_la_main', { raison: 'reclamation', resume: 'Robe déchirée' })]) : reponse([texte('Je préviens la patronne.')]) });
 await traiter(premier(textMsg('237677111111', 'La robe est déchirée, je veux être remboursée')), W.S);
 t(W.props.length === 1 && W.props[0].type === 'main' && W.props[0].data.raison === 'reclamation' && W.props[0].data.tel === '237677111111', 'passer la main : la caisse reçoit une alerte « ce client veut le patron »');
+t(W.alertes.length === 1 && W.alertes[0].type === 'agt-main' && W.alertes[0].titre === '🙋 Awa veut te parler' && W.alertes[0].message === 'Robe déchirée', 'et son téléphone sonne : « 🙋 Awa veut te parler — Robe déchirée »');
+const piege = alerte('main', { nom: '<img src=x onerror=alert(1)>' + 'x'.repeat(60), resume: 'a\u0000b<script>' }, 'fr');
+t(!/[<>]/.test(piege.titre + piege.message) && piege.titre.length < 50, '⚠️ un nom WhatsApp piégé : sans chevrons, coupé court ' + J(piege));
+t(alerte('commande', { total: 12000, lignes: [{ qte: 1 }] }, 'en').titre === '🛒 WhatsApp order · 12 000 F', 'en anglais pour une boutique anglaise');
 
 // ── 4. Coexistence : le patron répond lui-même ──
 W = monde();

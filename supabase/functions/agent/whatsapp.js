@@ -104,6 +104,7 @@ const MSG = {
 //    politique(code)               → { ok, credit, motif } (recharge.js)
 //    compter(code, reponses, images, appels, cout)
 //    proposer(code, type, data)    → la caisse verra une commande, une alerte…
+//    alerter(code, {type,ref,titre,message}) → le téléphone du patron sonne (facultatif)
 //    telecharger(mediaId, jeton)   → { mime, base64, octets } | null
 //    transcrire(base64, mime, mots)→ texte | ''
 //    envoyer(numeroId, jeton, message)
@@ -192,12 +193,47 @@ export async function traiter(ev, S) {
   await S.ecrireConv(code, ev.de, canal, conv);
   if (r.unites) await S.compter(code, r.unites - images.length, images.length, r.usage ? r.usage.appels : 0, S.cout ? S.cout(r.modele || '', r.usage) : 0);
   for (const a of r.actions || []) {
-    if (a.type === 'commande') await S.proposer(code, 'commande', { ...a.commande, nomWhatsApp: conv.nom || null });
-    if (a.type === 'main') await S.proposer(code, 'main', { tel: ev.de, nom: conv.nom || null, raison: a.raison, resume: a.resume });
+    let p = null;
+    if (a.type === 'commande') p = { type: 'commande', data: { ...a.commande, nomWhatsApp: conv.nom || null } };
+    if (a.type === 'main') p = { type: 'main', data: { tel: ev.de, nom: conv.nom || null, raison: a.raison, resume: a.resume } };
+    if (!p) continue;
+    await S.proposer(code, p.type, p.data);
+    // Le téléphone du patron sonne (Web Push) : une commande qui attend la
+    // nuit dans un tiroir, c'est un client perdu. Une alerte ratée ne bloque
+    // jamais la réponse au client.
+    if (S.alerter) { try { await S.alerter(code, alerte(p.type, p.data, db && db.cfg && db.cfg.lang)); } catch (_e) { /* push indisponible */ } }
   }
   if (r.texte) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, r.texte));
   for (const x of r.recus || []) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, x));
   return { fait: r.texte == null ? 'silence-patron' : 'client', arret: r.arret };
+}
+
+// ── L'alerte sur le téléphone du patron (04/12/2026, « go 1, 2 et 3 ») ──
+// Un chiffre d'abord, puis le nom : le patron lit le montant avant le reste.
+// ⚠️ Le texte vient du client (nom WhatsApp, résumé) : coupé court, sans
+// chevrons. La notification ne passe jamais par innerHTML, mais l'admin
+// relit notif_envois.
+const court = (s, n) => String(s == null ? '' : s).replace(/[<>"\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+const enF = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' F';
+export function alerte(type, d, langue) {
+  const en = langue === 'en';
+  d = d || {};
+  const qui = court(d.nom || d.nomWhatsApp, 30) || (en ? 'A customer' : 'Un client');
+  if (type === 'commande') {
+    const n = Array.isArray(d.lignes) ? d.lignes.reduce((k, l) => k + (Number(l && l.qte) || 0), 0) : 0;
+    return {
+      type: 'agt-commande', ref: court(d.id, 40) || null,
+      titre: en ? '🛒 WhatsApp order · ' + enF(d.total) : '🛒 Commande WhatsApp · ' + enF(d.total),
+      message: en ? qui + ': ' + n + ' item' + (n > 1 ? 's' : '') + '. Open MyBoutiQ to prepare it.'
+                  : qui + ' : ' + n + ' article' + (n > 1 ? 's' : '') + '. Ouvre MyBoutiQ pour la préparer.',
+    };
+  }
+  const pourquoi = court(d.resume, 90);
+  return {
+    type: 'agt-main', ref: null,
+    titre: en ? '🙋 ' + qui + ' wants to talk to you' : '🙋 ' + qui + ' veut te parler',
+    message: pourquoi || (en ? 'Answer in WhatsApp: MyVendeur waits.' : 'Réponds dans WhatsApp : MyVendeur attend.'),
+  };
 }
 
 // Le numéro du patron, comparé sur les 9 derniers chiffres (« +237 677… » = « 677… »).
