@@ -41,4 +41,12 @@ const iPhotos = corps.indexOf("storage.from('APP').remove"), iRpc = corps.indexO
 t(iPhotos > 0 && iRpc > 0 && iPhotos < iRpc, 'la caisse efface les photos avant de supprimer la boutique');
 t(/products\/'\+\(DB\.cfg\.code/.test(html), 'les photos sont nommées products/<code>-… : c\'est ce que la règle reconnaît');
 
+// ── MyVendeur (04/12/2026) : la page et le serveur disent la même chose ──
+const purge = lire('base-de-donnees/2026-12-04-agent-purge.sql');
+t(/effacée de nos serveurs 90 jours après son dernier message/.test(page) && /agent_conversations where maj_le < now\(\) - interval '90 days'/.test(purge), 'MyVendeur : 90 jours pour une conversation, sur la page ET dans la purge de nuit');
+t(/effacé dans la nuit qui suit/.test(page) && /not exists \(select 1 from public\.boutiques/.test(purge) && /cron\.schedule\('agent-purge'/.test(purge), 'boutique supprimée : MyVendeur effacé dans la nuit (purge planifiée)');
+t(/Meta/.test(page) && /Anthropic/.test(page) && /Groq/.test(page) && /États-Unis/.test(page), 'les trois services qui traitent les messages sont nommés, et où');
+const agent = ['index.ts', 'whatsapp.js', 'transcrire.js'].map(f => lire('supabase/functions/agent/' + f)).join('\n');
+t(/api\.groq\.com/.test(agent) && /graph\.facebook\.com/.test(agent) && !/openai\.com|googleapis\.com\/v1beta|mistral\.ai/.test(agent), 'et l\'agent n\'en appelle pas d\'autre que ceux que la page nomme');
+
 fin();
