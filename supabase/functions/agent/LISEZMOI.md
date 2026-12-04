@@ -7,7 +7,7 @@ Chantier ouvert le 02/12/2026. **Rien ici n'est déployé** : pas de `index.ts`,
 | Fichier | Rôle |
 |---|---|
 | `cerveau.js` | La boucle de conversation : consigne, catalogue en cache, 6 outils stricts, choix Haiku/Sonnet, garde-fous dans le code. Sans dépendance : le client Claude est injecté. |
-| `patron.js` | MyBoutiQ sur WhatsApp, côté patron (04/12/2026) : lecture seule, depuis le numéro du patron uniquement. Les chiffres viennent de `DB.resume`, calculé par l'app (`_resumeDuJour`, 24.85) avec les fonctions de la clôture et de Rapports : le chiffre de WhatsApp est celui de l'app, avec son heure. |
+| `patron.js` | MyBoutiQ sur WhatsApp, côté patron (04/12/2026) : lecture seule, depuis le numéro du patron uniquement. Les chiffres viennent de `DB.resume`, calculé par l'app (`_resumeDuJour`, 24.86) avec les fonctions de la clôture et de Rapports : le chiffre de WhatsApp est celui de l'app, avec son heure. |
 | `offres.js` | « Apprendre les offres » : une photo du cahier de prix ou une dictée deviennent une liste nom / prix / sortes, revérifiée et à valider par le commerçant. |
 
 ## Les garde-fous, tous dans le code
