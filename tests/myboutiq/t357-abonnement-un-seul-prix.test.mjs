@@ -62,7 +62,7 @@ const fond = await p.evaluate(() => {
   return r;
 });
 t(fond.avant && fond.sansDate, `boutique d'avant le 31/12/2026 (ou sans date) : fondateur, Pro offert`);
-t(/Fondateur.*1er avril 2027|Fondateur.*1ᵉʳ avril 2027/.test(fond.etat), `l'écran le lui dit : « ${fond.etat} »`);
+t(/Fondateur.*1er juin 2027|Fondateur.*1ᵉʳ juin 2027/.test(fond.etat), `l'écran le lui dit : « ${fond.etat} »`);
 const paye = await p.evaluate(() => {
   ABO_FONDATEURS_AVANT = '2020-06-01'; DB.cfg.origine = { cree: new Date(Date.now() - 40 * 86400000).toISOString() };
   const j = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);

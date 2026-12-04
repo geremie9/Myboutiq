@@ -14,7 +14,7 @@ const abo = o => p.evaluate(o => { localStorage.setItem('myboutiq_abo', JSON.str
 
 let f = await abo({ plan: 'gratuit', cree: new Date().toISOString() });
 t(f.plan === 'gratuit' && f.essai === 30 && f.avantLancement, `boutique créée aujourd'hui : formule Gratuit, 30 jours d'essai Pro, avant le lancement`);
-t(await p.evaluate(() => estPro()), `avant le 1er janvier 2027, tout le monde passe (rien ne se ferme)`);
+t(await p.evaluate(() => estPro()), `avant le 1er mars 2027, tout le monde passe (rien ne se ferme)`);
 f = await abo({ plan: 'pro', jusqu: '2027-03-01', cree: '2026-08-01T00:00:00Z' });
 t(f.plan === 'pro' && f.paye && f.essai === 0, `Pro payé jusqu'au 1er mars 2027 : payé, essai fini`);
 t(await p.evaluate(() => _montantAbo('grossiste', 5)) === 7000 && await p.evaluate(() => _montantAbo('grossiste', 2)) === 5000, `Grossiste : 3 boutiques à 5 000, 5 boutiques = 5 000 + 2 × 1 000 = 7 000`);
@@ -23,7 +23,7 @@ t(await p.evaluate(() => _montantAbo('grossiste', 5)) === 7000 && await p.evalua
 await abo({ plan: 'gratuit', cree: new Date().toISOString() });
 const ecr = await p.evaluate(() => { ouvrirMonAbonnement(); const c = document.getElementById('abo-corps'); return { cartes: c.querySelectorAll('.ab-f').length, txt: c.innerText.replace(/\s+/g, ' ') }; });
 t(ecr.cartes === 3 && /3[  ]?000.*mois/.test(ecr.txt) && /5[  ]?000.*mois/.test(ecr.txt) && /0 F/.test(ecr.txt), `trois formules : Gratuit 0 F, Pro 3 000/mois, Grossiste 5 000/mois`);
-t(/gratuit jusqu’au 1ᵉʳ janvier 2027/.test(ecr.txt) && /Essai Pro : encore 30 jours/.test(ecr.txt) && /Offre fondateurs.*3 mois de Pro offerts.*2.?000 F(CFA)?\/mois à vie/.test(ecr.txt), `« gratuit jusqu'au 1er janvier 2027 », l'essai, l'offre fondateurs`);
+t(/gratuit jusqu’au 1ᵉʳ mars 2027/.test(ecr.txt) && /Essai Pro : encore 30 jours/.test(ecr.txt) && /Offre fondateurs.*3 mois de Pro offerts.*2.?000 F(CFA)?\/mois à vie/.test(ecr.txt), `« gratuit jusqu'au 1er janvier 2027 », l'essai, l'offre fondateurs`);
 // 24.40 — « à la semaine : bientôt » n'est plus affiché : ce qu'on ne vend pas ne s'écrit pas (le patron : « vise 20/20 »).
 t(/la caisse continue/.test(ecr.txt) && !/bientôt/.test(ecr.txt), `crédits finis : la caisse continue ; plus de « bientôt » pour la semaine`);
 // « Je veux le Grossiste » avec 5 boutiques : le message dit la formule et le bon montant
