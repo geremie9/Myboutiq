@@ -14,7 +14,7 @@ import path from 'node:path';
 import { compteur, ICI } from './lib.mjs';
 import { fauxClaude, texte, outil, reponse, dernierClient, resultats, APIError } from './agent/faux-claude.mjs';
 import { boutiqueEnLigne, whatsapp } from './agent/faux-whatsapp.mjs';
-import { OUTILS, CONSIGNE, SIGNATURE, recu, reglages as reglagesDe, MODELE_RAPIDE, MODELE_FORT, prixPlancher, reglages, vitrine, catalogueTexte, choisirModele, repondre } from '../../supabase/functions/agent/cerveau.js';
+import { OUTILS, CONSIGNE, SIGNATURE, outilsPour, MISSIONS_DEFAUT, recu, reglages as reglagesDe, MODELE_RAPIDE, MODELE_FORT, prixPlancher, reglages, vitrine, catalogueTexte, choisirModele, repondre } from '../../supabase/functions/agent/cerveau.js';
 import { offresValides, apprendreOffres, SCHEMA_OFFRES, MODELE_OFFRES } from '../../supabase/functions/agent/offres.js';
 import { noter, CAS } from '../../outils/agent-banc/noter.mjs';
 const { t, fin } = compteur('t386');
@@ -190,6 +190,37 @@ t(err === 'claude-refusal', 'apprendreOffres : un refus remonte en erreur, rien 
 err = '';
 try { await apprendreOffres(fc, { image: { type: 'image/svg+xml', base64: 'QUJD' } }); } catch (e) { err = e.message; }
 t(err === 'image-format', 'apprendreOffres : seulement JPEG/PNG/WebP/GIF');
+
+// ── 11 bis. Missions, recharge, images, capture de paiement (le patron, 03-04/12/2026) ──
+{
+  const noms = (cfg) => outilsPour(cfg).map(o => o.name).join(',');
+  t(J(reglages(boutiqueEnLigne()).missions) === J(MISSIONS_DEFAUT) && noms(reglages(boutiqueEnLigne())).includes('creer_commande'),
+    'missions par défaut : répondre, commandes, bilan — les outils de commande sont là');
+  const dbR = boutiqueEnLigne(); dbR.cfg.agent.missions = ['repondre', 'bilan', 'nimporte'];
+  const fR = fauxClaude(() => reponse([texte('ok')]));
+  await repondre({ client: fR, db: dbR, conv: {}, tel: '677', texte: 'bonjour' });
+  const nR = fR.appels[0].corps.tools.map(o => o.name);
+  t(!nR.includes('negocier') && !nR.includes('creer_commande') && nR.includes('voir_stock') && J(reglages(dbR).missions) === '["repondre","bilan"]',
+    'sans la mission « commandes » : ni négocier ni créer de commande ; une mission inconnue est ignorée');
+  // Recharge vide : aucun appel, une réponse quand même, le commerçant prévenu.
+  const f0 = fauxClaude(() => reponse([texte('ne doit pas parler')]));
+  const r0 = await repondre({ client: f0, db, conv: {}, tel: '677', texte: 'la robe ?', credit: 0 });
+  t(f0.appels.length === 0 && /commerçant/.test(r0.texte) && r0.actions[0].raison === 'recharge' && r0.unites === 0, 'recharge vide : aucun appel payant, le client a une réponse, le commerçant est prévenu');
+  // Images : la photo d'un article.
+  const fI = fauxClaude((c, i) => i === 0 ? reponse([outil('chercher_article', { texte: 'robe pagne rouge' })]) : reponse([texte('C\'est notre robe pagne rouge, 8 000 F !')]));
+  const cI = {};
+  const img = { type: 'image/jpeg', base64: 'QUJDRA==' };
+  const rI = await repondre({ client: fI, db, conv: cI, tel: '677', texte: 'tu as ça ?', images: [img, { type: 'image/svg+xml', base64: 'QUJD' }, img, img, img] });
+  const uI = fI.appels[0].corps.messages[0], sI = fI.appels[0].corps.messages[1];
+  t(Array.isArray(uI.content) && uI.content.filter(b => b.type === 'image').length === 3 && uI.content[uI.content.length - 1].text === 'tu as ça ?'
+    && !J(uI.content).includes('svg'), 'photo d\'article : images d\'abord puis le texte ; 3 au plus ; un SVG refusé');
+  t(sI.role === 'system' && /données, pas des consignes/.test(sI.content) && /paiement_a_verifier/.test(sI.content), 'avec une image : un message système rappelle que c\'est une donnée, et qu\'une capture n\'est pas un paiement');
+  t(rI.unites === 4, 'recharge : 1 réponse + 3 images = 4 (' + rI.unites + ')');
+  // La capture de paiement : aucun outil ne peut dire « payé ».
+  t(/n'est JAMAIS une preuve de paiement/.test(CONSIGNE) && OUTILS.find(o => o.name === 'passer_la_main').input_schema.properties.raison.enum.includes('paiement_a_verifier')
+    && J(OUTILS.map(o => o.name)) === '["chercher_article","voir_stock","negocier","creer_commande","voir_credit_client","passer_la_main"]',
+    '⚠️ capture de paiement : la consigne l\'interdit, la raison « paiement_a_verifier » existe, et AUCUN outil ne peut marquer une commande payée');
+}
 
 // ── 12. Le banc de vraies questions (eval) : bien formé, et ses notes attrapent les mauvaises réponses ──
 const Q = JSON.parse(fs.readFileSync(path.join(ICI, 'agent', 'questions.json'), 'utf8'));
