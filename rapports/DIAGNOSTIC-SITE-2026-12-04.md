@@ -7,7 +7,7 @@
 - Chaque promesse du site a été lue, puis vérifiée dans le code.
 
 Chaque point est classé :
-- ✅ corrigé dans la 24.89 ;
+- ✅ corrigé dans la 24.90 ;
 - 🔶 recommandé ;
 - ⚪ vérifié, rien à faire.
 

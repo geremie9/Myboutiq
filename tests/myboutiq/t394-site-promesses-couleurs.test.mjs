@@ -1,4 +1,4 @@
-// t392 — 24.89 : LE SITE TIENT SES PROMESSES, ET SE LIT.
+// t394 — 24.90 : LE SITE TIENT SES PROMESSES, ET SE LIT.
 // Le patron, le 04/12 : « Occupe-toi de la mise à jour du site avec toutes
 // les promesses, en faisant le diagnostic professionnel et architectural du
 // site à 100 %, et revoir la couleur ».
@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium, serveur, compteur, couperInternet, RACINE } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse, vendre } from './caisse.mjs';
-const { t, fin } = compteur('t392');
+const { t, fin } = compteur('t394');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
