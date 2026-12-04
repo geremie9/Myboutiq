@@ -2283,6 +2283,16 @@ body:has(#annul-chip.show) .micp{bottom:148px}
 .ppd-ajout{display:block;width:100%;margin:0 0 8px;padding:13px;border-radius:14px;border:2px solid var(--BD);background:var(--C);color:var(--T);font:800 15px 'Outfit',sans-serif;cursor:pointer}
 /* 24.85 — les commandes à livrer */
 .bliv{background:#FFF7ED;color:#C2410C;border-color:#FDBA74}
+/* 24.87 — « Où vends-tu ? » : trois images, un toucher. */
+.etg-ouv{grid-column:1/-1;padding:12px 2px 4px}
+.etg-ouv .t{font-size:18px;font-weight:900;color:var(--T);text-align:center;margin-bottom:8px}
+.ouv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.ouv button{border:2px solid var(--BD);border-radius:16px;background:var(--C);color:var(--T);padding:10px 4px;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;font:800 14px 'Outfit',sans-serif;text-align:center}
+.ouv button i{font-style:normal;font-size:30px;line-height:1.1}
+.ouv button small{font:700 11px/1.3 'Outfit',sans-serif;color:var(--M)}
+.ouv button.on{border-color:#EA580C;background:rgba(234,88,12,.12)}
+.etg-photo{grid-column:1/-1;width:100%;min-height:56px;border:none;border-radius:14px;background:#F0A93E;color:#221F2B;font:900 16px 'Outfit',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;margin:4px 0 6px}
+body.ouv-enligne #btn-clot{display:none!important}
 .liv-pa{margin:0 auto;display:flex;align-items:center;gap:6px;flex:none;border:none;border-radius:14px;padding:6px 14px;min-height:46px;background:#EA580C;color:#fff;font:800 18px 'Outfit',sans-serif;cursor:pointer}
 .liv-lb{display:block;font-weight:800;font-size:14px;color:var(--T);margin:12px 0 6px}
 .liv-in{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:2px solid var(--BD);font:600 16px 'Outfit',sans-serif;margin-bottom:8px;background:var(--W,#fff);color:var(--T)}
@@ -2315,6 +2325,9 @@ body:has(#annul-chip.show) .micp{bottom:148px}
 /* 24.50 — les paniers mis de côté : une pastille de couleur et un numéro par client */
 .cote-bar{position:fixed;bottom:160px;left:50%;transform:translateX(-50%);width:calc(100% - 30px);max-width:400px;z-index:59;display:flex;gap:8px;align-items:center;overflow-x:auto;background:var(--W,#fff);border-radius:18px;padding:8px 10px;box-shadow:0 6px 22px rgba(0,0,0,.16);box-sizing:border-box}
 .cote-bar[hidden]{display:none}
+/* 24.87 — rien en cours : la pastille seule, sans la barre blanche qui cachait une rangée d'articles. */
+.cote-bar.seule{width:auto;background:none;box-shadow:none;padding:0;bottom:150px}
+.cote-bar.seule .liv-pa{min-height:40px;font-size:16px;padding:4px 12px;opacity:.92;box-shadow:0 4px 14px rgba(234,88,12,.35)}
 .cote-i{display:grid;place-items:center;color:var(--M);flex:none}
 .cote-pa{display:flex;align-items:center;gap:7px;flex:none;border:none;border-radius:14px;padding:6px 12px 6px 6px;min-height:46px;color:#fff;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer}
 .cote-n{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.28);display:grid;place-items:center;font-size:18px}
@@ -5647,6 +5660,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
         <!-- L'entrée ne pose plus la question (19.93 : 6 écrans → 2), mais il
              veut que les autres métiers RESTENT VISIBLES, marqués « Bientôt ».
              C'est ici qu'ils vivent : consultable, jamais bloquant. -->
+        <div class="stit2" onclick="ouvrirOuVend()"><div class="stico" style="background:#FFF1E6">🛵</div><div class="stii"><div class="stitl" id="st-ouvend">Où je vends</div><div class="stisub" id="st-ouvend-s">Pas encore choisi</div></div><span class="starr">›</span></div>
         <div class="stit2" data-exp="1" onclick="ouvrirSecteur()"><div class="stico" style="background:#FFF3E0">🏪</div><div class="stii"><div class="stitl" id="st-secteur">Mon type de commerce</div><div class="stisub" id="st-secteur-s">Boutique — les autres métiers arrivent</div></div><span class="starr">›</span></div>
         <!-- ⭐ 23.01 — LA FAÇON DE VENDRE : détail ou gros. Elle décide de ce
              qu'une touche sur la tuile vend. Voir `_venteEnGros`. -->
@@ -8350,7 +8364,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.86'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.87'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -14300,6 +14314,7 @@ function lancerApp(){
   document.getElementById('h-rapports').textContent=lang==='fr'?'Ma journée':'My day';
   document.getElementById('h-gestion').textContent=lang==='fr'?'Gestion':'Management';
   document.getElementById('h-clients').textContent=lang==='fr'?'Dettes':'Debts';
+  try{_ouVendAppliquer();}catch(e){}   // 24.87 — « Clients » quand il vend en ligne
   // ── Ce qui peut attendre qu'il ait sa caisse ──
   _resteAPeindre=function(){
     renderStock(DB.articles);
@@ -14815,14 +14830,22 @@ function _etagereMontrer(tout){
     if(DB.arch&&Array.isArray(DB.arch.resume)&&DB.arch.resume.length)return false;
     // 23.32 — tant qu'un des métiers a encore quelque chose à proposer : il
     // a tout mis de l'épicerie, il vend aussi des boissons.
-    return !(DB.articles||[]).length||_RAYONS.some(function(r){return (r.offert||r.id===_rayonCourant())&&_etagereListe(r.id).length>0;});
+    return !(DB.articles||[]).length||_RAYONS.some(function(r){return (_rayonPropose(r)||r.id===_rayonCourant())&&_etagereListe(r.id).length>0;});
   }catch(e){return false;}
+}
+// 24.87 — le prêt-à-porter n'était pas proposé (« tailles et balles », 24.78).
+// Il l'est à qui vend en ligne — c'est ce qui s'y vend le plus — maintenant
+// que la variante sait poser S à 3XL, ou 36 à 45, d'un toucher.
+function _rayonPropose(r){
+  if(!r)return false;
+  if(r.offert)return true;
+  try{return r.id==='mode'&&ouVendLivre();}catch(e){return false;}
 }
 // Les métiers, en images : le même dessin que l'article qui les représente.
 function _rayonsHtml(){
   var fr=(lang==='fr'),cur=_rayonCourant(),h='<div class="etg-rayons" role="radiogroup" aria-label="'+(fr?'Ce que tu vends':'What you sell')+'">';
   _RAYONS.forEach(function(r){
-    if(!r.offert&&r.id!==cur)return;     // 23.71 — les commerces proposés (voir _RAYONS ; trois depuis la 24.78)
+    if(!_rayonPropose(r)&&r.id!==cur)return;     // 23.71 — les commerces proposés (voir _RAYONS ; trois depuis la 24.78)
     var m={bg:'var(--BG)',fg:'var(--T)',svg:''};
     try{m=mediaArtInner({nm:r.rep,cat:_rayonCat(r.rep,r.id)},26);}catch(e){}
     var on=(r.id===cur);
@@ -14899,7 +14922,12 @@ function _etagereTuile(x,onclick,plus){
 function _etagereHtml(vide){
   var fr=(lang==='fr'),h='';
   if(vide){
+    // 24.87 — d'abord OÙ (une ligne, qu'il peut ignorer), puis QUOI.
+    try{h+=_ouVendQuestionHtml();}catch(e){}
     h+='<div class="etg-tete"><div class="t">'+(fr?'Tu vends quoi ?':'What do you sell?')+'</div></div>';
+    // Il vend en ligne : ses articles, il les a déjà en photo dans son
+    // téléphone (ce sont ceux qu'il poste). L'appareil photo passe devant.
+    try{if(ouVendLivre())h+='<button type="button" class="etg-photo" id="etg-photo" onclick="ouvrirArticlePhoto(\'\')">📷 '+(fr?'Mets un article en photo':'Add an item from a photo')+'</button>';}catch(e){}
   }else{
     h+='<div class="etg-sep">'+(fr?'Tu vends aussi… ?':'Do you also sell…?')
       +'<span>'+(fr?'Touche pour l\'ajouter. Ces suggestions partent après ta première vente.'
@@ -15069,6 +15097,20 @@ function _etgSnack(art,pc){
     el.innerHTML='<span id="etg-snack-t"></span><button type="button" id="etg-snack-b"></button>';
     document.body.appendChild(el);
   }
+  // 24.87 — une robe vient d'entrer : ses tailles sont à un toucher, ici.
+  var b2=document.getElementById('etg-snack-b2');
+  var _tl=false;try{_tl=!!(art&&art.id&&_typeTaille(art)&&!(art.vr&&art.vr.length));}catch(e){}
+  if(_tl){
+    if(!b2){b2=document.createElement('button');b2.type='button';b2.id='etg-snack-b2';el.appendChild(b2);}
+    b2.hidden=false;
+    b2.textContent='📏 '+(_typeTaille(art)==='pied'?(fr?'Pointures':'Sizes'):(fr?'Tailles':'Sizes'));
+    b2.onclick=function(){
+      el.classList.remove('on');clearTimeout(_etgSnackT);
+      var a=(DB.articles||[]).filter(function(x){return x.id===art.id;})[0];if(!a)return;
+      artCtx=a;try{_resetFormats();}catch(e){}
+      ctxAV();
+    };
+  }else if(b2)b2.hidden=true;
   document.getElementById('etg-snack-t').textContent=art.nm+' · '+_nbFr(art.px)+' F — '+(fr?'dans ta caisse':'in your till');
   var b=document.getElementById('etg-snack-b');
   b.classList.remove('neutre');     // 23.70 — « Changer le prix » reste une action pleine
@@ -19133,6 +19175,90 @@ function _venduParFormat(p){
   if(_aUneContenance(p.nm))return true;
   return _estBoisson(p);
 }
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 24.87 — LES TAILLES, D'UN TOUCHER
+//  Le patron, le 03/12 (point 5 : « la grille de tailles pour les
+//  vêtements »). Le prêt-à-porter n'était pas proposé (24.78) pour cette
+//  raison : une robe en S, M, L, XL, c'était quatre passages dans la
+//  feuille « Variante », un nom à écrire à chaque fois. La feuille sait
+//  déjà créer six formats de jus en un passage ; elle sait maintenant
+//  poser les tailles (S → 3XL, 36 → 46) et les pointures (36 → 45).
+//  Il touche « S à 3XL », il écrit UN prix — recopié sur les autres
+//  tailles tant qu'il ne les change pas — et « Robe S », « Robe M »…
+//  naissent ensemble, chacune son stock.
+//  ⚠️ PAS PARTOUT : seulement quand le nom dit un vêtement ou une
+//  chaussure (ou que son rayon est la mode). Une boisson garde ses
+//  contenances, un savon n'a rien.
+// ══════════════════════════════════════════════════════════════════
+var TAILLES_LETTRES=['S','M','L','XL','XXL','3XL'],TAILLES_CHIFFRES=['36','38','40','42','44','46'],
+    POINTURES=['36','37','38','39','40','41','42','43','44','45'];
+var _RX_PIED=/chaussure|basket|sandale|botte|escarpin|\btongs?\b|soulier|babouche|mocassin|sneaker|claquette|ballerine|mule\b/i;
+var _RX_HABIT=/\brobe|pantalon|chemise|t-?shirt|tee-?shirt|\bshorts?\b|\bveste|\bjupe|\bjeans?\b|\bpolo|\bpull|sweat|boubou|maillot|blouse|tunique|\bkaba|gandoura|costume|manteau|blouson|legging|surv[êe]tement|culotte|soutien-gorge|\bslip|boxer|cale[çc]on|d[ée]bardeur|combinaison|uniforme|pyjama/i;
+function _typeTaille(p){
+  if(!p)return '';
+  var nm=String(p.nm||'');
+  if(_aUneContenance(nm))return '';
+  try{if(_estBoisson(p))return '';}catch(e){}
+  if(_RX_PIED.test(nm))return 'pied';
+  if(_RX_HABIT.test(nm)||/v[êe]tement|habit|fripe|pr[êe]t-?[àa]-?porter/i.test(String(p.cat||'')))return 'habit';
+  return '';
+}
+function _echelleTailles(p){
+  var t=_typeTaille(p);
+  return t==='pied'?POINTURES.slice():t==='habit'?TAILLES_LETTRES.concat(TAILLES_CHIFFRES):null;
+}
+// L'échelle que la feuille « Variante » propose : tailles, ou contenances.
+function _echelleVar(p){
+  if(!p)return null;
+  var t=_echelleTailles(p);if(t)return t;
+  return _venduParFormat(p)?_echelleFormats(p.nm):null;
+}
+function _varParEchelle(p){var l=_echelleVar(p);return !!(l&&l.length);}
+// « Robe M » porte déjà la taille M (« Robe XL » ne porte pas « L »).
+function _tailleDuNom(nm,f){
+  var a=txtNorm(nm),b=txtNorm(f);
+  return a===b||a.slice(-(b.length+1))===' '+b;
+}
+// Le mot qui va avec : « format » pour un jus, « taille », « pointure ».
+function _motEchelle(p,pl){
+  var t=_typeTaille(p),fr=(lang==='fr');
+  if(t==='pied')return fr?('pointure'+(pl?'s':'')):('shoe size'+(pl?'s':''));
+  if(t==='habit')return fr?('taille'+(pl?'s':'')):('size'+(pl?'s':''));
+  return fr?('format'+(pl?'s':'')):('size'+(pl?'s':''));
+}
+// Un groupe d'un toucher : « S à 3XL », « 36 à 46 », « 36 à 45 ».
+function _groupesTailles(p){
+  var t=_typeTaille(p);
+  if(t==='pied')return [POINTURES];
+  if(t==='habit')return [TAILLES_LETTRES,TAILLES_CHIFFRES];
+  return [];
+}
+function choisirGroupeTailles(g){
+  var p=varArtCours,gr=_groupesTailles(p)[g];if(!p||!gr)return;
+  var libres=gr.filter(function(f){return f!==_fmtActuel&&!(p.vr||[]).some(function(v){return _tailleDuNom(v.nm,f);});});
+  var tous=libres.length&&libres.every(function(f){return _fmtSel.indexOf(f)>=0;});
+  // Deuxième toucher : il les retire toutes.
+  if(tous)_fmtSel=_fmtSel.filter(function(f){return libres.indexOf(f)<0;});
+  else libres.forEach(function(f){if(_fmtSel.indexOf(f)<0)_fmtSel.push(f);});
+  var i=document.getElementById('var-nm');if(i)i.value='';
+  try{majFormatsVariante(p);}catch(e){}
+}
+// Le même prix sur toutes les tailles, tant qu'il ne les change pas une à une.
+function _tailleMemePrix(inp){
+  var box=document.getElementById('var-multi');if(!box||!inp)return;
+  var att=inp.dataset.fmtpx!=null?'data-fmtpx':'data-fmtpa';
+  var l=[].slice.call(box.querySelectorAll('['+att+']')).filter(function(x){return !x.dataset.fmtactuel;});
+  if(!l.length)return;
+  if(inp!==l[0]){inp.dataset.auto='';return;}
+  l.slice(1).forEach(function(x){if(!x.value||x.dataset.auto==='1'){x.value=inp.value;x.dataset.auto='1';}});
+}
+// Le nom de la famille : « Robe M » -> « Robe », « Jus 1 L » -> « Jus ».
+function _nomDeBaseVar(p){
+  if(!p)return '';
+  var nm=String(p.nm||'');
+  if(_typeTaille(p)){var f=_fmtDuNom(p);return f?nm.slice(0,nm.length-f.length).trim():nm.trim();}
+  return _nomSansFormat(nm);
+}
 // Le nom sans sa contenance : « Jus Fruitki 1 L » -> « Jus Fruitki ».
 function _nomSansFormat(nm){
   return String(nm||'').replace(/\s*\d+[.,]?\d*\s*(cl|CL|ml|ML|l|L)\b\.?/g,'').replace(/\s{2,}/g,' ').trim();
@@ -19166,13 +19292,15 @@ var _fmtActuel='';
 // serait une porte de plus à pousser pour rien, et la leçon du « carton
 // partout » vaut ici aussi : une règle qui se déclenche à tort encombre.
 function _besoinFmtActuel(p){
-  if(!p||!_venduParFormat(p))return false;
+  if(!p||!_varParEchelle(p))return false;
   if(p.vr&&p.vr.length)return false;              // déjà une famille : rien à sauver
   return Number(p.stk)>0;
 }
 // Le format que le nom porte déjà : « Jus Fruitki 1 L » -> « 1 L », écrit
 // comme l'échelle l'écrit, pour que les deux se reconnaissent.
 function _fmtDuNom(p){
+  var _tl=_echelleTailles(p);
+  if(_tl){var _t='';_tl.forEach(function(f){if(!_t&&_tailleDuNom(p.nm,f))_t=f;});return _t;}
   var m=String(p&&p.nm||'').match(/\d+[.,]?\d*\s*(cl|ml|l)\b\.?/i);
   if(!m)return '';
   var cle=txtNorm(m[0]).replace(/\.$/,'');
@@ -19189,13 +19317,14 @@ function choisirFmtActuel(f){
 function majFormatsVariante(p){
   var bloc=document.getElementById('var-formats-bloc'),box=document.getElementById('var-formats');
   if(!bloc||!box)return;
-  if(!_venduParFormat(p)){bloc.style.display='none';box.innerHTML='';return;}
-  var fr=(lang==='fr');
+  if(!_varParEchelle(p)){bloc.style.display='none';box.innerHTML='';return;}
+  var fr=(lang==='fr'),_tt=_typeTaille(p),_ech=_echelleVar(p);
   var t=document.getElementById('var-formats-t');
-  if(t)t.textContent=fr?'FORMAT DE LA BOUTEILLE':'BOTTLE SIZE';
+  if(t)t.textContent=_tt==='pied'?(fr?'POINTURES':'SHOE SIZES'):_tt==='habit'?(fr?'TAILLES':'SIZES'):(fr?'FORMAT DE LA BOUTEILLE':'BOTTLE SIZE');
   // Les formats DÉJÀ créés sont écartés : on ne propose pas un doublon.
   var pris={};
   (p.vr||[]).forEach(function(v){
+    if(_tt){_ech.forEach(function(f){if(_tailleDuNom(v.nm,f))pris[txtNorm(f)]=1;});return;}
     var m=String(v.nm||'').match(/\d+[.,]?\d*\s*(cl|ml|l)\b/i);
     if(m)pris[txtNorm(m[0])]=1;
   });
@@ -19210,22 +19339,30 @@ function majFormatsVariante(p){
     if(besoin&&q){
       var stk=Number(p.stk)||0;
       q.textContent=fr
-        ?('Et ce que tu as déjà — '+(stk>0?(fmtQ(stk)+' en stock à '+fmt(p.px||0)):('ton prix de '+fmt(p.px||0)))+' — c\'est quel format ? Il gardera son stock et son prix.')
+        ?('Et ce que tu as déjà — '+(stk>0?(fmtQ(stk)+' en stock à '+fmt(p.px||0)):('ton prix de '+fmt(p.px||0)))+' — c\'est quel'+(_tt?'le '+_motEchelle(p):' format')+' ? Il'+(_tt?'le':'')+' gardera son stock et son prix.')
         :('And what you already have — '+(stk>0?(fmtQ(stk)+' in stock'):'your current price')+' — which size is it? It keeps its stock and price.');
     }
     if(besoin&&lst){
-      lst.innerHTML=_echelleFormats(p.nm).map(function(f){
+      lst.innerHTML=_ech.map(function(f){
         var on=(_fmtActuel===f);
         return '<button type="button" class="shct'+(on?' on':'')+'" onclick="choisirFmtActuel(\''+f+'\')">'+(on?'✓ ':'')+f+'</button>';
       }).join('');
     }
   }
-  box.innerHTML=_echelleFormats(p.nm).filter(function(f){
+  var _puces=function(l){return l.filter(function(f){
     return !pris[txtNorm(f)]&&f!==_fmtActuel;
   }).map(function(f){
     var on=_fmtSel.indexOf(f)>=0;
-    return '<button type="button" class="shct'+(on?' on':'')+'" onclick="choisirFormatVariante(\''+f+'\')">'+(on?'✓ ':'')+f+'</button>';
-  }).join('');
+    return '<button type="button" class="shct'+(on?' on':'')+'" data-taille="'+f+'" onclick="choisirFormatVariante(\''+f+'\')">'+(on?'✓ ':'')+f+'</button>';
+  }).join('');};
+  if(_tt){
+    // 24.87 — un groupe par ligne : d'abord « tout le groupe », puis chaque taille.
+    box.innerHTML=_groupesTailles(p).map(function(g,k){
+      var pc=_puces(g);if(!pc)return '';
+      var _tous=g.every(function(f){return pris[txtNorm(f)]||f===_fmtActuel||_fmtSel.indexOf(f)>=0;});
+      return '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;width:100%"><button type="button" class="shct'+(_tous?' on':'')+'" id="var-grp-'+k+'" onclick="choisirGroupeTailles('+k+')" style="font-weight:900;border-color:#EA580C;color:#C2410C">'+(_tous?'✓ ':'+ ')+g[0]+(fr?' à ':' to ')+g[g.length-1]+'</button>'+pc+'</div>';
+    }).join('');
+  }else box.innerHTML=_puces(_ech);
   bloc.style.display=(box.innerHTML||besoin)?'block':'none';
   _majMultiFormats();
 }
@@ -19253,9 +19390,10 @@ function _majMultiFormats(){
   var n=_fmtSel.length+(actuel?1:0);
   if(info){
     info.style.display=n?'block':'none';
-    info.textContent=n?(n===1?(fr?'1 format choisi — ou coche-en d\'autres pour les créer ensemble'
+    var _mt=_motEchelle(p),_mts=_motEchelle(p,true),_fem=!!_typeTaille(p);
+    info.textContent=n?(n===1?(fr?('1 '+_mt+' choisi'+(_fem?'e':'')+' — ou coche-en d\'autres pour les créer ensemble')
                                  :'1 size picked — pick more to create them together')
-                          :(fr?(n+' formats choisis — écris seulement leurs prix'):(n+' sizes picked'))):'';
+                          :(fr?(n+' '+_mts+' choisi'+(_fem?'e':'')+'s — écris seulement '+(_fem?'le prix':'leurs prix')):(n+' sizes picked'))):'';
   }
   if(n<2){
     box.style.display='none';box.innerHTML='';solo.style.display='block';
@@ -19263,14 +19401,15 @@ function _majMultiFormats(){
     return;
   }
   solo.style.display='none';box.style.display='block';
-  var base=p?_nomSansFormat(p.nm):'';
+  var base=p?_nomDeBaseVar(p):'';
   var stkAct=Number(p&&p.stk)||0;
   // On garde ce qu'il a deja tape si la liste change
   var dejaSaisi={},dejaAchat={};
   box.querySelectorAll('[data-fmtpx]').forEach(function(i){dejaSaisi[i.dataset.fmtpx]=i.value;});
   box.querySelectorAll('[data-fmtpa]').forEach(function(i){dejaAchat[i.dataset.fmtpa]=i.value;});
+  var _tl=!!_typeTaille(p);
   box.innerHTML='<div style="font-size:10.5px;font-weight:800;color:var(--M);margin-bottom:7px">'
-    +(fr?'PRIX D\'UNE BOUTEILLE, EN FRANCS':'PRICE OF ONE BOTTLE')+'</div>'
+    +(_tl?(fr?'PRIX D\'UNE PIÈCE, EN FRANCS — LE PREMIER VA SUR TOUTES':'PRICE OF ONE PIECE — THE FIRST GOES ON ALL'):(fr?'PRIX D\'UNE BOUTEILLE, EN FRANCS':'PRICE OF ONE BOTTLE'))+'</div>'
     // Sa ligne à lui d'abord, avec son prix déjà écrit et son stock rappelé :
     // il doit VOIR que ses bouteilles ne sont pas perdues en route.
     +(actuel?('<div style="display:flex;gap:8px;align-items:center;margin-bottom:7px;background:#FFF8E1;border-radius:9px;padding:6px 8px">'
@@ -19284,23 +19423,25 @@ function _majMultiFormats(){
       return '<div style="display:flex;gap:8px;align-items:center;margin-bottom:7px">'
         +'<span style="flex:0 0 74px;font-size:13px;font-weight:900;color:var(--T)">'+f+'</span>'
         +'<input class="pi sm" style="flex:1;min-width:0;margin:0" type="number" inputmode="numeric" data-fmtpx="'+f+'" '
-        +'value="'+(dejaSaisi[f]||'')+'" placeholder="'+(fr?'Vente F':'Sell')+'" aria-label="'+(fr?'Prix de vente':'Sell price')+' '+f+'">'
+        +'value="'+(dejaSaisi[f]||'')+'"'+(_tl?' oninput="_tailleMemePrix(this)"':'')+' placeholder="'+(fr?'Vente F':'Sell')+'" aria-label="'+(fr?'Prix de vente':'Sell price')+' '+f+'">'
         +'<input class="pi sm" style="flex:1;min-width:0;margin:0" type="number" inputmode="numeric" data-fmtpa="'+f+'" '
-        +'value="'+(dejaAchat[f]||'')+'" placeholder="'+(fr?'Achat F':'Cost')+'" aria-label="'+(fr?'Prix d\'achat':'Cost price')+' '+f+'">'
+        +'value="'+(dejaAchat[f]||'')+'"'+(_tl?' oninput="_tailleMemePrix(this)"':'')+' placeholder="'+(fr?'Achat F':'Cost')+'" aria-label="'+(fr?'Prix d\'achat':'Cost price')+' '+f+'">'
         +'<button type="button" onclick="choisirFormatVariante(\''+f+'\')" title="'+(fr?'Retirer':'Remove')+'" '
         +'style="flex:0 0 30px;height:30px;border:none;border-radius:8px;background:#FFEBEE;color:var(--R);font-size:13px;cursor:pointer">✕</button>'
         +'</div>';
     }).join('')
     +'<div style="font-size:11px;font-weight:700;color:var(--M);margin-top:2px">'
-    +(fr?('Ils s\'appelleront « '+base+' 1,5 L », « '+base+' 1 L »… Le stock se met après.')
-       :('They will be named « '+base+' 1.5 L »…'))+'</div>';
-  if(btn)btn.textContent=fr?('Créer les '+n+' formats'):('Create the '+n+' sizes');
+    +(_tl?(fr?('Elles s\'appelleront « '+base+' '+_fmtSel[0]+' », « '+base+' '+(_fmtSel[1]||_fmtSel[0])+' »… Le stock se met après.')
+             :('They will be named « '+base+' '+_fmtSel[0]+' »…'))
+        :(fr?('Ils s\'appelleront « '+base+' 1,5 L », « '+base+' 1 L »… Le stock se met après.')
+       :('They will be named « '+base+' 1.5 L »…')))+'</div>';
+  if(btn)btn.textContent=fr?('Créer les '+n+' '+_motEchelle(p,true)):('Create the '+n+' sizes');
 }
 function choisirFormatVariante(f){
   var i=document.getElementById('var-nm');if(!i)return;
   var k=_fmtSel.indexOf(f);
   if(k>=0)_fmtSel.splice(k,1); else _fmtSel.push(f);
-  var base=varArtCours?_nomSansFormat(varArtCours.nm):'';
+  var base=varArtCours?_nomDeBaseVar(varArtCours):'';
   // UN SEUL format : rien ne change de ce qu'il connaît — le nom se remplit,
   // le curseur va au prix. C'est le geste le plus fréquent, il garde sa forme.
   if(_fmtSel.length===1){
@@ -19340,13 +19481,13 @@ function _saveVarFormats(){
   if(!p)return;
   var box=document.getElementById('var-multi');
   var lignes=[].slice.call(box.querySelectorAll('[data-fmtpx]'));
-  var base=_nomSansFormat(p.nm),faits=[],sansPrix=[];
+  var base=_nomDeBaseVar(p),faits=[],sansPrix=[];
   // ⚠️ SES BOUTEILLES D'ABORD. Il a du stock, un prix, et il s'apprête à
   // devenir une famille de formats : sans réponse à « c'est quel format ? »,
   // ce stock n'appartiendrait à rien et disparaîtrait de l'écran. On ne crée
   // alors RIEN, et on lui dit pourquoi — plutôt que de perdre en silence.
   if(_besoinFmtActuel(p)&&!_fmtActuel){
-    showToast('🥤 '+(fr?('Dis d\'abord quel format sont tes '+(Number(p.stk)>0?fmtQ(p.stk)+' en stock':'articles actuels'))
+    showToast((_typeTaille(p)?'📏 ':'🥤 ')+(fr?('Dis d\'abord quel'+(_typeTaille(p)?'le '+_motEchelle(p):' format')+' sont tes '+(Number(p.stk)>0?fmtQ(p.stk)+' en stock':'articles actuels'))
                        :'First tell me which size your current stock is'));
     try{var z=document.getElementById('var-fmt-actuel');if(z)z.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}
     return;
@@ -19409,7 +19550,8 @@ function _saveVarFormats(){
   closeSheet('ov-addvar');
   // On dit ce qui est fait ET ce qui ne l'est pas : un format laissé sans prix
   // n'existe pas, et il doit le savoir tout de suite.
-  showToast('✅ '+faits.length+' '+(fr?'formats créés':'sizes created')+' — '+faits.join(' · ')
+  var _tf=!!_typeTaille(p);
+  showToast('✅ '+faits.length+' '+(fr?(_motEchelle(p,true)+' créé'+(_tf?'e':'')+'s'):'sizes created')+' — '+faits.join(' · ')
     +(sansPrix.length?('  ·  '+(fr?'sans prix, non créé'+(sansPrix.length>1?'s':'')+' : ':'no price: ')+sansPrix.join(' · ')):''));
 }
 // ── Photo d'une variante (upload direct, compressée) ──
@@ -26644,6 +26786,7 @@ function _navAjout(){
   var fr=(lang==='fr');
   var _nav=fr?{caisse:'Vendre',stock:'Stock',rapports:'Ma journée',clients:'Dettes'}
              :{caisse:'Sell',stock:'Stock',rapports:'My day',clients:'Debts'};
+  try{_nav.clients=_motOngletClients();}catch(e){}   // 24.87
   ['caisse','stock','rapports','clients'].forEach(function(k){
     [1,2,3,4].forEach(function(i){var el=document.getElementById('n-'+k+(i>1?i:''));if(el)el.textContent=_nav[k];});
   });
@@ -32457,8 +32600,12 @@ function majCote(){
   var bar=document.getElementById('cote-bar');
   // 24.85 — les commandes à livrer partagent la barre : « 🛵 3 » d'abord.
   var _nc=0;try{_nc=livEnCours().length;}catch(e){}
-  if(bar){var vis=!!((l.length||_nc)&&panierVide());bar.hidden=!vis;
-    if(vis)bar.innerHTML=(_nc?'<button class="liv-pa" onclick="ouvrirLivraisons()" aria-label="'+(fr?'Commandes à livrer':'Orders to deliver')+'">🛵 <b>'+_nc+'</b></button>':'')
+  // 24.87 — il vend en ligne : la pastille reste, même à zéro. C'est là
+  // qu'il retrouve ses livraisons, sans attendre d'en avoir une.
+  var _pl=false;try{_pl=ouVendLivre()&&(role==='patron'||hasPerm('vente'))&&(DB.articles||[]).length>0;}catch(e){}   // caisse vide : l'étagère d'abord
+  if(bar){var vis=!!((l.length||_nc||_pl)&&panierVide());bar.hidden=!vis;
+    bar.classList.toggle('seule',!l.length&&!_nc);
+    if(vis)bar.innerHTML=((_nc||_pl)?'<button class="liv-pa" onclick="ouvrirLivraisons()" aria-label="'+(fr?'Commandes à livrer':'Orders to deliver')+'">🛵 <b>'+_nc+'</b></button>':'')
       +(l.length?('<span class="cote-i">'+ico('cote',22)+'</span>'+l.map(_cotePastille).join('')):'');}
   var pc=document.getElementById('pan-cote');
   if(pc)pc.innerHTML=(l.length?'<div class="cote-ech">'+l.map(_cotePastille).join('')+'</div>':'')
@@ -32633,8 +32780,12 @@ async function validerLivraison(){
   var c={id:genVenteId(),venteId:v.id,clientId:cl.id,nm:cl.nm,tel:(cl.tel&&cl.tel!=='N/A')?cl.tel:'',adresse:adr,frais:frais,
          etat:'nouvelle',livreur:'',ts:new Date().toISOString(),maj:Date.now(),hist:[{etat:'nouvelle',ts:new Date().toISOString(),par:_nomOperateur()}]};
   DB.livraisons.push(c);
+  // 24.87 — il livre : sa caisse le sait (« Clients », pastille 🛵 toujours là).
+  var _ouvAvant=ouVendLivre();
+  if(!_ouvAvant&&role==='patron')DB.cfg.ouVend='les2';
   var verse=acompte>0?_livVerser(c,acompte,modeAc):0;
   save();
+  if(!_ouvAvant){try{_ouVendAppliquer();_navAjout();}catch(e){}}
   closeSheet('ov-liv-new');
   try{majCote();}catch(e){}
   var reste=livReste(c);
@@ -32728,6 +32879,86 @@ function livWhatsApp(id){
   try{window.open('https://wa.me/'+(num||'')+'?text='+encodeURIComponent(txt),'_blank');}catch(e){}
 }
 
+
+// ═════════════════════════════════════════════════════════════════
+//  ⭐ 24.87 — « OÙ VENDS-TU ? »
+//  Le patron, le 03/12 (« Go 1 à 5 ») : avec l'assistant WhatsApp, une
+//  partie des commerçants ne reçoit plus le client au comptoir — elle
+//  vend dans WhatsApp, Facebook, TikTok, et elle livre. Pour eux, la
+//  caisse disait « Dettes » là où il y a des CLIENTS à suivre, cachait la
+//  pastille des livraisons tant qu'il n'y en avait aucune, et mettait la
+//  clôture du tiroir en haut de l'écran.
+//  ⚠️ UNE QUESTION, TROIS IMAGES, ET ELLE NE BLOQUE RIEN. La caisse vide
+//  la pose au-dessus de l'étagère ; il peut l'ignorer et mettre ses
+//  articles tout de suite (mesuré en 23.28 : chaque question posée AVANT le
+//  premier article fait partir des boutiques neuves). Sans réponse, tout
+//  reste comme avant. Les boutiques déjà ouvertes ne sont pas interrogées :
+//  la ligne « Où je vends » dans Réglages, et leur première commande à
+//  livrer, suffisent.
+//  DB.cfg.ouVend : 'boutique' | 'enligne' | 'les2' (rien = pas répondu).
+// ═════════════════════════════════════════════════════════════════
+var _OUV={boutique:1,enligne:1,les2:1};
+function ouVend(){var v=DB&&DB.cfg&&DB.cfg.ouVend;return _OUV[v]?v:'';}
+function ouVendLivre(){var v=ouVend();return v==='enligne'||v==='les2';}
+function _ouVendBoutonsHtml(){
+  var fr=(lang==='fr'),cur=ouVend();
+  var l=[['boutique','🏪',fr?'En boutique':'In my shop',fr?'Le client vient':'Customers come in'],
+         ['enligne','📱',fr?'En ligne':'Online',fr?'WhatsApp, Facebook… je livre':'WhatsApp, Facebook… I deliver'],
+         ['les2','🏪📱',fr?'Les deux':'Both',fr?'Boutique et livraison':'Shop and delivery']];
+  return '<div class="ouv" role="radiogroup">'+l.map(function(x){
+    var on=(cur===x[0]);
+    return '<button type="button" id="ouv-'+x[0]+'" class="'+(on?'on':'')+'" role="radio" aria-checked="'+(on?'true':'false')+'" onclick="choisirOuVend(\''+x[0]+'\')">'
+      +'<i>'+x[1]+'</i><b>'+x[2]+'</b><small>'+x[3]+'</small></button>';
+  }).join('')+'</div>';
+}
+// Au-dessus de l'étagère d'une caisse vide, tant qu'il n'a pas répondu.
+function _ouVendQuestionHtml(){
+  if(ouVend()||role!=='patron'||estDemo())return '';
+  var fr=(lang==='fr');
+  return '<div class="etg-ouv"><div class="t">'+(fr?'Où vends-tu ?':'Where do you sell?')+'</div>'+_ouVendBoutonsHtml()+'</div>';
+}
+function choisirOuVend(v){
+  if(!_OUV[v]||!DB||!DB.cfg)return;
+  if(!(role==='patron'))return;
+  DB.cfg.ouVend=v;
+  save();
+  _ouVendAppliquer();
+  try{closeSheet('ov-ouvend');}catch(e){}
+  try{renderProd(DB.articles);}catch(e){}
+  var fr=(lang==='fr');
+  showToast(v==='boutique'?('🏪 '+(fr?'En boutique':'In my shop')):v==='enligne'?('📱 '+(fr?'En ligne : tes clients et tes livraisons sont en bas':'Online: customers and deliveries are below'))
+    :('🏪📱 '+(fr?'Boutique et livraison':'Shop and delivery')));
+}
+function ouvrirOuVend(){
+  var fr=(lang==='fr'),ov=document.getElementById('ov-ouvend');
+  if(!ov){
+    ov=document.createElement('div');ov.className='ov';ov.id='ov-ouvend';
+    ov.onclick=function(e){closeOv(e,'ov-ouvend');};
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML='<div class="bsht"><div class="shndl"></div><div class="shhdr"><div class="shtit">'+(fr?'Où vends-tu ?':'Where do you sell?')+'</div>'
+    +'<button class="bcl" onclick="closeSheet(\'ov-ouvend\')" aria-label="'+(fr?'Fermer':'Close')+'">✕</button></div>'+_ouVendBoutonsHtml()+'</div>';
+  ov.classList.add('show');
+}
+function _ouVendMot(){
+  var fr=(lang==='fr'),v=ouVend();
+  return v==='enligne'?(fr?'En ligne, je livre':'Online, I deliver'):v==='les2'?(fr?'En boutique et en ligne':'Shop and online')
+    :v==='boutique'?(fr?'En boutique':'In my shop'):(fr?'Pas encore choisi':'Not chosen yet');
+}
+// Le mot de l'onglet du bas : « Dettes » au comptoir, « Clients » quand il
+// vend en ligne — ses clients y sont, qu'ils doivent ou non.
+function _motOngletClients(){
+  var fr=(lang==='fr');
+  return ouVendLivre()?(fr?'Clients':'Customers'):(fr?'Dettes':'Debts');
+}
+function _ouVendAppliquer(){
+  var v=ouVend();
+  try{document.body.classList.toggle('ouv-enligne',v==='enligne');document.body.classList.toggle('ouv-livre',ouVendLivre());}catch(e){}
+  try{var h=document.getElementById('h-clients');if(h)h.textContent=_motOngletClients();}catch(e){}
+  try{var m=_motOngletClients();[1,2,3,4].forEach(function(i){var el=document.getElementById('n-clients'+(i>1?i:''));if(el)el.textContent=m;});}catch(e){}
+  try{var s=document.getElementById('st-ouvend-s');if(s)s.textContent=_ouVendMot();var t2=document.getElementById('st-ouvend');if(t2)t2.textContent=(lang==='fr')?'Où je vends':'Where I sell';}catch(e){}
+  try{majCote();}catch(e){}
+}
 // Le moment qui compte : celui où le téléphone passe à autre chose.
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState!=='visible')_panierSauver();
@@ -41101,6 +41332,8 @@ function migrateDBData(d){
   recomputeStock(d);
   try{_coutsRecettes(d);}catch(e){}      // 24.36 — le prix d'achat d'une recette suit ses ingrédients
   if(!Array.isArray(d.encaissements))d.encaissements=[];
+  // 24.87 — « Où vends-tu ? » : trois valeurs connues, rien d'autre (elle arrive aussi par la synchro).
+  if(d.cfg&&d.cfg.ouVend!=null&&!({boutique:1,enligne:1,les2:1})[d.cfg.ouVend])delete d.cfg.ouVend;
   if(!Array.isArray(d.livraisons))d.livraisons=[];   // 24.85 — les commandes à livrer (DB.commandes = celles aux fournisseurs)
   // 23.52 — dettes fournisseurs : le nom vient d'un autre téléphone, il est
   // neutralisé comme les autres noms (et toujours affiché avec escH).
