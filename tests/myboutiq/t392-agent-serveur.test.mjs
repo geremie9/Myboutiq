@@ -1,4 +1,4 @@
-// t390 — la fonction serveur `agent` de MyVendeur (04/12/2026), contre une
+// t392 — la fonction serveur `agent` de MyVendeur (04/12/2026), contre une
 // fausse base en mémoire et un faux Claude (comme t294 pour `voix`).
 // Le patron : « gratuit mais susceptible de changer » — on vérifie que le
 // passage au payant ne tient qu'à UNE ligne de réglages, que l'essai ne

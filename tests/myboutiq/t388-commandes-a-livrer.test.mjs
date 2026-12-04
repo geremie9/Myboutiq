@@ -64,7 +64,9 @@ const r3 = await p.evaluate(() => { const c = DB.livraisons[DB.livraisons.length
   enc: DB.encaissements.filter(e => e.liv === c.id).map(e => [e.amt, e.mode]), n: livEnCours().length }; });
 t(r3.reste === 0 && r3.finie && r3.credit === 0 && r3.n === 0, `« Argent reçu » : la commande est payée et terminée (${JSON.stringify(r3.enc)})`);
 t(await caisse() === cai0 + 1875, `les 1 875 F en espèces entrent dans le tiroir le jour où ils arrivent (${cai0} → ${await caisse()})`);
-t(await p.evaluate(() => { majCote(); return document.getElementById('cote-bar').hidden; }), 'plus de commande en cours : la pastille disparaît');
+// 24.87 — il a livré : la boutique « vend aussi en ligne » (t390), et la pastille reste, à zéro, seule.
+{ const z = await p.evaluate(() => { majCote(); const bar = document.getElementById('cote-bar'); return { vu: !bar.hidden, seule: bar.classList.contains('seule'), txt: bar.textContent.trim(), ou: DB.cfg.ouVend }; });
+  t(z.vu && z.seule && /🛵\s*0/.test(z.txt) && z.ou === 'les2', `plus de commande en cours : la pastille passe à « ${z.txt} », seule, sans barre blanche`); }
 
 // ── 4) UNE COMMANDE ANNULÉE : LE STOCK REVIENT ──────────────────────────
 const stk1 = await stock(p, 5);

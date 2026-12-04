@@ -1,4 +1,4 @@
-// t391 — MYVENDEUR DANS L'APP (24.87) : « Apprendre mes prix » et « Essayer
+// t393 — MYVENDEUR DANS L'APP (24.89) : « Apprendre mes prix » et « Essayer
 // mon vendeur ». Le patron, 04/12/2026 : « go ».
 // Le vrai serveur (supabase/functions/agent) est remplacé par un faux fetch
 // dans la page : on vérifie l'APP — MyVendeur reste invisible tant que le
@@ -9,7 +9,7 @@
 // caisse.
 import { chromium, serveur, compteur } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
-const { t, fin } = compteur('t391');
+const { t, fin } = compteur('t393');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 const { p, errs } = await ouvrirCaisse(b, port, nouvelleBoutique());

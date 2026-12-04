@@ -1,4 +1,4 @@
-// Une fausse base pour le banc de la fonction serveur `agent` (t390) : les
+// Une fausse base pour le banc de la fonction serveur `agent` (t392) : les
 // tables en mémoire, les RPC agent_autoriser / agent_compter jouées par le
 // scénario (BASE._rpc), un journal de chaque appel. Aucun appel réseau.
 export const BASE = { boutiques: [], voix_cles: [], agent_conversations: [], agent_propositions: [], _rpc: {}, _users: {}, journal: [] };

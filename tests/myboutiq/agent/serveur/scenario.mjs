@@ -1,4 +1,4 @@
-// Le scénario du banc t390 : la vraie fonction `agent` (index.ts), sa fausse base et un faux Claude.
+// Le scénario du banc t392 : la vraie fonction `agent` (index.ts), sa fausse base et un faux Claude.
 import { BASE } from './faux-supa.mjs';
 const env = { SUPABASE_URL: 'x', SUPABASE_SERVICE_ROLE_KEY: 'x' };
 let handler;

@@ -7,9 +7,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 MyBoutiQ is an offline-first PWA used by small shopkeepers in Cameroon and French-speaking Africa. It handles the till, stock, customer credit and daily reports. It runs at https://myboutiq.online and is also shipped as an Android TWA (`online.myboutiq.app`). Everything is static: there is no build step, no bundler and no root `package.json`.
 
 - `index.html` (~2 MB, ~30k lines) **is** the app. It also holds the public showcase site ("vitrine"), onboarding and admin. `sw.js` is its service worker.
-- `bar/` is MyBar, a separate single-file app for bars. It has its own `sw.js` (`CACHE_NAME='mybar-vN'`), its own `var BUILD`, its tests in `tests/mybar/`, and `bar/README.md`.
+- `bar/` was MyBar, a separate app for bars. Since 24.86 (03/12/2026) bars choose « Boissons · Dépôt, bar, buvette » in MyBoutiQ, and `bar/index.html` is a farewell page: MyBar kept everything in the phone only (`localStorage['mybar_v1']`, never on the server), so the page lets a bar download a copy of that data, then opens MyBoutiQ. Its `sw.js` empties the old caches. Do not delete these two files while phones may still hold MyBar data.
 - `join.html` is the seller invitation page (`/join/CODE?n=Prénom`). `conseils/` holds the SEO guide pages, listed in `sitemap.xml`. Routing lives in `vercel.json` (rewrites `/join/*`, `/conseils/:slug`).
-- `supabase/functions/notifier/` is the Web Push edge function (Deno). `base-de-donnees/` holds SQL migrations, applied by hand to the production database.
+- `supabase/functions/notifier/` is the Web Push edge function (Deno). `base-de-donnees/` holds the SQL migrations, applied by hand to the production database. It also holds the human audit file (`AUDIT-2026-12-04.md`) and the scaling plan (`PLAN-MONTEE-EN-CHARGE.md`).
 - `play/`, `twa-manifest.json` and `.well-known/assetlinks.json` cover Android and Play Store. `.vercelignore` keeps `tests/`, `base-de-donnees/`, `supabase/`, `.claude/`, `.github/` and `play/` off the public site. Never add `.well-known/` to it: the Android app link depends on it.
 
 ## Commands
@@ -21,7 +21,6 @@ node tests/myboutiq/run.mjs                           # every bench (~2.5 min); 
 node tests/myboutiq/run.mjs t208                      # only the files whose name contains "t208"
 node tests/myboutiq/t208-remboursement.test.mjs       # one file directly, full output
 node tests/myboutiq/run.mjs syntaxe                   # the "lint": all inline <script> blocks, sw.js, webpush.js, JSON files, the hook
-cd tests/mybar && node run.js                         # MyBar bench (CommonJS)
 ```
 
 - Playwright is resolved in this order: `tests/myboutiq/node_modules`, then `$PLAYWRIGHT_PATH`, then the global `/opt/node22/lib/node_modules/playwright`. Chromium falls back to `/opt/pw-browsers`. The SessionStart hook `.claude/hooks/session-start.sh` sets this up in cloud sessions.
@@ -111,6 +110,6 @@ MyBoutiQ serves shopkeepers who often cannot read, are not at ease with software
 ## Owner's hard rules
 
 - The Android signing keystore lives only on the owner's Windows PC. Never create, request, handle or invent a keystore or a certificate fingerprint. `.gitignore` blocks key files.
-- Every Supabase write (SQL, migrations, function deploys) goes to **production** (`bbncilovxzkcvlxvoqtg`); there is no staging. After creating SQL functions, run `revoke execute … from anon, authenticated` explicitly, because Supabase grants it by default.
+- Production is `bbncilovxzkcvlxvoqtg`, on the Supabase free plan: it has no managed backups. Since 04/12/2026 there is a test database, `MyBoutiQ-essai` (`kjjfmkobvuqwnfmhsbrq`). It copies the production structure with no shop data, and the app is not connected to it. Play every SQL change there first, with a small SQL bench (`set role authenticated` plus `request.jwt.claims`), then apply it to production. See `base-de-donnees/ESSAI.md`; it drifts, so copy any table you touch first. After creating SQL functions, run `revoke execute … from anon, authenticated` explicitly, because Supabase grants it by default.
 - The `photos_avis` table is admin-read-only because it contains every shop's code.
 - The owner's email is for git attribution only. Never send it to a service: the VAPID `sub` is `https://myboutiq.online`.

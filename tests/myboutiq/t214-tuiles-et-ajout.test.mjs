@@ -161,7 +161,7 @@ const panier6 = p => p.evaluate(() => ({ q: panier['6-0'] || 0, lots: ((_grosPan
   t(/Autres façons/.test(a.lien), `les autres façons sont un lien, en bas (« ${a.lien} »)`);
   await p.locator('#cha-autres').click(); await p.waitForTimeout(500);
   const o = await p.evaluate(() => {
-    // 24.87 — seulement les lignes VISIBLES : « Apprendre mes prix » (MyVendeur) reste cachée tant que le serveur ne l'allume pas pour la boutique.
+    // 24.89 — seulement les lignes VISIBLES : « Apprendre mes prix » (MyVendeur) reste cachée tant que le serveur ne l'allume pas pour la boutique.
     const ov = document.getElementById('ov-porte'), lignes = Array.from(ov.querySelectorAll('.stit2')).filter(e => e.style.display !== 'none'), sup = ov.querySelector('.aide-cr');
     return { ouvert: ov.classList.contains('show'), tit: document.getElementById('porte-tit').textContent, n: lignes.length,
       doublon: document.querySelectorAll('[id="porte-aide"]').length,
