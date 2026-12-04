@@ -12,7 +12,7 @@
 //
 //  ⚠️ LES CHIFFRES NE SONT PAS RECALCULÉS ICI. Ils viennent de DB.resume,
 //  fait par l'app avec les fonctions de la clôture et de Rapports
-//  (_resumeDuJour, index.html 24.85) : le chiffre de WhatsApp est celui de
+//  (_resumeDuJour, index.html 24.86) : le chiffre de WhatsApp est celui de
 //  l'app. Il a l'âge de la dernière synchro, et l'assistant le dit.
 //
 //  ⚠️ QUI PARLE : seulement le numéro du patron (cfg.tel), comparé sur les 9

@@ -1,4 +1,4 @@
-// t388 — MYBOUTIQ SUR WHATSAPP, CÔTÉ PATRON (24.85).
+// t389 — MYBOUTIQ SUR WHATSAPP, CÔTÉ PATRON (24.86).
 // Le patron, 04/12/2026 : « étant commerçant, est-ce possible que je parle à
 // MyBoutiQ dans mon WhatsApp à travers l'agent ? » — « go pour tout ».
 // La règle : le chiffre de WhatsApp est CELUI DE L'APP. Le serveur ne
@@ -11,7 +11,7 @@ import { chromium, serveur, compteur } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse, vendre } from './caisse.mjs';
 import { fauxClaude, texte, outil, reponse, resultats } from './agent/faux-claude.mjs';
 import { estPatron, fraicheur, executerPatron, repondrePatron, OUTILS_PATRON } from '../../supabase/functions/agent/patron.js';
-const { t, fin } = compteur('t388');
+const { t, fin } = compteur('t389');
 const J = (x) => JSON.stringify(x);
 const { s, port } = await serveur();
 const b = await chromium.launch();
