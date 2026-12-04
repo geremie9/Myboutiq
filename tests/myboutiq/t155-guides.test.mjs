@@ -8,6 +8,7 @@ const pages=fs.readdirSync(R+'conseils').filter(f=>f.endsWith('.html'));
 const existe=u=>{ // une adresse du site → un fichier
   u=u.replace(/^https:\/\/myboutiq\.online/,'').split('#')[0].split('?')[0];
   if(u==='/'||u==='')return fs.existsSync(R+'index.html');
+  if(u==='/accueil')return fs.existsSync(R+'accueil.html');   // 24.91 — vercel.json : /accueil → accueil.html
   if(u==='/conseils')return fs.existsSync(R+'conseils/index.html');
   if(/^\/conseils\/[a-z0-9-]+$/.test(u))return fs.existsSync(R+u.slice(1)+'.html');
   return fs.existsSync(R+u.replace(/^\//,''));

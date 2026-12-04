@@ -210,11 +210,34 @@
              if(/^android-app:\/\//.test(rf))site=true;}
       }
     }catch(x){}
+    // 24.90 — le SITE se laisse zoomer (un commerçant qui voit mal agrandit
+    // la page des prix) ; la CAISSE garde son zoom bloqué : un double tap
+    // sur une tuile ne doit jamais agrandir l'écran au lieu de vendre.
+    var zoom=function(){try{var m=document.querySelector('meta[name=viewport]');if(m)m.setAttribute('content','width=device-width,initial-scale=1.0');}catch(x){}};
+    // ⭐ 24.91 — LE NOUVEAU VISITEUR PART SUR LA PAGE LÉGÈRE (/accueil).
+    // Mesuré le 04/12 : il téléchargeait toute la caisse (960 Ko compressés)
+    // pour lire le site, qui en utilise ~3 % ; /accueil pèse 10 Ko. Vercel
+    // sert index.html avant toute réécriture, donc c'est ICI, dans les
+    // premiers Ko du fichier, qu'on l'envoie — le navigateur abandonne le
+    // reste du téléchargement. Jamais un habitué (sa boutique, le cookie
+    // mb_deja, un stockage muet), jamais un « ?site » demandé exprès (la
+    // vitrine complète reste là), jamais une invitation ni une entrée
+    // (?code, ?nom, ?entrer), jamais ailleurs que sur « / ».
+    var _entrer=/[?&]entrer=/.test(q);
+    var _expres=/[?&]site(=|&|$)/.test(q)||location.hash==='#site'||dern==='1';
+    if(!db&&!deja&&!muet&&!_expres&&!_entrer&&(pa==='/'||pa==='')&&!/[?&](code|nom)=/.test(q)){
+      try{location.replace('/accueil'+q+(location.hash||''));return;}catch(x){}
+    }
+    // Venu de /accueil (« Ouvrir ma caisse », « Voir une boutique… ») : la
+    // porte est peinte, pas la vitrine — l'écran demandé suit au chargement.
+    if(_entrer){h.className+=' porte-login';return;}
     if(site){
       h.className+=' porte-vitrine'+((db||deja)?' site-connu':'');
+      zoom();
       return;
     }
     h.className+=((db||deja||muet)?' porte-login':' porte-vitrine');
+    if(!(db||deja||muet))zoom();
     if(muet)try{h.setAttribute('data-muet','1');}catch(x){}
     // La clé d'empreinte est déjà lue plus haut : si elle existe, le signe
     // n'a aucune raison d'attendre le JavaScript pour se montrer.
@@ -432,6 +455,8 @@ window.addEventListener('appinstalled',function(){
     "Stock qui baisse à chaque vente et liste de ce qu'il faut racheter",
     "Carnet de crédit : qui doit combien, depuis quand",
     "Plusieurs vendeurs, chacun son code et sa caisse",
+    "Commandes à livrer : acompte, livreur, argent ramené",
+    "Vêtements et chaussures : tailles et pointures d'un toucher",
     "Fonctionne entièrement sans réseau"
   ]
 }
@@ -3918,8 +3943,8 @@ body{max-width:min(100%,1200px)}
 html:has(#s-landing.on){background:#FFFDF8}
 /* Le site prend toute la largeur ; l'app garde sa colonne. */
 body:has(#s-landing.on){max-width:none}
-#s-landing{--ink:#1B0D45;--ink2:#4B4366;--amb:#FFB020;--vert:#12C26B;--rose:#FF5FA2;--bleu:#2F6BFF;
-  --lilas:#7C5CFF;--lime:#D9F55B;--papier:#FFFDF8;--creme:#FFF4DF;--trait:#ECE6DA;
+#s-landing{--ink:#1B0D45;--ink2:#4B4366;--amb:#FFB020;--vert:#0B7A45;--rose:#C2410C;--bleu:#4A35C8;
+  --lilas:#6A4BE8;--lime:#FFE27A;--chaud:#FFF1D6;--papier:#FFFDF8;--creme:#FFF4DF;--trait:#ECE6DA;
   background:var(--papier);align-items:stretch;padding:0;color:var(--ink);overflow-x:hidden}
 #s-landing *{box-sizing:border-box}
 html:not(.tel-en) #s-landing .en,html.tel-en #s-landing .fr{display:none}
@@ -3934,14 +3959,14 @@ html:not(.tel-en) #s-landing .en,html.tel-en #s-landing .fr{display:none}
   border-bottom:1px solid var(--trait);transform:translateY(-110%);transition:transform .3s ease}
 #s-landing .vt-nav.on{transform:none}
 #s-landing .vt-nav-m{display:none;font-family:'Outfit',sans-serif;font-size:17px;font-weight:900;color:var(--ink);white-space:nowrap;cursor:pointer}
-#s-landing .vt-nav-m span{color:#E08A00}
+#s-landing .vt-nav-m span{color:#B86A00}
 #s-landing .vt-liens{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
 #s-landing .vt-liens::-webkit-scrollbar{display:none}
 #s-landing .vt-l{flex:0 0 auto;background:none;border:none;border-radius:999px;padding:8px 12px;font-family:'Outfit',sans-serif;
-  font-size:13px;font-weight:800;color:var(--ink2);cursor:pointer;min-height:36px}
+  font-size:13px;font-weight:800;color:var(--ink2);cursor:pointer;min-height:44px}
 #s-landing .vt-l.ici{background:var(--ink);color:#fff}
 #s-landing .vt-nav-cta{flex:0 0 auto;background:var(--ink);color:#fff;border:none;border-radius:999px;padding:10px 16px;
-  font-family:'Outfit',sans-serif;font-size:13.5px;font-weight:900;cursor:pointer;min-height:40px}
+  font-family:'Outfit',sans-serif;font-size:13.5px;font-weight:900;cursor:pointer;min-height:44px}
 
 /* ── Sa boutique est déjà sur ce téléphone ── */
 #s-landing .vt-connu{background:var(--ink);color:#fff;padding:10px 16px}
@@ -3957,11 +3982,11 @@ html:not(.tel-en) #s-landing .en,html.tel-en #s-landing .fr{display:none}
   bottom:40px;right:38%;transform:rotate(-14deg);opacity:.9}
 #s-landing .vt-hero-in{position:relative;display:grid;gap:28px}
 #s-landing .vt-marque{font-family:'Outfit',sans-serif;font-size:19px;font-weight:900;color:var(--ink);margin-bottom:18px}
-#s-landing .vt-marque span,#s-landing .vt-pied-m span{color:#E08A00}
+#s-landing .vt-marque span{color:#B86A00}#s-landing .vt-pied-m span{color:#FFB020}
 #s-landing .vt-pastille{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--ink);border-radius:999px;
   padding:6px 13px;font-size:12.5px;font-weight:800;color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
-#s-landing .vt-pastille i{width:8px;height:8px;border-radius:50%;background:var(--vert);box-shadow:0 0 0 0 rgba(18,194,107,.5);animation:vtPouls 2s infinite}
-@keyframes vtPouls{0%{box-shadow:0 0 0 0 rgba(18,194,107,.55)}70%{box-shadow:0 0 0 9px rgba(18,194,107,0)}100%{box-shadow:0 0 0 0 rgba(18,194,107,0)}}
+#s-landing .vt-pastille i{width:8px;height:8px;border-radius:50%;background:var(--vert);box-shadow:0 0 0 0 rgba(11,122,69,.45);animation:vtPouls 2s infinite}
+@keyframes vtPouls{0%{box-shadow:0 0 0 0 rgba(11,122,69,.5)}70%{box-shadow:0 0 0 9px rgba(11,122,69,0)}100%{box-shadow:0 0 0 0 rgba(11,122,69,0)}}
 #s-landing .vt-t{font-family:'Outfit',sans-serif;font-size:46px;line-height:1.02;font-weight:900;letter-spacing:-.035em;
   color:var(--ink);margin:18px 0 14px;position:relative}
 #s-landing .vt-t b{color:inherit}
@@ -3992,7 +4017,7 @@ html.site-connu #s-landing #vt-b2{display:none}
   background-image:radial-gradient(circle,#CFC6F5 1.2px,transparent 1.3px);background-size:18px 18px;
   padding:66px 16px 64px;min-height:440px;overflow:hidden}
 #s-landing .vt-cadre-nom{position:absolute;top:18px;left:18px;font-size:11.5px;font-weight:800;color:var(--bleu);letter-spacing:.01em}
-#s-landing .vt-cadre-nom s{text-decoration:none;color:#8C86A8;font-weight:700;margin-left:6px}
+#s-landing .vt-cadre-nom s{text-decoration:none;color:#6E6789;font-weight:700;margin-left:6px}
 #s-landing .vt-tel2{position:relative;width:236px;margin:0 auto;background:var(--ink);border-radius:30px;padding:9px;
   box-shadow:0 26px 50px rgba(27,13,69,.28)}
 #s-landing .vt-sel{position:absolute;inset:-7px;border:1.5px solid var(--bleu);border-radius:3px;pointer-events:none}
@@ -4017,7 +4042,7 @@ html.site-connu #s-landing #vt-b2{display:none}
   background:#E53935;color:#fff;font-size:10px;font-weight:900;line-height:17px}
 #s-landing .vt-encaisser{margin-top:9px;background:var(--vert);color:#fff;border-radius:12px;padding:10px;text-align:center;font-size:11.5px;font-weight:900;letter-spacing:.03em;transition:transform .18s}
 #s-landing .vt-encaisser.tap{transform:scale(.93)}
-#s-landing .vt-paye{position:absolute;inset:0;background:rgba(18,194,107,.97);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;
+#s-landing .vt-paye{position:absolute;inset:0;background:rgba(11,122,69,.97);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:4px;font-size:15px;font-weight:900;opacity:0;transform:scale(1.06);transition:opacity .3s,transform .3s;border-radius:23px}
 #s-landing .vt-paye em{font-style:normal;font-size:38px}
 #s-landing .vt-paye b{font-size:22px}
@@ -4039,7 +4064,7 @@ html.site-connu #s-landing #vt-b2{display:none}
 #s-landing .vt-reseau i{width:3px;background:currentColor;border-radius:1px;opacity:.25}
 #s-landing .vt-reseau i:nth-child(1){height:4px}#s-landing .vt-reseau i:nth-child(2){height:8px}#s-landing .vt-reseau i:nth-child(3){height:12px}
 #s-landing .vt-reseau.vt-plein i{opacity:1}
-#s-landing .vt-ex{text-align:center;font-size:11px;font-weight:700;color:#8C86A8;margin-top:8px}
+#s-landing .vt-ex{text-align:center;font-size:11px;font-weight:700;color:#6E6789;margin-top:8px}
 
 /* ── Le bandeau qui défile ── */
 #s-landing .vt-defile{background:var(--ink);color:#fff;overflow:hidden;padding:15px 0;transform:rotate(-1.2deg);margin:6px -10px 0;position:relative;z-index:2}
@@ -4054,7 +4079,7 @@ html.site-connu #s-landing #vt-b2{display:none}
 #s-landing .vt-preuves{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:38px 0 6px}
 #s-landing .vt-p{background:#fff;border:1.5px solid var(--ink);border-radius:18px;padding:16px 8px 14px;text-align:center;box-shadow:4px 4px 0 var(--c)}
 #s-landing .vt-p b{display:block;font-family:'Outfit',sans-serif;font-size:30px;font-weight:900;color:var(--ink);line-height:1;letter-spacing:-.02em}
-#s-landing .vt-p i{font-style:normal;display:block;font-size:11.5px;font-weight:700;color:var(--ink2);margin-top:6px;line-height:1.3}
+#s-landing .vt-p i{font-style:normal;display:block;font-size:13px;font-weight:700;color:var(--ink2);margin-top:6px;line-height:1.3}
 #s-landing .vt-bloc{padding:64px 0 10px;scroll-margin-top:64px}
 #s-landing .vt-etiq{display:inline-flex;align-items:center;gap:6px;background:var(--creme);border-radius:999px;padding:6px 13px;
   font-size:12.5px;font-weight:900;color:var(--ink);letter-spacing:.02em;margin-bottom:14px}
@@ -4108,7 +4133,7 @@ html.site-connu #s-landing #vt-b2{display:none}
 @keyframes vtTape2{0%{transform:scale(1)}40%{transform:scale(.92)}100%{transform:scale(1)}}
 #s-landing .vt-bulle{position:absolute;max-width:250px;background:#DCF8C6;border-radius:14px 14px 4px 14px;padding:10px 12px;font-size:12.5px;font-weight:700;
   color:#1B3A12;box-shadow:0 8px 20px rgba(0,0,0,.12);right:14px;bottom:18px}
-#s-landing .vt-bulle b{display:block;font-size:10px;color:#128C4A;margin-bottom:3px;letter-spacing:.04em;text-transform:uppercase}
+#s-landing .vt-bulle b{display:block;font-size:10px;color:#0B7A45;margin-bottom:3px;letter-spacing:.04em;text-transform:uppercase}
 /* 2 · gros et détail */
 #s-landing .vt-gtuile{position:relative;background:#E0F7F1;border-radius:16px;padding:14px 12px 46px;text-align:center}
 #s-landing .vt-gtuile em{font-style:normal;font-size:34px;display:block}
@@ -4199,7 +4224,7 @@ html.site-connu #s-landing #vt-b2{display:none}
 #s-landing .vt-donut{transform:rotate(-90deg);flex:0 0 auto}
 #s-landing .vt-donut circle{fill:none;stroke-width:6;stroke-dasharray:0 100;transition:stroke-dasharray 1.1s cubic-bezier(.2,.8,.2,1)}
 #s-landing .vt-donut .d0{stroke:#EEE9F7;stroke-dasharray:100 0}
-#s-landing .vt-donut .d1{stroke:#12C26B}#s-landing .vt-donut .d2{stroke:#FF7A00;stroke-dashoffset:-62}#s-landing .vt-donut .d3{stroke:#FFCC00;stroke-dashoffset:-85}
+#s-landing .vt-donut .d1{stroke:#0B7A45}#s-landing .vt-donut .d2{stroke:#FF7A00;stroke-dashoffset:-62}#s-landing .vt-donut .d3{stroke:#FFCC00;stroke-dashoffset:-85}
 #s-landing .vt-rapport.vu .d1{stroke-dasharray:62 38}
 #s-landing .vt-rapport.vu .d2{stroke-dasharray:23 77;transition-delay:.25s}
 #s-landing .vt-rapport.vu .d3{stroke-dasharray:15 85;transition-delay:.5s}
@@ -4209,7 +4234,7 @@ html.site-connu #s-landing #vt-b2{display:none}
 #s-landing .vt-r-modes li b{margin-left:auto}
 
 /* ══ LE PRIX ══ */
-#s-landing .vt-prix-bloc{background:var(--lime);padding:64px 0 66px}
+#s-landing .vt-prix-bloc{background:var(--chaud);padding:64px 0 66px}
 #s-landing .vt-prix-bloc .vt-etiq{background:rgba(27,13,69,.08)}
 #s-landing .vt-prix-in{display:grid;gap:22px;align-items:center}
 #s-landing .vt-prix-n0{position:relative;display:block;width:max-content}
@@ -4245,19 +4270,42 @@ html.site-connu #s-landing #vt-b2{display:none}
 #s-landing .vt-neuf{margin:16px 0 0;max-width:none;background:var(--creme);border:1.5px dashed #E8C98A;border-radius:16px;padding:13px 15px}
 #s-landing .vt-neuf:empty,#s-landing .vt-neuf-t:empty{display:none}
 #s-landing .vt-neuf-t{font-size:13.5px;font-weight:600;color:#5C4B6E;line-height:1.55}
-#s-landing .vt-neuf-t b{color:#B87411;font-weight:900}
+#s-landing .vt-neuf-t b{color:#9A5B00;font-weight:900}
 
 /* ══ MYBAR ══ */
-#s-landing .vt-mybar{position:relative;overflow:hidden;background:#0B3B32 linear-gradient(150deg,#06231F,#0E3A31 55%,#167061);color:#fff;border-radius:30px;
+#s-landing .vt-mybar{position:relative;overflow:hidden;background:#1B0D45 linear-gradient(150deg,#140A35,#241257 55%,#3A2390);color:#fff;border-radius:30px;
   padding:34px 24px;text-align:center}
 #s-landing .vt-mybar em{font-style:normal;font-size:52px;display:block;line-height:1;margin-bottom:10px;position:relative}
 #s-landing .vt-mybar b{display:block;font-family:'Outfit',sans-serif;font-size:28px;font-weight:900;line-height:1.15;margin-bottom:10px;position:relative;letter-spacing:-.02em}
 #s-landing .vt-mybar > i{display:block;font-style:normal;font-size:15.5px;font-weight:600;line-height:1.6;color:rgba(255,255,255,.82);max-width:560px;margin:0 auto 20px;position:relative}
-#s-landing .vt-mybar a{display:inline-block;background:#F6B93B;color:#06231F;border-radius:999px;padding:15px 28px;font-size:16px;font-weight:900;text-decoration:none;position:relative;box-shadow:4px 4px 0 rgba(0,0,0,.25)}
+#s-landing .vt-mybar a{display:inline-block;background:#FFB020;color:#1B0D45;border-radius:999px;padding:15px 28px;font-size:16px;font-weight:900;text-decoration:none;position:relative;box-shadow:4px 4px 0 rgba(0,0,0,.25)}
 #s-landing .vt-bulles i{position:absolute;font-style:normal;font-size:30px;opacity:.22;animation:vtMonte 7s ease-in-out infinite}
 #s-landing .vt-bulles i:nth-child(1){left:8%;top:20%}#s-landing .vt-bulles i:nth-child(2){right:10%;top:14%;animation-delay:1.5s}
 #s-landing .vt-bulles i:nth-child(3){left:14%;bottom:12%;animation-delay:3s}#s-landing .vt-bulles i:nth-child(4){right:16%;bottom:16%;animation-delay:4.5s}
 @keyframes vtMonte{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-16px) rotate(8deg)}}
+
+/* 24.90 — « Tu vends en ligne ? » : crème chaude et encre, comme le prix. */
+#s-landing .vt-enligne{margin-top:22px;background:var(--chaud);border:1.5px solid var(--ink);border-radius:30px;padding:30px 24px;box-shadow:6px 6px 0 var(--ink)}
+#s-landing .vt-enligne em{font-style:normal;font-size:44px;display:block;line-height:1;margin-bottom:10px}
+#s-landing .vt-enligne b{display:block;font-family:'Outfit',sans-serif;font-size:26px;font-weight:900;line-height:1.15;letter-spacing:-.02em;color:var(--ink);margin-bottom:14px}
+#s-landing .vt-enligne ul{list-style:none;padding:0;margin:0 0 20px;display:grid;gap:10px}
+#s-landing .vt-enligne li{display:flex;gap:10px;font-size:16px;font-weight:700;line-height:1.45;color:var(--ink)}
+#s-landing .vt-enligne a{display:inline-block;background:var(--ink);color:#fff;border-radius:999px;padding:15px 26px;font-size:16px;font-weight:900;text-decoration:none;min-height:44px}
+@media (min-width:760px){#s-landing .vt-enligne{padding:38px 44px}#s-landing .vt-enligne b{font-size:32px}}
+
+/* 24.92 — Le numéro du patron, en grand, qui ouvre WhatsApp. */
+#s-landing .vt-num{display:block;margin-top:12px;font-family:'Outfit',sans-serif;font-size:min(48px,calc((100vw - 96px) / 9.4));font-weight:900;color:var(--ink);text-decoration:none;letter-spacing:-.01em;line-height:1.15;white-space:nowrap;text-align:center;min-height:44px}
+/* 24.91 — Le vendeur WhatsApp : l'encre, l'ambre, une bulle WhatsApp. */
+#s-landing .vt-vendeur{background:var(--ink);color:#fff;border-radius:30px;padding:30px 24px;box-shadow:6px 6px 0 var(--amb)}
+#s-landing .vt-vendeur-p{display:inline-block;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 14px;font-size:13.5px;font-weight:800;margin-bottom:14px}
+#s-landing .vt-vendeur-t{font-family:'Outfit',sans-serif;font-size:30px;font-weight:900;line-height:1.1;letter-spacing:-.02em;margin:0 0 16px;color:#fff}
+#s-landing .vt-vendeur ul{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:10px}
+#s-landing .vt-vendeur li{display:flex;gap:10px;font-size:16px;font-weight:700;line-height:1.45;color:rgba(255,255,255,.92)}
+#s-landing .vt-vendeur-b{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#s-landing .vt-vendeur-b a{display:inline-flex;align-items:center;min-height:48px;border-radius:999px;padding:0 22px;font-size:16px;font-weight:900;text-decoration:none}
+#s-landing #vv-b1{background:var(--amb);color:var(--ink)}
+#s-landing #vv-b2{color:#fff;text-decoration:underline;text-underline-offset:3px;padding:0 6px}
+@media (min-width:760px){#s-landing .vt-vendeur{padding:40px 46px}#s-landing .vt-vendeur-t{font-size:40px}}
 
 /* ══ ÉCRIRE ══ */
 #s-landing .vt-ecrire{display:grid;gap:18px;align-items:center;background:var(--creme);border-radius:30px;padding:30px 24px}
@@ -4287,8 +4335,8 @@ html.site-connu #s-landing #vt-b2{display:none}
 #s-landing .vt-pied{margin-top:70px;background:var(--ink);color:rgba(255,255,255,.72);padding:40px 0 46px;border-top:none;text-align:left;font-size:13.5px;font-weight:600;line-height:2}
 #s-landing .vt-pied-in{display:grid;gap:14px}
 #s-landing .vt-pied-m{font-family:'Outfit',sans-serif;font-size:26px;font-weight:900;color:#fff}
-#s-landing .vt-pied a{color:#fff;text-decoration:underline;text-underline-offset:3px}
-#s-landing #vt-pied-v{color:rgba(255,255,255,.4)}
+#s-landing .vt-pied a{color:#fff;text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:10px 0}
+#s-landing #vt-pied-v{color:rgba(255,255,255,.62)}
 
 /* ══ L'APPARITION AU DÉFILEMENT ══
    ⚠️ Seulement si le petit script est là (`html.vt-anim`) : sans lui, tout
@@ -4529,6 +4577,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
     <div class="vt-nav-m" onclick="allerSection('v-top')"><i class="vt-logo"></i>My<span>BoutiQ</span></div>
     <div class="vt-liens" id="vt-liens">
       <button class="vt-l" id="nv-top"    onclick="allerSection('v-top')">Accueil</button>
+      <button class="vt-l" id="nv-vendeur" onclick="allerSection('v-vendeur')">Vendeur WhatsApp</button>
       <button class="vt-l" id="nv-faire"  onclick="allerSection('v-faire')">Ce que ça fait</button>
       <button class="vt-l" id="nv-prix"   onclick="allerSection('v-prix')">Le prix</button>
       <button class="vt-l" id="nv-avis"   onclick="allerSection('v-avis')">Les commerçants</button>
@@ -4593,8 +4642,8 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
 
   <!-- Le bandeau qui défile : ce que fait l'app, en mots qu'il emploie. -->
   <div class="vt-defile" aria-hidden="true"><div class="vt-defile-in">
-    <span>🧾 <b class="fr">Vendre</b><b class="en">Sell</b></span><span>📦 <b class="fr">Carton et pièce</b><b class="en">Box and piece</b></span><span>📓 <b class="fr">Crédit des clients</b><b class="en">Customer credit</b></span><span>🟠 Orange Money</span><span>🟡 MTN MoMo</span><span>📶 <b class="fr">Sans réseau</b><b class="en">Offline</b></span><span>👥 <b class="fr">Tes vendeurs</b><b class="en">Your sellers</b></span><span>📉 <b class="fr">Le stock</b><b class="en">Stock</b></span><span>🌙 <b class="fr">Le rapport du soir</b><b class="en">Evening report</b></span>
-    <span>🧾 <b class="fr">Vendre</b><b class="en">Sell</b></span><span>📦 <b class="fr">Carton et pièce</b><b class="en">Box and piece</b></span><span>📓 <b class="fr">Crédit des clients</b><b class="en">Customer credit</b></span><span>🟠 Orange Money</span><span>🟡 MTN MoMo</span><span>📶 <b class="fr">Sans réseau</b><b class="en">Offline</b></span><span>👥 <b class="fr">Tes vendeurs</b><b class="en">Your sellers</b></span><span>📉 <b class="fr">Le stock</b><b class="en">Stock</b></span><span>🌙 <b class="fr">Le rapport du soir</b><b class="en">Evening report</b></span>
+    <span>🧾 <b class="fr">Vendre</b><b class="en">Sell</b></span><span>📦 <b class="fr">Carton et pièce</b><b class="en">Box and piece</b></span><span>📓 <b class="fr">Crédit des clients</b><b class="en">Customer credit</b></span><span>🟠 Orange Money</span><span>🟡 MTN MoMo</span><span>📶 <b class="fr">Sans réseau</b><b class="en">Offline</b></span><span>👥 <b class="fr">Tes vendeurs</b><b class="en">Your sellers</b></span><span>📉 <b class="fr">Le stock</b><b class="en">Stock</b></span><span>🛵 <b class="fr">Commandes à livrer</b><b class="en">Orders to deliver</b></span><span>👗 <b class="fr">Tailles S à 3XL</b><b class="en">Sizes S to 3XL</b></span><span>🌙 <b class="fr">Le rapport du soir</b><b class="en">Evening report</b></span>
+    <span>🧾 <b class="fr">Vendre</b><b class="en">Sell</b></span><span>📦 <b class="fr">Carton et pièce</b><b class="en">Box and piece</b></span><span>📓 <b class="fr">Crédit des clients</b><b class="en">Customer credit</b></span><span>🟠 Orange Money</span><span>🟡 MTN MoMo</span><span>📶 <b class="fr">Sans réseau</b><b class="en">Offline</b></span><span>👥 <b class="fr">Tes vendeurs</b><b class="en">Your sellers</b></span><span>📉 <b class="fr">Le stock</b><b class="en">Stock</b></span><span>🛵 <b class="fr">Commandes à livrer</b><b class="en">Orders to deliver</b></span><span>👗 <b class="fr">Tailles S à 3XL</b><b class="en">Sizes S to 3XL</b></span><span>🌙 <b class="fr">Le rapport du soir</b><b class="en">Evening report</b></span>
   </div></div>
 
   <div class="vt-corps">
@@ -4603,14 +4652,36 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
     <div class="vt-w">
       <div class="vt-preuves">
         <div class="vt-p rv" style="--c:#FFB020"><b data-compte="0">0 F</b><i id="vt-p1">pour commencer</i></div>
-        <div class="vt-p rv" style="--c:#7C5CFF"><b data-compte="873">873</b><i id="vt-p2">articles déjà prêts</i></div>
-        <div class="vt-p rv" style="--c:#12C26B"><b>0</b><i id="vt-p3">barre de réseau</i></div>
+        <div class="vt-p rv" style="--c:#6A4BE8"><b data-compte="873">873</b><i id="vt-p2">articles déjà prêts</i></div>
+        <div class="vt-p rv" style="--c:#0B7A45"><b>0</b><i id="vt-p3">barre de réseau</i></div>
       </div>
     </div>
 
     <!-- ═══ CE QUE ÇA FAIT — six scènes qui se jouent ═══
          ⚠️ AUCUNE FONCTION INVENTÉE : chacune existe et se touche dans la
          boutique d'exemple, à un bouton d'ici. -->
+    <!-- ⭐ 24.91 — LE VENDEUR WHATSAPP (le patron, 04/12 : « le marketing se
+         base à 70 % sur cet agent »). Même promesse que /accueil, au mot
+         près : ce que le code fait ou refuse, le pilote de février, rien
+         de plus. Le nom « MyVendeur » attend la vérification OAPI. -->
+    <section class="vt-sec vt-bloc" id="v-vendeur">
+      <div class="vt-w">
+        <div class="vt-vendeur rv">
+          <div class="vt-vendeur-p" id="vv-p">🤖 Pilote : février 2027 · gratuit pendant le pilote</div>
+          <h2 class="vt-vendeur-t" id="vv-t">Ton vendeur WhatsApp. Il répond, même la nuit.</h2>
+          <ul>
+            <li id="vv-1">💬 <span>Il répond à tes clients avec les prix de ta caisse, jour et nuit.</span></li>
+            <li id="vv-2">🤝 <span>Il négocie, mais jamais sous ton prix plancher ni sous ton prix d'achat.</span></li>
+            <li id="vv-3">📦 <span>Il prend la commande ; tu reprends la main dès que tu réponds toi-même.</span></li>
+          </ul>
+          <div class="vt-vendeur-b">
+            <a href="https://wa.me/237689335389?text=Bonjour%20MyBoutiQ%20%F0%9F%91%8B%0AJe%20veux%20%C3%AAtre%20dans%20le%20pilote%20du%20vendeur%20WhatsApp.%0AMa%20boutique%20%3A%20%0ACe%20que%20je%20vends%20%3A%20%0AMa%20ville%20%3A%20" target="_blank" rel="noopener" id="vv-b1">💬 Je veux mon vendeur WhatsApp</a>
+            <a href="/accueil#vendeur" id="vv-b2">Tout savoir sur lui →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="vt-sec vt-bloc" id="v-faire">
       <div class="vt-w">
         <div class="vt-etiq rv">🧰 <span class="fr">Ce que ça fait</span><span class="en">What it does</span></div>
@@ -4619,11 +4690,11 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
         <div class="vt-demo rv" id="vt-demo">
           <div class="vt-onglets" role="tablist">
             <button class="vt-o on" data-s="0" style="--c:#FFB020" role="tab"><em>🧾</em><span><b id="vf1-t">Vendre</b><i id="vf1-d">Tu touches l'article, le total monte, tu encaisses. Le ticket part sur WhatsApp.</i></span><u></u></button>
-            <button class="vt-o" data-s="1" style="--c:#12C26B" role="tab"><em>📦</em><span><b id="vf2-t">Gros et détail</b><i id="vf2-d">Pièce, carton, casier. Et la même boisson en 50 cl et en 1,5 L — chacune son prix, chacune son stock.</i></span><u></u></button>
-            <button class="vt-o" data-s="2" style="--c:#2F6BFF" role="tab"><em>📉</em><span><b id="vf3-t">Le stock se tient seul</b><i id="vf3-d">Il baisse à chaque vente et te dit ce qu'il faut aller racheter.</i></span><u></u></button>
-            <button class="vt-o" data-s="3" style="--c:#FF5FA2" role="tab"><em>👥</em><span><b id="vf4-t">Tes vendeurs</b><i id="vf4-d">Chacun sa caisse, chacun son code. Tu vois qui a vendu quoi.</i></span><u></u></button>
-            <button class="vt-o" data-s="4" style="--c:#7C5CFF" role="tab"><em>📓</em><span><b id="vf5-t">Le carnet de crédit</b><i id="vf5-d">Qui te doit combien, depuis quand. La relance part d'un doigt.</i></span><u></u></button>
-            <button class="vt-o" data-s="5" style="--c:#14B8C4" role="tab"><em>📶</em><span><b id="vf6-t">Sans réseau</b><i id="vf6-d">Tout marche hors connexion. Ça se range tout seul quand le réseau revient.</i></span><u></u></button>
+            <button class="vt-o" data-s="1" style="--c:#0B7A45" role="tab"><em>📦</em><span><b id="vf2-t">Gros et détail</b><i id="vf2-d">Pièce, carton, casier. Et la même boisson en 50 cl et en 1,5 L — chacune son prix, chacune son stock.</i></span><u></u></button>
+            <button class="vt-o" data-s="2" style="--c:#4A35C8" role="tab"><em>📉</em><span><b id="vf3-t">Le stock se tient seul</b><i id="vf3-d">Il baisse à chaque vente et te dit ce qu'il faut aller racheter.</i></span><u></u></button>
+            <button class="vt-o" data-s="3" style="--c:#C2410C" role="tab"><em>👥</em><span><b id="vf4-t">Tes vendeurs</b><i id="vf4-d">Chacun sa caisse, chacun son code. Tu vois qui a vendu quoi.</i></span><u></u></button>
+            <button class="vt-o" data-s="4" style="--c:#6A4BE8" role="tab"><em>📓</em><span><b id="vf5-t">Le carnet de crédit</b><i id="vf5-d">Qui te doit combien, depuis quand. La relance part d'un doigt.</i></span><u></u></button>
+            <button class="vt-o" data-s="5" style="--c:#0B7A45" role="tab"><em>📶</em><span><b id="vf6-t">Sans réseau</b><i id="vf6-d">Tout marche hors connexion. Ça se range tout seul quand le réseau revient.</i></span><u></u></button>
           </div>
           <div class="vt-plateau" aria-hidden="true">
             <!-- 1 · VENDRE -->
@@ -4636,7 +4707,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
               <div class="vt-bulle s5"><b>WhatsApp</b>🧾 <span class="fr">Ets Marie — reçu : 1 600 F. Merci !</span><span class="en">Ets Marie — receipt: 1,600 F. Thank you!</span></div>
             </div>
             <!-- 2 · GROS ET DÉTAIL -->
-            <div class="vt-sc" data-s="1" style="--c:#12C26B">
+            <div class="vt-sc" data-s="1" style="--c:#0B7A45">
               <div class="vt-mini">
                 <div class="vt-gtuile s1"><em>🧼</em><b>Savon Mont Claire</b><strong>13 000 F</strong><i><span class="fr">le carton de 24</span><span class="en">box of 24</span></i><span class="vt-gpiece s3">600 <small><span class="fr">la pièce</span><span class="en">each</span></small></span></div>
                 <div class="vt-ligne s2">📦 <span class="fr">1 carton (24)</span><span class="en">1 box (24)</span><b>13 000 F</b></div>
@@ -4645,7 +4716,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
               </div>
             </div>
             <!-- 3 · LE STOCK -->
-            <div class="vt-sc" data-s="2" style="--c:#2F6BFF">
+            <div class="vt-sc" data-s="2" style="--c:#4A35C8">
               <div class="vt-mini">
                 <div class="vs-stk"><span>🍚 <span class="fr">Riz</span><span class="en">Rice</span></span><i class="vt-jauge j1"><u></u></i><b class="vt-alerte"><span class="fr">À racheter</span><span class="en">Restock</span></b></div>
                 <div class="vs-stk"><span>🧼 Savon</span><i class="vt-jauge j2"><u></u></i><b>72</b></div>
@@ -4654,16 +4725,16 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
               </div>
             </div>
             <!-- 4 · TES VENDEURS -->
-            <div class="vt-sc" data-s="3" style="--c:#FF5FA2">
+            <div class="vt-sc" data-s="3" style="--c:#C2410C">
               <div class="vt-mini">
-                <div class="vt-vend"><i style="background:#FF5FA2">I</i><span>Ibrahim<small>🔐 <span class="fr">son code</span><span class="en">own code</span></small></span><em class="vt-barre b1"><u></u></em><b>12</b></div>
-                <div class="vt-vend"><i style="background:#2F6BFF">G</i><span>Grace<small>🔐 <span class="fr">son code</span><span class="en">own code</span></small></span><em class="vt-barre b2"><u></u></em><b>7</b></div>
+                <div class="vt-vend"><i style="background:#C2410C">I</i><span>Ibrahim<small>🔐 <span class="fr">son code</span><span class="en">own code</span></small></span><em class="vt-barre b1"><u></u></em><b>12</b></div>
+                <div class="vt-vend"><i style="background:#4A35C8">G</i><span>Grace<small>🔐 <span class="fr">son code</span><span class="en">own code</span></small></span><em class="vt-barre b2"><u></u></em><b>7</b></div>
                 <div class="vt-vend"><i style="background:#FFB020">M</i><span>Marie<small>👑 <span class="fr">patronne</span><span class="en">owner</span></small></span><em class="vt-barre b3"><u></u></em><b>4</b></div>
                 <div class="vt-liste s4"><span class="fr">Ventes du jour, par vendeur</span><span class="en">Today's sales, by seller</span></div>
               </div>
             </div>
             <!-- 5 · LE CRÉDIT -->
-            <div class="vt-sc" data-s="4" style="--c:#7C5CFF">
+            <div class="vt-sc" data-s="4" style="--c:#6A4BE8">
               <div class="vt-mini">
                 <div class="vt-client"><i>B</i><span>Brigitte<small><span class="fr">depuis 12 jours</span><span class="en">for 12 days</span></small></span><b>4 500 F</b></div>
                 <div class="vt-client"><i style="background:#14B8C4">P</i><span>Paul<small><span class="fr">depuis 3 jours</span><span class="en">for 3 days</span></small></span><b>1 200 F</b></div>
@@ -4672,7 +4743,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
               <div class="vt-bulle s3"><b>WhatsApp</b><span class="fr">Bonjour Brigitte, il reste 4 500 F chez Ets Marie. Merci !</span><span class="en">Hello Brigitte, 4,500 F is still due at Ets Marie. Thanks!</span></div>
             </div>
             <!-- 6 · SANS RÉSEAU -->
-            <div class="vt-sc" data-s="5" style="--c:#14B8C4">
+            <div class="vt-sc" data-s="5" style="--c:#0B7A45">
               <div class="vt-mini">
                 <div class="vt-res"><span class="vt-reseau vt-res-off"><i></i><i></i><i></i></span><span class="fr">Pas de réseau</span><span class="en">No network</span><span class="vt-res-on s4"><span class="vt-reseau vt-plein"><i></i><i></i><i></i></span> <span class="fr">Réseau revenu</span><span class="en">Back online</span></span></div>
                 <div class="vt-file s1">🧾 1 600 F<b><em class="ec">⏳</em><em class="ok">✓</em></b></div>
@@ -4717,7 +4788,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
     <section class="vt-sec vt-bloc vt-prix-bloc" id="v-prix">
       <div class="vt-w vt-prix-in">
         <div>
-          <div class="vt-etiq rv">💰 <span id="vp-t">Combien ça coûte</span></div>
+          <div class="vt-etiq rv" role="heading" aria-level="2">💰 <span id="vp-t">Combien ça coûte</span></div>
           <div class="vt-prix-n0 rv"><b id="vp-n">0 F</b><span class="vt-etoile">✦</span></div>
           <div class="vt-prix-s rv" id="vp-s">La caisse, pour toujours. Tout le reste est gratuit jusqu'au 1ᵉʳ mars 2027.</div>
         </div>
@@ -4726,12 +4797,12 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
                décidées par le patron le 27/11, et l'offre fondateurs pour ceux
                qui ont essayé pendant la construction. -->
           <ul>
-            <li class="rv" id="vp-l1"><b>Gratuit — 0 F, pour toujours :</b> ventes, stock, dettes, clôture du soir, une boutique.</li>
-            <li class="rv" id="vp-l2"><b>Pro — 3 000 F/mois :</b> tes vendeurs sur plusieurs téléphones. <b>Bientôt :</b> l'assistant WhatsApp (rapport du matin, rappels de dettes, réponses à tes clients) et vendre avec la voix. 300 crédits par mois.</li>
-            <li class="rv" id="vp-l3"><b>Grossiste — 5 000 F/mois :</b> tout le Pro, jusqu'à 3 boutiques, puis 1 000 F par boutique en plus. 1 000 crédits par mois.</li>
+            <li class="rv" id="vp-l1"><b>Gratuit — 0 F, pour toujours :</b> ventes, stock, dettes, commandes à livrer, clôture du soir, une boutique.</li>
+            <li class="rv" id="vp-l2"><b>Pro — 3 000 F/mois :</b> tes vendeurs sur plusieurs téléphones. <b>Bientôt :</b> l'assistant WhatsApp (rapport du matin, rappels de dettes, réponses à tes clients) et vendre avec la voix, avec 300 crédits par mois (1 crédit = 1 message de l'assistant ou 1 commande à la voix).</li>
+            <li class="rv" id="vp-l3"><b>Grossiste — 5 000 F/mois :</b> tout le Pro, jusqu'à 3 boutiques, puis 1 000 F par boutique en plus. 1 000 crédits par mois pour l'assistant et la voix.</li>
             <li class="rv" id="vp-l4"><b>Fondateurs :</b> ta boutique active avant le 31 décembre 2026 a 3 mois de Pro offerts, puis 2 000 F/mois à vie.</li>
           </ul>
-          <div class="vt-prix-note rv" id="vp-note">Aucune publicité, et tes données ne sont vendues à personne. Sans abonnement, tu ne perds jamais tes ventes : la caisse continue. Paiement par Mobile Money ; à la semaine bientôt.</div>
+          <div class="vt-prix-note rv" id="vp-note">Aucune publicité, et tes données ne sont vendues à personne. Quand un abonnement s'arrête, rien ne se ferme et rien ne s'efface : la caisse continue en Gratuit. Paiement par Mobile Money.</div>
         </div>
       </div>
     </section>
@@ -4744,8 +4815,8 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
         <p class="vt-lead rv" id="vt-vs">Chaque phrase ci-dessous vient d'un commerçant, sur le terrain. Chacune a changé l'application.</p>
         <div class="vt-postits">
           <div class="vt-voix rv" style="--c:#FFE27A;--r:-2deg"><q id="vt-q1">Un client vient acheter les jus en palettes, un carton d'huile. Comment on va le facturer, étant donné qu'on vend en détail ?</q><cite id="vt-c1">→ la vente en gros, à son prix, en une tape</cite></div>
-          <div class="vt-voix rv" style="--c:#FFC2E0;--r:1.5deg"><q id="vt-q2">Si un article se mesure en kg, un sac de 50 c'est 50 kg, pas 50 pièces.</q><cite id="vt-c2">→ l'app écrit le mot, plus jamais un nombre nu</cite></div>
-          <div class="vt-voix rv" style="--c:#B9F0D2;--r:-1deg"><q id="vt-q3">Le retour est un peu complexe dans l'app, un petit bouton en haut qu'on trouve à peine.</q><cite id="vt-c3">→ le bouton du téléphone ramène en arrière</cite></div>
+          <div class="vt-voix rv" style="--c:#E7E1FF;--r:1.5deg"><q id="vt-q2">Si un article se mesure en kg, un sac de 50 c'est 50 kg, pas 50 pièces.</q><cite id="vt-c2">→ l'app écrit le mot, plus jamais un nombre nu</cite></div>
+          <div class="vt-voix rv" style="--c:#D3F2E0;--r:-1deg"><q id="vt-q3">Le retour est un peu complexe dans l'app, un petit bouton en haut qu'on trouve à peine.</q><cite id="vt-c3">→ le bouton du téléphone ramène en arrière</cite></div>
         </div>
       </div>
     </section>
@@ -4756,7 +4827,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
     <section class="vt-sec vt-bloc" id="v-qui">
       <div class="vt-w vt-qui-in">
         <div class="vt-qui rv">
-          <div class="vt-etiq">🙋 <span id="vq-t">Qui l'a faite</span></div>
+          <div class="vt-etiq" role="heading" aria-level="2">🙋 <span id="vq-t">Qui l'a faite</span></div>
           <div class="vt-qui-h" id="vq-tete" style="display:none">
             <div class="vt-vis" id="vq-vis"></div>
             <div><div class="vt-qui-n" id="vq-nom"></div><div class="vt-qui-r" id="vq-role"></div></div>
@@ -4777,9 +4848,23 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
         <div class="vt-mybar rv">
           <div class="vt-bulles" aria-hidden="true"><i>🍺</i><i>🥤</i><i>🍾</i><i>🧃</i></div>
           <em>🍻</em>
-          <b id="vb-t">Tu tiens un bar, une buvette&nbsp;?</b>
+          <b id="vb-t" role="heading" aria-level="2">Tu tiens un bar, une buvette&nbsp;?</b>
           <i id="vb-d">Dans MyBoutiQ, choisis « Boissons » : les casiers et les bouteilles, les vidanges consignées, les ardoises de tes clients, tes serveurs — même sans réseau.</i>
           <a href="#" onclick="ouvrirDepuisVitrine('new');return false" id="vb-b">Commencer avec « Boissons » →</a>
+        </div>
+        <!-- ⭐ 24.90 — LA VENTE EN LIGNE, PROMISE PARCE QU'ELLE MARCHE : « Où
+             vends-tu ? » (24.87), les commandes à livrer (24.85), les tailles
+             (24.87). Rien ici n'annonce l'assistant WhatsApp : il est « bientôt »
+             dans le prix, pas avant. -->
+        <div class="vt-enligne rv" id="v-enligne">
+          <em aria-hidden="true">🛵</em>
+          <b id="vl-t" role="heading" aria-level="2">Tu vends sur WhatsApp, Facebook&nbsp;?</b>
+          <ul>
+            <li id="vl-1">📦 <span>Chaque commande se suit : prête, en route, livrée.</span></li>
+            <li id="vl-2">💰 <span>L'acompte, puis l'argent que le livreur ramène : tu sais ce qu'il te doit.</span></li>
+            <li id="vl-3">👗 <span>Une robe en S, M, L, XL, XXL, 3XL : un toucher, un prix.</span></li>
+          </ul>
+          <a href="#" onclick="ouvrirDepuisVitrine('new');return false" id="vl-b">Ouvrir ma boutique →</a>
         </div>
       </div>
     </section>
@@ -4791,7 +4876,10 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
             <h2 class="vt-h2" id="ve-t">Écris-moi</h2>
             <p class="vt-lead" id="ve-s">Une question, un défaut, une idée, un besoin que l'app ne couvre pas encore. Le message arrive sur WhatsApp, et c'est moi qui réponds.</p>
           </div>
+          <!-- 24.92 — le patron : « connecte mon numéro WhatsApp en gros caractères :
+               c'est le chemin pour séduire et fidéliser les clients ». -->
           <button class="vt-wa" id="ve-b" onclick="ecrireAMyboutiq('site')">💬 Écrire sur WhatsApp</button>
+          <a class="vt-num" href="https://wa.me/237689335389" target="_blank" rel="noopener" onclick="ecrireAMyboutiq('site');return false" aria-label="WhatsApp +237 689 335 389">+237 689 335 389</a>
         </div>
         <!-- ⭐ LA COMMUNAUTÉ — ⚠️ VIDE, CE BLOC N'EXISTE PAS. -->
         <div id="ve-comm" style="display:none">
@@ -8421,7 +8509,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.89'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.92'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -10022,6 +10110,21 @@ function _ouvrirLaPorte(){
   }catch(e){}
   if(_connu){try{_demarrerApp();}catch(e){}}
   else setTimeout(_demarrerApp,1150);
+  // ⭐ 24.91 — VENU DE /accueil : « Ouvrir ma caisse » (nouveau), « Voir une
+  // boutique d'exemple » (demo), « J'ai déjà une boutique » (deja). L'écran
+  // demandé suit le démarrage. Un habitué qui touche « Ouvrir ma caisse »
+  // n'est jamais envoyé vers une nouvelle inscription : il a sa porte.
+  try{
+    var _en=(location.search.match(/[?&]entrer=(nouveau|demo|deja)\b/)||[])[1];
+    if(_en){
+      setTimeout(function(){try{
+        if(_en==='demo')entrerDemo();
+        else if(_en==='nouveau'&&!_connu)ouvrirDepuisVitrine('new');
+        else ouvrirDepuisVitrine('old');
+        history.replaceState(null,'',location.pathname);
+      }catch(e){}},(_connu?0:1150)+250);
+    }
+  }catch(e){}
 }
 // ⭐ 24.23 — D'OÙ VIENT CHAQUE BOUTIQUE. Le patron (26/11) veut un numéro
 // WhatsApp officiel pour faire venir des boutiquiers ; pour savoir s'il
@@ -10670,6 +10773,9 @@ function goScreen(id){
   // La vitrine peut aussi se rouvrir autrement qu'au démarrage (boutique
   // supprimée, retour arrière). Sa barre se branche ici, une seule fois.
   if(id==='s-landing'){try{majBlocAuteur();}catch(x){}try{majCommunaute();}catch(x){}try{_brancherNavSite();}catch(x){}}
+  // 24.90 — zoom permis sur le site, bloqué dans la caisse (voir le démarrage).
+  try{var _mv=document.querySelector('meta[name=viewport]');
+    if(_mv)_mv.setAttribute('content',id==='s-landing'?'width=device-width,initial-scale=1.0':'width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no');}catch(x){}
   // ⚠️ L'habitué ne passe JAMAIS par la vitrine : il tombe direct sur la
   // porte, et c'est le seul endroit du démarrage qui n'appelait pas
   // `majBoutonsInstaller()`. Son bouton d'installation n'existait donc pas.
@@ -42028,7 +42134,7 @@ function _ventesDemo(arts){
 // ⚠️ CETTE TABLE DOIT SUIVRE L'ORDRE RÉEL DE LA PAGE : `_majNavSite`
 // la parcourt de haut en bas pour décider quelle puce s'allume. Une table
 // désordonnée allumerait « Pour les bars » pendant qu'on lit le prix.
-var _SECTIONS=[['v-top','nv-top'],['v-faire','nv-faire'],['v-prix','nv-prix'],['v-avis','nv-avis'],
+var _SECTIONS=[['v-top','nv-top'],['v-vendeur','nv-vendeur'],['v-faire','nv-faire'],['v-prix','nv-prix'],['v-avis','nv-avis'],
                ['v-qui','nv-qui'],['v-bar','nv-bar'],['v-ecrire','nv-ecrire']];
 // ⚠️ EN BAS DE PAGE, LES DEUX DERNIÈRES SECTIONS NE PEUVENT PLUS MONTER :
 // la page est finie, le défilement bute. On touchait « Le prix », la page
@@ -42162,6 +42268,19 @@ function _vitrineLangue(){
     'vb-t':'Do you run a bar, a pub?',
     'vb-d':'In MyBoutiQ, choose “Drinks”: crates and bottles, deposit empties, your customers’ tabs, your waiters — even offline.',
     'vb-b':'Start with “Drinks” →',
+    'nv-vendeur':'WhatsApp seller',
+    'vv-p':'🤖 Pilot: February 2027 · free during the pilot',
+    'vv-t':'Your WhatsApp seller. It answers, even at night.',
+    'vv-1':'💬 <span>It answers your customers with the prices from your till, day and night.</span>',
+    'vv-2':'🤝 <span>It haggles, but never below your floor price or your cost.</span>',
+    'vv-3':'📦 <span>It takes the order; you take over as soon as you reply yourself.</span>',
+    'vv-b1':'💬 I want my WhatsApp seller',
+    'vv-b2':'All about it →',
+    'vl-t':'Selling on WhatsApp, Facebook?',
+    'vl-1':'📦 <span>Every order is tracked: ready, on the way, delivered.</span>',
+    'vl-2':'💰 <span>The deposit, then the cash the rider brings back: you know what he owes you.</span>',
+    'vl-3':'👗 <span>A dress in S, M, L, XL, XXL, 3XL: one tap, one price.</span>',
+    'vl-b':'Open my shop →',
     'vg-t':'Go further',
     'vg-1':'How to know each evening how much your shop earned',
     'vg-2':'Selling by the case and by the piece: one item, two prices',
@@ -42192,11 +42311,11 @@ function _vitrineLangue(){
     'vq-p3':'If something is missing or in your way, say so — that is how this app moves forward.',
     'vp-t':'What it costs',
     'vp-s':'The till, forever. Everything else is free until 1 March 2027.',
-    'vp-l1':'Free — 0 F, forever: sales, stock, debts, evening closing, one shop.',
-    'vp-l2':'Pro — 3,000 F/month: your sellers on several phones. <b>Coming soon:</b> the WhatsApp assistant (morning report, debt reminders, answers to your customers) and selling by voice. 300 credits a month.',
-    'vp-l3':'Wholesale — 5,000 F/month: all of Pro, up to 3 shops, then 1,000 F per extra shop. 1,000 credits a month.',
+    'vp-l1':'Free — 0 F, forever: sales, stock, debts, orders to deliver, evening closing, one shop.',
+    'vp-l2':'Pro — 3,000 F/month: your sellers on several phones. <b>Coming soon:</b> the WhatsApp assistant (morning report, debt reminders, answers to your customers) and selling by voice, with 300 credits a month (1 credit = 1 assistant message or 1 voice order).',
+    'vp-l3':'Wholesale — 5,000 F/month: all of Pro, up to 3 shops, then 1,000 F per extra shop. 1,000 credits a month for the assistant and voice.',
     'vp-l4':'Founders: your shop active before 31 December 2026 gets 3 months of Pro free, then 2,000 F/month for life.',
-    'vp-note':'No advertising, and your data is sold to nobody. Without a subscription you never lose your sales: the till keeps working. Payment by Mobile Money; weekly soon.',
+    'vp-note':'No advertising, and your data is sold to nobody. When a subscription stops, nothing closes and nothing is deleted: the till carries on for free. Payment by Mobile Money.',
     've-t':'Write to me',
     've-s':'A question, a fault, an idea, something the app does not cover yet. The message lands on WhatsApp, and I am the one who answers.',
     've-b':'💬 Write on WhatsApp',
@@ -44425,9 +44544,9 @@ function majCommunaute(){
 // la vitrine et le bandeau y puisent tous les deux.
 var QUOI_DE_NEUF={
   fr:{titre:'Cette semaine',
-      texte:'Le prix se négocie ligne par ligne pour tes clients en gros, et chaque vendeur a maintenant son propre code.'},
+      texte:'Tu vends sur WhatsApp ? Ta caisse suit tes commandes à livrer jusqu’à l’argent du livreur, et une robe pose ses tailles, de S à 3XL, d’un toucher.'},
   en:{titre:'This week',
-      texte:'Prices can be negotiated line by line for wholesale customers, and every seller now has their own code.'}
+      texte:'Selling on WhatsApp? Your till follows your orders to deliver all the way to the rider’s cash, and a dress gets its sizes, S to 3XL, in one tap.'}
 };
 // ⚠️ SUR LA VITRINE, `lang` VAUT ENCORE « fr ». Il n'y a pas de boutique,
 // donc pas de langue choisie : c'est le TÉLÉPHONE qui tranche, exactement
@@ -44838,17 +44957,29 @@ function majEtatAbonnement(){
   var suspendu=false;
   try{suspendu=document.getElementById('ov-suspendu').dataset.motif==='suspendue'
               &&getComputedStyle(document.getElementById('ov-suspendu')).display!=='none';}catch(x){}
-  if(!suspendu)_verrouSuspension(!e.libre&&e.bloque,'abonnement');
+  // ⚠️ 24.90 — LA FIN D'UN ABONNEMENT NE FERME PLUS LA CAISSE. Le site
+  // promet « Gratuit — 0 F, pour toujours : ventes, stock, dettes… » et
+  // « Sans abonnement, tu ne perds jamais tes ventes : la caisse continue » ;
+  // l'écran des formules le dit aussi (« La porte ne ferme JAMAIS ce qui
+  // marche déjà »). Mais ce verrou, écrit avant qu'il existe une formule
+  // gratuite, fermait TOUTE la caisse trois jours après l'échéance (trouvé
+  // en relisant les promesses du site, 04/12). Une formule payée qui finit
+  // retombe en Gratuit : le Pro s'arrête (estPro), la caisse continue.
+  // Seule la suspension par l'exploitant (`actif` à false) ferme encore.
+  if(!suspendu)_verrouSuspension(false,'abonnement');
 
   var b=document.getElementById('cai-abo');
   if(b){
-    var montrer=!e.libre&&e.prevenir&&!e.bloque;
+    var montrer=!e.libre&&e.prevenir&&(!e.bloque||e.jours>=-30);
     b.style.display=montrer?'flex':'none';
     if(montrer){
       var t=document.getElementById('cai-abo-t');
       if(t)t.textContent=(e.jours>=0)
         ?(fr?('Ton abonnement se termine dans '+e.jours+' jour'+(e.jours>1?'s':'')+' — le '+_dateLisible(e.jusqu)+'.')
              :('Your subscription ends in '+e.jours+' day'+(e.jours>1?'s':'')+' — on '+_dateLisible(e.jusqu)+'.'))
+        :e.bloque
+        ?(fr?('Ton Pro est terminé depuis le '+_dateLisible(e.jusqu)+'. La caisse continue en Gratuit ; renouvelle pour retrouver tes vendeurs sur plusieurs téléphones.')
+             :('Your Pro ended on '+_dateLisible(e.jusqu)+'. The till carries on for free; renew to get your sellers on several phones back.'))
         :(fr?('Ton abonnement a expiré le '+_dateLisible(e.jusqu)+'. Encore '+(ABO_GRACE+e.jours+1)+' jour'+((ABO_GRACE+e.jours+1)>1?'s':'')+' pour renouveler.')
              :('Your subscription ended on '+_dateLisible(e.jusqu)+'. '+(ABO_GRACE+e.jours+1)+' day(s) left to renew.'));
       var bb=document.getElementById('cai-abo-b');
