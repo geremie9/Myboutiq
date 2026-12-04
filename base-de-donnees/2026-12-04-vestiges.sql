@@ -15,7 +15,7 @@
 --   · aucune fonction SQL, tâche pg_cron ni vue ne les appelle ;
 --   · aucune fonction du dossier supabase/functions ne les nomme ;
 --   · dans l'app, seul l'appel mort à obtenir_catalogue_regional restait ;
---     il est retiré en 24.93 (banc t396). Les téléphones pas encore mis à
+--     il est retiré en 24.93 (banc t399). Les téléphones pas encore mis à
 --     jour recevaient déjà un refus ; ils reçoivent maintenant « fonction
 --     inconnue », que l'app traite de la même façon (« Erreur de recherche »).
 --

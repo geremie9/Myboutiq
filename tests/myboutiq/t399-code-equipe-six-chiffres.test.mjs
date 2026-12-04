@@ -1,4 +1,4 @@
-// t396 — 24.93 : TOUT NOUVEAU CODE ÉQUIPE A SIX CHIFFRES (audit O1, 04/12/2026).
+// t399 — 24.93 : TOUT NOUVEAU CODE ÉQUIPE A SIX CHIFFRES (audit O1, 04/12/2026).
 // Le code équipe ouvre la lecture de toute la boutique (clients et dettes
 // compris) à qui connaît aussi le code boutique. Le serveur laisse 120 essais
 // par code et par jour, et le patron refuse le blocage après des erreurs :
@@ -10,7 +10,7 @@
 import { chromium, serveur, compteur, couperInternet } from './lib.mjs';
 import { nouvelleBoutique } from './caisse.mjs';
 import { fauxSupaScript } from './faux-supa.mjs';
-const { t, fin } = compteur('t396');
+const { t, fin } = compteur('t399');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 const CODE = 'MARI0001', PIN = '123456';
