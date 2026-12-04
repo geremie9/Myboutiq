@@ -27,7 +27,7 @@ t(r1.pin === '4321' && /^\d{4}$/.test(r1.pin), `parti pour de bon : le code rest
 const r1b = await P.p.evaluate(() => ({ att: !!DB.equipe[1].codeAChanger, bouton: (renderEquipe(), !!document.querySelector('#equipe-lst .code-attente button')) }));
 t(r1b.att, 'il attend le changement de code' + (r1b.bouton ? ' ; Équipe montre « Changer le code maintenant »' : ''));
 const r1c = await P.p.evaluate(() => { DB.accuseRetrait = { ibrahim: new Date(Date.now() + 1000).toISOString() }; const ok = _verifierCodesEnAttente(); return { ok, pin: DB.cfg.pinVendeur, att: !!DB.equipe[1].codeAChanger, journal: JSON.stringify(DB.journal.slice(-3)) }; });
-t(r1c.ok && r1c.pin !== '4321' && /^\d{4}$/.test(r1c.pin) && !r1c.att, `son téléphone a accusé le retrait (ses ventes sont arrivées) : le code change (4321 → ${r1c.pin})`);
+t(r1c.ok && r1c.pin !== '4321' && /^\d{6}$/.test(r1c.pin) && !r1c.att, `son téléphone a accusé le retrait (ses ventes sont arrivées) : le code change (4321 → ${r1c.pin})`);
 t(/retiré de l'équipe/.test(r1c.journal) && /code equipe/.test(r1c.journal), 'le journal garde les deux gestes');
 // Il ne revient jamais : 24 h plus tard, le code change quand même.
 const r1d = await P.p.evaluate(() => { DB.cfg.pinVendeur = '4321'; DB.accuseRetrait = {}; DB.equipe[1].codeAChanger = 1; DB.equipe[1].partiLe = new Date(Date.now() - 25 * 3600e3).toISOString(); const ok = _verifierCodesEnAttente(); return { ok, pin: DB.cfg.pinVendeur }; });
