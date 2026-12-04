@@ -7,6 +7,7 @@ Chantier ouvert le 02/12/2026. **Rien ici n'est déployé** : pas de `index.ts`,
 | Fichier | Rôle |
 |---|---|
 | `cerveau.js` | La boucle de conversation : consigne, catalogue en cache, 6 outils stricts, choix Haiku/Sonnet, garde-fous dans le code. Sans dépendance : le client Claude est injecté. |
+| `patron.js` | MyBoutiQ sur WhatsApp, côté patron (04/12/2026) : lecture seule, depuis le numéro du patron uniquement. Les chiffres viennent de `DB.resume`, calculé par l'app (`_resumeDuJour`, 24.86) avec les fonctions de la clôture et de Rapports : le chiffre de WhatsApp est celui de l'app, avec son heure. |
 | `offres.js` | « Apprendre les offres » : une photo du cahier de prix ou une dictée deviennent une liste nom / prix / sortes, revérifiée et à valider par le commerçant. |
 
 ## Les garde-fous, tous dans le code
@@ -37,6 +38,13 @@ Le reçu signé porte une ligne d'invitation : « 🤖 Toi aussi, un vendeur Wha
 - `CODE` = `cfg.agent.invite` : 5 à 10 majuscules ou chiffres, **tiré au hasard par l'app**, sans aucun lien avec le code boutique. Sans code valable, le lien part sans `p`.
 - ⚠️ Jamais `cfg.code` ni `cfg.parrainCode`. Ce dernier (`getParrainCode`, index.html) recopie les 5 premiers caractères du code boutique, et « Programme parrainage » envoie même le code boutique en entier dans le message partagé. Un reçu part chez tous les clients, alors que le code boutique sert à entrer dans la boutique (il reste le PIN, mais on ne donne pas la moitié de la clé).
 - À faire dans l'app : générer `cfg.agent.invite` une fois pour toutes, lire `?p=` sur le site et le garder jusqu'à l'inscription pour créditer le parrain (200 réponses chacun, proposition du 03/12).
+
+## Missions, recharge, images (03-04/12/2026)
+
+- `cfg.agent.missions` : repondre, commandes, rdv, relances, promos, bilan (par défaut : repondre, commandes, bilan). Sans « commandes », pas d'outil de commande.
+- La recharge se compte en réponses : réponse 1, image 1 de plus, relance 1, promo 5, bilan 0. `repondre({credit})` à 0 : aucun appel payant, réponse polie, commerçant prévenu.
+- Photos des clients : 3 au plus. ⚠️ Une capture de paiement n'est jamais un paiement : aucun outil ne marque « payé », seul l'opérateur (CamPay ou CinetPay) le fera côté serveur.
+- Pas encore fait : l'outil de rendez-vous (mission « rdv ») ; les relances et promos (modèles de messages Meta) ; les images au banc de vraies questions (attendre de vraies photos).
 
 ## Reste à faire (décisions du patron d'abord)
 
