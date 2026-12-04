@@ -59,7 +59,7 @@ const TYPES_IMAGE = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 export const propre = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const idSur = (x) => /^[A-Za-z0-9_.-]{1,40}$/.test(String(x)) ? String(x) : null;
 const entier = (x) => { const n = Math.round(Number(x)); return Number.isFinite(n) ? n : NaN; };
-const sansAccent = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const sansAccent = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 // L'argent se dit comme dans la caisse : « 8 000 F ».
 export const francs = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' F';
 

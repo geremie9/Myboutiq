@@ -2,7 +2,9 @@
 
 **Le nom** (le patron, 02/12/2026) : **MyVendeur**, de la famille MyBoutiQ / MyBar. Dans l'app, le bouton dit « Mon vendeur WhatsApp ». Face aux clients, le vendeur parle au nom de la boutique (et sous le prénom choisi par le commerçant) ; MyBoutiQ ne signe que le reçu et la page de paiement. Avant de l'afficher publiquement : vérifier la marque à l'OAPI et le nom de domaine.
 
-Chantier ouvert le 02/12/2026. **Rien ici n'est déployé** : pas de `index.ts`, pas de SQL, pas de secret. Le cerveau se construit et se teste d'abord sans Meta.
+Chantier ouvert le 02/12/2026. **En production depuis le 04/12/2026** : la fonction `agent` (actions etat, essai, offres, propositions, traiter) et ses tables (`base-de-donnees/2026-12-04-agent-myvendeur.sql`). **Sans clé Anthropic, elle répond « fermé » : aucune dépense possible.** Pas encore de webhook WhatsApp (attend Meta). `patron.js` n'est pas encore branché.
+
+**Gratuit, mais susceptible de changer** (le patron, 04/12) : la règle est en base, une ligne. Pour passer au payant un jour : `update agent_reglages set payant_des = 'AAAA-MM-JJ'`. Même gratuit : 300 réponses et 60 images par boutique et par jour. Pour allumer une boutique du pilote : `insert into agent_boutiques (code, note) values ('…', 'pilote')`. Pour la clé : Secret `AGENT_CLE_ANTHROPIC` dans Supabase (jamais dans le chat ni le dépôt).
 
 | Fichier | Rôle |
 |---|---|
