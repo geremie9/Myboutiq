@@ -1,0 +1,204 @@
+// ═══════════════════════════════════════════════════════════════════
+//  agent — LA PORTE WHATSAPP (04/12/2026, « go pour tout »).
+//
+//  Prête pour le jour où l'accès Meta (Tech Provider, coexistence) arrive :
+//  lire ce que Meta envoie, vérifier que c'est bien Meta, faire répondre
+//  MyVendeur (un client écrit au numéro d'une boutique) ou l'assistant du
+//  patron (le patron écrit au numéro de MyBoutiQ), puis renvoyer la réponse
+//  et le reçu.
+//
+//  Sans dépendance, comme cerveau.js : tout ce qui parle au monde (base,
+//  Meta, Claude, transcription) est donné par l'appelant (`services`).
+//  Le banc t394 le joue avec de faux messages au format exact de Meta.
+//
+//  ⚠️ Rien de ce qui arrive n'est cru sur parole :
+//   · la signature X-Hub-Signature-256 (HMAC-SHA256 du corps BRUT avec le
+//     secret de l'app Meta) est vérifiée avant tout, en temps constant ;
+//   · un même message renvoyé par Meta (il réessaie) n'est traité qu'une fois ;
+//   · le numéro de la boutique vient de NOTRE table (agent_numeros), jamais
+//     du message ;
+//   · le texte d'un client reste une donnée (cerveau.js).
+//  ⚠️ COEXISTENCE : quand le patron répond lui-même depuis son app WhatsApp
+//  Business, Meta nous envoie un « écho » ; MyVendeur se tait alors pour ce
+//  client pendant 2 h (puis reprend, si le patron ne répond plus).
+// ═══════════════════════════════════════════════════════════════════
+
+export const SILENCE_PATRON_MS = 2 * 3600e3;
+const VUS_MAX = 60;                 // identifiants de messages gardés pour l'anti-doublon
+const fin9 = (s) => String(s || '').replace(/\D/g, '').slice(-9);
+
+// ── La signature de Meta ──
+const hex = (buf) => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+export async function signatureValide(corpsBrut, entete, secret) {
+  if (!secret || !entete || !/^sha256=[0-9a-f]{64}$/i.test(String(entete))) return false;
+  const cle = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const attendu = hex(await crypto.subtle.sign('HMAC', cle, new TextEncoder().encode(corpsBrut)));
+  const recu = String(entete).slice(7).toLowerCase();
+  // Temps constant : on compare tout, sans sortir au premier écart.
+  let d = attendu.length ^ recu.length;
+  for (let i = 0; i < attendu.length; i++) d |= attendu.charCodeAt(i) ^ (recu.charCodeAt(i) || 0);
+  return d === 0;
+}
+
+// ── La vérification de l'abonnement (GET, une fois, quand on branche le webhook) ──
+export function verifierAbonnement(url, jetonVerif) {
+  const p = new URL(url).searchParams;
+  if (jetonVerif && p.get('hub.mode') === 'subscribe' && p.get('hub.verify_token') === jetonVerif) return p.get('hub.challenge') || '';
+  return null;
+}
+
+// ── Ce que Meta envoie → des évènements simples ──
+// Messages des clients (field « messages ») et échos du patron en
+// coexistence (field « smb_message_echoes »). Les accusés de lecture et
+// statuts sont ignorés.
+export function lireWebhook(j) {
+  const out = [];
+  if (!j || j.object !== 'whatsapp_business_account' || !Array.isArray(j.entry)) return out;
+  for (const e of j.entry) for (const ch of (Array.isArray(e && e.changes) ? e.changes : [])) {
+    const v = ch && ch.value; if (!v) continue;
+    const numeroId = String((v.metadata && v.metadata.phone_number_id) || '');
+    if (ch.field === 'messages' && Array.isArray(v.messages)) {
+      const noms = {};
+      for (const c of Array.isArray(v.contacts) ? v.contacts : []) if (c && c.wa_id) noms[c.wa_id] = String((c.profile && c.profile.name) || '').slice(0, 40);
+      for (const m of v.messages) {
+        if (!m || !m.from || !m.id) continue;
+        const ev = { type: 'message', numeroId, de: String(m.from), nom: noms[m.from] || '', id: String(m.id), quand: Number(m.timestamp) || 0, texte: '', media: null };
+        if (m.type === 'text') ev.texte = String((m.text && m.text.body) || '');
+        else if (m.type === 'image' && m.image) { ev.media = { type: 'image', id: String(m.image.id || ''), mime: String(m.image.mime_type || 'image/jpeg') }; ev.texte = String(m.image.caption || ''); }
+        else if (m.type === 'audio' && m.audio) ev.media = { type: 'audio', id: String(m.audio.id || ''), mime: String(m.audio.mime_type || 'audio/ogg') };
+        // La position partagée : le quartier de livraison, sans rien taper.
+        else if (m.type === 'location' && m.location) ev.texte = '📍 Ma position pour la livraison : ' + [m.location.name, m.location.address].filter(Boolean).join(', ') + ' (' + Number(m.location.latitude).toFixed(5) + ', ' + Number(m.location.longitude).toFixed(5) + ')';
+        else if (m.type === 'interactive' && m.interactive) ev.texte = String((m.interactive.button_reply && m.interactive.button_reply.title) || (m.interactive.list_reply && m.interactive.list_reply.title) || '');
+        else if (m.type === 'button' && m.button) ev.texte = String(m.button.text || '');
+        else ev.inconnu = String(m.type || '');
+        out.push(ev);
+      }
+    }
+    if (ch.field === 'smb_message_echoes' && Array.isArray(v.message_echoes)) {
+      for (const m of v.message_echoes) if (m && m.to) out.push({ type: 'echo', numeroId, vers: String(m.to), id: String(m.id || '') });
+    }
+  }
+  return out;
+}
+
+// ── Les messages à renvoyer, au format de l'API Cloud ──
+export function messageTexte(vers, texte) {
+  return { messaging_product: 'whatsapp', recipient_type: 'individual', to: String(vers), type: 'text', text: { body: String(texte).slice(0, 4000), preview_url: false } };
+}
+
+const MSG = {
+  vocal: 'Je n\'arrive pas à écouter ce vocal pour l\'instant. Tu peux me l\'écrire, s\'il te plaît ? 🙏',
+  inconnu: 'J\'ai bien reçu, mais je ne lis que les messages, les photos et les vocaux. Dis-moi ce que tu cherches 😊',
+  pasDeBoutique: 'Ce numéro n\'est lié à aucune boutique MyBoutiQ. Ouvre MyBoutiQ, et mets ce numéro comme numéro du patron dans Réglages.',
+  eteint: null,      // boutique non allumée : on se tait (le patron répond lui-même, comme avant)
+};
+
+// ═══════════════════════════════════════════════════════════════════
+//  TRAITER UN ÉVÈNEMENT
+//  services = {
+//    numero(numeroId)              → { role: 'boutique'|'myboutiq', code, jeton } | null
+//    boutique(code)                → le DB de la boutique (data) | null
+//    boutiqueDuPatron(tel)         → { code, db } | null   (numéro du patron = cfg.tel)
+//    lireConv(code, tel, canal)    → conv | null
+//    ecrireConv(code, tel, canal, conv)
+//    politique(code)               → { ok, credit, motif } (recharge.js)
+//    compter(code, reponses, images, appels, cout)
+//    proposer(code, type, data)    → la caisse verra une commande, une alerte…
+//    telecharger(mediaId, jeton)   → { mime, base64, octets } | null
+//    transcrire(base64, mime, mots)→ texte | ''
+//    envoyer(numeroId, jeton, message)
+//    repondre(args)                → cerveau.repondre
+//    repondrePatron(args)          → patron.repondrePatron
+//    cout(modele, usage)           → $ estimés
+//    maintenant()                  → ms
+//  }
+//  Rend un petit compte rendu (pour le banc et les journaux).
+// ═══════════════════════════════════════════════════════════════════
+export async function traiter(ev, S) {
+  const n = await S.numero(ev.numeroId);
+  if (!n) return { fait: 'numero-inconnu' };
+  const maintenant = S.maintenant ? S.maintenant() : Date.now();
+
+  // ── Écho : le patron a répondu lui-même → MyVendeur se tait pour ce client ──
+  if (ev.type === 'echo') {
+    if (n.role !== 'boutique') return { fait: 'ignore' };
+    const conv = (await S.lireConv(n.code, ev.vers, 'client')) || { messages: [] };
+    conv.patron = maintenant;
+    await S.ecrireConv(n.code, ev.vers, 'client', conv);
+    return { fait: 'silence' };
+  }
+  if (ev.type !== 'message') return { fait: 'ignore' };
+
+  const canal = n.role === 'myboutiq' ? 'patron' : 'client';
+  let code = n.code, db = null;
+  if (n.role === 'myboutiq') {
+    const b = await S.boutiqueDuPatron(ev.de);
+    if (!b) { await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, MSG.pasDeBoutique)); return { fait: 'pas-de-boutique' }; }
+    code = b.code; db = b.db;
+  } else {
+    db = await S.boutique(code);
+    if (!db) return { fait: 'boutique-absente' };
+  }
+  const conv = (await S.lireConv(code, ev.de, canal)) || { messages: [] };
+  // ⚠️ Meta réessaie : un même message n'est traité qu'une fois.
+  conv.vus = Array.isArray(conv.vus) ? conv.vus : [];
+  if (conv.vus.includes(ev.id)) return { fait: 'doublon' };
+  conv.vus.push(ev.id); if (conv.vus.length > VUS_MAX) conv.vus = conv.vus.slice(-VUS_MAX);
+  // Le patron a repris la main il y a moins de 2 h : on garde le message, on se tait.
+  if (typeof conv.patron === 'number' && maintenant - conv.patron > SILENCE_PATRON_MS) conv.patron = false;
+  // Une conversation se repose après 24 h sans message, ou au-delà de 80
+  // messages : on repart d'une page blanche (le prix de chaque réponse
+  // grandit avec l'historique). On garde le nom, l'anti-doublon et le silence.
+  if ((conv.dernier && maintenant - conv.dernier > 24 * 3600e3) || (Array.isArray(conv.messages) && conv.messages.length > 80)) {
+    conv.messages = []; conv.modele = null; conv.accords = {}; conv.contre = {}; conv.commandes = []; conv.main = null;
+  }
+  conv.dernier = maintenant;
+
+  const pol = await S.politique(code);
+  if (canal === 'client' && pol.motif === 'non_active') {
+    // Boutique pas (ou plus) allumée : on n'y touche pas, le patron répond comme avant.
+    await S.ecrireConv(code, ev.de, canal, conv);
+    return { fait: 'eteinte' };
+  }
+
+  // ── Le contenu : texte, photo, vocal ──
+  let texte = String(ev.texte || ''), images = [], vocal = false;
+  if (ev.media && ev.media.type === 'image' && pol.imagesOk !== false) {
+    const f = await S.telecharger(ev.media.id, n.jeton);
+    if (f && f.base64) images = [{ type: f.mime || ev.media.mime, base64: f.base64 }];
+  } else if (ev.media && ev.media.type === 'audio') {
+    vocal = true;
+    const f = await S.telecharger(ev.media.id, n.jeton);
+    const mots = (db && Array.isArray(db.articles) ? db.articles : []).map(a => a && a.nm).filter(Boolean);
+    texte = f && f.base64 ? String(await S.transcrire(f.base64, f.mime || ev.media.mime, mots) || '') : '';
+    if (!texte) { await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, MSG.vocal)); await S.ecrireConv(code, ev.de, canal, conv); return { fait: 'vocal-illisible' }; }
+  } else if (ev.inconnu) {
+    await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, MSG.inconnu)); await S.ecrireConv(code, ev.de, canal, conv); return { fait: 'type-inconnu' };
+  }
+
+  // ── Le patron qui écrit au numéro de MyBoutiQ ──
+  if (canal === 'patron') {
+    const r = await S.repondrePatron({ db, conv, tel: ev.de, texte });
+    await S.ecrireConv(code, ev.de, canal, conv);
+    if (r.usage && r.usage.appels) await S.compter(code, 1, 0, r.usage.appels, S.cout ? S.cout('claude-haiku-5-5', r.usage) : 0);
+    if (r.texte) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, r.texte));
+    return { fait: 'patron', arret: r.arret };
+  }
+
+  // ── Un client qui écrit au numéro de la boutique : MyVendeur ──
+  const r = await S.repondre({ db, conv, tel: ev.de, texte, images, credit: pol.credit, consignes: vocal ? ['Le client a envoyé un vocal, transcrit automatiquement : un mot peut être mal entendu. En cas de doute sur un article, une quantité ou un prix, redemande.'] : [] });
+  // Le nom WhatsApp du client aide le patron à le reconnaître dans la caisse.
+  if (ev.nom && !conv.nom) conv.nom = ev.nom;
+  await S.ecrireConv(code, ev.de, canal, conv);
+  if (r.unites) await S.compter(code, r.unites - images.length, images.length, r.usage ? r.usage.appels : 0, S.cout ? S.cout(r.modele || '', r.usage) : 0);
+  for (const a of r.actions || []) {
+    if (a.type === 'commande') await S.proposer(code, 'commande', { ...a.commande, nomWhatsApp: conv.nom || null });
+    if (a.type === 'main') await S.proposer(code, 'main', { tel: ev.de, nom: conv.nom || null, raison: a.raison, resume: a.resume });
+  }
+  if (r.texte) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, r.texte));
+  for (const x of r.recus || []) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, x));
+  return { fait: r.texte == null ? 'silence-patron' : 'client', arret: r.arret };
+}
+
+// Le numéro du patron, comparé sur les 9 derniers chiffres (« +237 677… » = « 677… »).
+export function memeNumero(a, b) { const x = fin9(a); return x.length >= 8 && x === fin9(b); }
