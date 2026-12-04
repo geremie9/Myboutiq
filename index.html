@@ -214,6 +214,23 @@
     // la page des prix) ; la CAISSE garde son zoom bloqué : un double tap
     // sur une tuile ne doit jamais agrandir l'écran au lieu de vendre.
     var zoom=function(){try{var m=document.querySelector('meta[name=viewport]');if(m)m.setAttribute('content','width=device-width,initial-scale=1.0');}catch(x){}};
+    // ⭐ 24.91 — LE NOUVEAU VISITEUR PART SUR LA PAGE LÉGÈRE (/accueil).
+    // Mesuré le 04/12 : il téléchargeait toute la caisse (960 Ko compressés)
+    // pour lire le site, qui en utilise ~3 % ; /accueil pèse 10 Ko. Vercel
+    // sert index.html avant toute réécriture, donc c'est ICI, dans les
+    // premiers Ko du fichier, qu'on l'envoie — le navigateur abandonne le
+    // reste du téléchargement. Jamais un habitué (sa boutique, le cookie
+    // mb_deja, un stockage muet), jamais un « ?site » demandé exprès (la
+    // vitrine complète reste là), jamais une invitation ni une entrée
+    // (?code, ?nom, ?entrer), jamais ailleurs que sur « / ».
+    var _entrer=/[?&]entrer=/.test(q);
+    var _expres=/[?&]site(=|&|$)/.test(q)||location.hash==='#site'||dern==='1';
+    if(!db&&!deja&&!muet&&!_expres&&!_entrer&&(pa==='/'||pa==='')&&!/[?&](code|nom)=/.test(q)){
+      try{location.replace('/accueil'+q+(location.hash||''));return;}catch(x){}
+    }
+    // Venu de /accueil (« Ouvrir ma caisse », « Voir une boutique… ») : la
+    // porte est peinte, pas la vitrine — l'écran demandé suit au chargement.
+    if(_entrer){h.className+=' porte-login';return;}
     if(site){
       h.className+=' porte-vitrine'+((db||deja)?' site-connu':'');
       zoom();
@@ -4276,6 +4293,18 @@ html.site-connu #s-landing #vt-b2{display:none}
 #s-landing .vt-enligne a{display:inline-block;background:var(--ink);color:#fff;border-radius:999px;padding:15px 26px;font-size:16px;font-weight:900;text-decoration:none;min-height:44px}
 @media (min-width:760px){#s-landing .vt-enligne{padding:38px 44px}#s-landing .vt-enligne b{font-size:32px}}
 
+/* 24.91 — Le vendeur WhatsApp : l'encre, l'ambre, une bulle WhatsApp. */
+#s-landing .vt-vendeur{background:var(--ink);color:#fff;border-radius:30px;padding:30px 24px;box-shadow:6px 6px 0 var(--amb)}
+#s-landing .vt-vendeur-p{display:inline-block;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 14px;font-size:13.5px;font-weight:800;margin-bottom:14px}
+#s-landing .vt-vendeur-t{font-family:'Outfit',sans-serif;font-size:30px;font-weight:900;line-height:1.1;letter-spacing:-.02em;margin:0 0 16px;color:#fff}
+#s-landing .vt-vendeur ul{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:10px}
+#s-landing .vt-vendeur li{display:flex;gap:10px;font-size:16px;font-weight:700;line-height:1.45;color:rgba(255,255,255,.92)}
+#s-landing .vt-vendeur-b{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#s-landing .vt-vendeur-b a{display:inline-flex;align-items:center;min-height:48px;border-radius:999px;padding:0 22px;font-size:16px;font-weight:900;text-decoration:none}
+#s-landing #vv-b1{background:var(--amb);color:var(--ink)}
+#s-landing #vv-b2{color:#fff;text-decoration:underline;text-underline-offset:3px;padding:0 6px}
+@media (min-width:760px){#s-landing .vt-vendeur{padding:40px 46px}#s-landing .vt-vendeur-t{font-size:40px}}
+
 /* ══ ÉCRIRE ══ */
 #s-landing .vt-ecrire{display:grid;gap:18px;align-items:center;background:var(--creme);border-radius:30px;padding:30px 24px}
 #s-landing .vt-ecrire .vt-lead{margin:0}
@@ -4546,6 +4575,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
     <div class="vt-nav-m" onclick="allerSection('v-top')"><i class="vt-logo"></i>My<span>BoutiQ</span></div>
     <div class="vt-liens" id="vt-liens">
       <button class="vt-l" id="nv-top"    onclick="allerSection('v-top')">Accueil</button>
+      <button class="vt-l" id="nv-vendeur" onclick="allerSection('v-vendeur')">Vendeur WhatsApp</button>
       <button class="vt-l" id="nv-faire"  onclick="allerSection('v-faire')">Ce que ça fait</button>
       <button class="vt-l" id="nv-prix"   onclick="allerSection('v-prix')">Le prix</button>
       <button class="vt-l" id="nv-avis"   onclick="allerSection('v-avis')">Les commerçants</button>
@@ -4628,6 +4658,28 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
     <!-- ═══ CE QUE ÇA FAIT — six scènes qui se jouent ═══
          ⚠️ AUCUNE FONCTION INVENTÉE : chacune existe et se touche dans la
          boutique d'exemple, à un bouton d'ici. -->
+    <!-- ⭐ 24.91 — LE VENDEUR WHATSAPP (le patron, 04/12 : « le marketing se
+         base à 70 % sur cet agent »). Même promesse que /accueil, au mot
+         près : ce que le code fait ou refuse, le pilote de février, rien
+         de plus. Le nom « MyVendeur » attend la vérification OAPI. -->
+    <section class="vt-sec vt-bloc" id="v-vendeur">
+      <div class="vt-w">
+        <div class="vt-vendeur rv">
+          <div class="vt-vendeur-p" id="vv-p">🤖 Pilote : février 2027 · gratuit pendant le pilote</div>
+          <h2 class="vt-vendeur-t" id="vv-t">Ton vendeur WhatsApp. Il répond, même la nuit.</h2>
+          <ul>
+            <li id="vv-1">💬 <span>Il répond à tes clients avec les prix de ta caisse, jour et nuit.</span></li>
+            <li id="vv-2">🤝 <span>Il négocie, mais jamais sous ton prix plancher ni sous ton prix d'achat.</span></li>
+            <li id="vv-3">📦 <span>Il prend la commande ; tu reprends la main dès que tu réponds toi-même.</span></li>
+          </ul>
+          <div class="vt-vendeur-b">
+            <a href="https://wa.me/237689335389?text=Bonjour%20MyBoutiQ%20%F0%9F%91%8B%0AJe%20veux%20%C3%AAtre%20dans%20le%20pilote%20du%20vendeur%20WhatsApp.%0AMa%20boutique%20%3A%20%0ACe%20que%20je%20vends%20%3A%20%0AMa%20ville%20%3A%20" target="_blank" rel="noopener" id="vv-b1">💬 Je veux mon vendeur WhatsApp</a>
+            <a href="/accueil#vendeur" id="vv-b2">Tout savoir sur lui →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="vt-sec vt-bloc" id="v-faire">
       <div class="vt-w">
         <div class="vt-etiq rv">🧰 <span class="fr">Ce que ça fait</span><span class="en">What it does</span></div>
@@ -8435,7 +8487,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.90'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.91'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -10036,6 +10088,21 @@ function _ouvrirLaPorte(){
   }catch(e){}
   if(_connu){try{_demarrerApp();}catch(e){}}
   else setTimeout(_demarrerApp,1150);
+  // ⭐ 24.91 — VENU DE /accueil : « Ouvrir ma caisse » (nouveau), « Voir une
+  // boutique d'exemple » (demo), « J'ai déjà une boutique » (deja). L'écran
+  // demandé suit le démarrage. Un habitué qui touche « Ouvrir ma caisse »
+  // n'est jamais envoyé vers une nouvelle inscription : il a sa porte.
+  try{
+    var _en=(location.search.match(/[?&]entrer=(nouveau|demo|deja)\b/)||[])[1];
+    if(_en){
+      setTimeout(function(){try{
+        if(_en==='demo')entrerDemo();
+        else if(_en==='nouveau'&&!_connu)ouvrirDepuisVitrine('new');
+        else ouvrirDepuisVitrine('old');
+        history.replaceState(null,'',location.pathname);
+      }catch(e){}},(_connu?0:1150)+250);
+    }
+  }catch(e){}
 }
 // ⭐ 24.23 — D'OÙ VIENT CHAQUE BOUTIQUE. Le patron (26/11) veut un numéro
 // WhatsApp officiel pour faire venir des boutiquiers ; pour savoir s'il
@@ -41937,7 +42004,7 @@ function _ventesDemo(arts){
 // ⚠️ CETTE TABLE DOIT SUIVRE L'ORDRE RÉEL DE LA PAGE : `_majNavSite`
 // la parcourt de haut en bas pour décider quelle puce s'allume. Une table
 // désordonnée allumerait « Pour les bars » pendant qu'on lit le prix.
-var _SECTIONS=[['v-top','nv-top'],['v-faire','nv-faire'],['v-prix','nv-prix'],['v-avis','nv-avis'],
+var _SECTIONS=[['v-top','nv-top'],['v-vendeur','nv-vendeur'],['v-faire','nv-faire'],['v-prix','nv-prix'],['v-avis','nv-avis'],
                ['v-qui','nv-qui'],['v-bar','nv-bar'],['v-ecrire','nv-ecrire']];
 // ⚠️ EN BAS DE PAGE, LES DEUX DERNIÈRES SECTIONS NE PEUVENT PLUS MONTER :
 // la page est finie, le défilement bute. On touchait « Le prix », la page
@@ -42071,6 +42138,14 @@ function _vitrineLangue(){
     'vb-t':'Do you run a bar, a pub?',
     'vb-d':'In MyBoutiQ, choose “Drinks”: crates and bottles, deposit empties, your customers’ tabs, your waiters — even offline.',
     'vb-b':'Start with “Drinks” →',
+    'nv-vendeur':'WhatsApp seller',
+    'vv-p':'🤖 Pilot: February 2027 · free during the pilot',
+    'vv-t':'Your WhatsApp seller. It answers, even at night.',
+    'vv-1':'💬 <span>It answers your customers with the prices from your till, day and night.</span>',
+    'vv-2':'🤝 <span>It haggles, but never below your floor price or your cost.</span>',
+    'vv-3':'📦 <span>It takes the order; you take over as soon as you reply yourself.</span>',
+    'vv-b1':'💬 I want my WhatsApp seller',
+    'vv-b2':'All about it →',
     'vl-t':'Selling on WhatsApp, Facebook?',
     'vl-1':'📦 <span>Every order is tracked: ready, on the way, delivered.</span>',
     'vl-2':'💰 <span>The deposit, then the cash the rider brings back: you know what he owes you.</span>',

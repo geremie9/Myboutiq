@@ -102,9 +102,14 @@ const GOOGLE='https://www.google.com/';
 }
 // ── 6) RIEN NE CHANGE POUR UN INCONNU, NI POUR L'INVITATION ────────────
 {
+  // 24.91 — l'inconnu part sur la page légère (/accueil, ~10 Ko au lieu de la caisse entière).
   const n=await ouvrir('/',{connu:false,referer:GOOGLE});
-  t(n.r.ecran==='s-landing'&&!n.r.connuBar&&n.r.creer, 'un inconnu venu de Google : la vitrine habituelle, « Créer ma boutique » en vue');
+  const nu=await n.p.evaluate(()=>({u:location.pathname,cta:!!document.querySelector('a[href^="/index.html?entrer=nouveau"]')}));
+  t(nu.u==='/accueil'&&nu.cta, `un inconnu venu de Google : la page légère du site (${nu.u}), « Ouvrir ma caisse » en vue`);
   await n.ctx.close();
+  const ns=await ouvrir('/?site',{connu:false});
+  t(ns.r.ecran==='s-landing'&&ns.r.creer, '« ?site » demandé exprès : la vitrine complète, comme avant');
+  await ns.ctx.close();
   const i=await ouvrir('/?code=12345678901&nom=Ali',{referer:GOOGLE});
   const v=await i.p.evaluate(()=>({ecran:document.querySelector('.scr.on').id,code:document.getElementById('v-code').value}));
   t(v.ecran==='s-login'&&/12345/.test(v.code), `lien d'invitation d'un vendeur : la porte vendeur, code pré-rempli (${v.ecran})`);
