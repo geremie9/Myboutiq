@@ -7306,6 +7306,23 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
     </div>
   </div>
 </div>
+<!-- ⭐ 24.90 — MYVENDEUR : les commandes prises sur WhatsApp -->
+<div class="ov" id="ov-agt-cmds" onclick="closeOv(event,'ov-agt-cmds')">
+  <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
+    <div class="shhdr"><div class="shtit">💬 <span id="agc-tit">Commandes WhatsApp</span></div><button class="bcl" onclick="closeSheet('ov-agt-cmds')">✕</button></div>
+    <div style="padding:6px 15px 18px;overflow-y:auto;max-height:78vh" id="agc-liste"></div>
+  </div>
+</div>
+<style>
+.agt-pa{background:#16A34A !important;color:#fff !important}
+.agc-c{border:1.5px solid #E5E7EB;border-radius:14px;padding:11px 12px;margin-bottom:10px;background:var(--W,#fff)}
+.agc-main{border-color:#FCA5A5;background:#FEF2F2}
+.agc-t{font-weight:900;font-size:14.5px;margin-bottom:5px}
+.agc-s{font-size:13px;line-height:1.45;color:var(--T,#111);margin-bottom:5px}
+.agc-b{display:flex;gap:8px;align-items:center;margin-top:6px}
+.agc-b .bnxt{margin:0;flex:1}
+.agc-b .eg-btn2{flex:none;margin:0}
+</style>
 <!-- ⭐ 24.89 — MYVENDEUR : le patron joue au client -->
 <div class="ov" id="ov-agt-essai" onclick="closeOv(event,'ov-agt-essai')">
   <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
@@ -31720,6 +31737,7 @@ async function agentEtat(force){
     try{localStorage.setItem('myboutiq_agent',JSON.stringify(_agt));}catch(e){}
   }
   agentMajEntrees();
+  if(agentAllume())try{agtChargerPropositions(true);}catch(e){}
   return agentAllume();
 }
 // Ce que dit l'app quand le serveur refuse, en une phrase.
@@ -31844,6 +31862,110 @@ function agtEssaiRecommencer(){
   var fil=document.getElementById('age-fil');if(fil)fil.innerHTML='';
   _agtRecommencer=true;ouvrirEssaiVendeur();
 }
+
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 24.90 — LES COMMANDES DE MYVENDEUR DANS LA CAISSE (« go pour tout »).
+//  Un client commande sur WhatsApp : le serveur ne touche pas la boutique,
+//  il PROPOSE (agent_propositions). Ici, la pastille « 💬 2 » à côté de
+//  « 🛵 » ; une touche « Préparer » remplit le panier (au prix négocié par
+//  MyVendeur, via _negoLigne comme un prix négocié au comptoir) et ouvre la
+//  feuille « À livrer » de la 24.85 déjà remplie (client, numéro, adresse).
+//  Le patron confirme : c'est la vraie vente à crédit de « À livrer », par la
+//  vraie caisse — stock, rapport, dette, acompte : rien de neuf à compter.
+//  « Ce client veut te parler » (MyVendeur a passé la main) arrive au même
+//  endroit, avec « 💬 Répondre » qui ouvre WhatsApp sur ce client.
+//  ⚠️ Tout ce qui vient du serveur passe par escH ; les numéros d'articles
+//  sont retrouvés dans LA boutique, jamais crus.
+// ══════════════════════════════════════════════════════════════════
+var _agtProps=[],_agtPropsTs=0,_agtPropEnCours=null;
+function agtPropsEnAttente(){try{return agentAllume()?_agtProps.length:0;}catch(e){return 0;}}
+async function agtChargerPropositions(force){
+  if(!agentAllume()||navigator.onLine===false)return;
+  if(!force&&Date.now()-_agtPropsTs<60000)return;
+  _agtPropsTs=Date.now();
+  var r=await agentAppel({action:'propositions'},20000);
+  if(r.s===200&&r.j&&r.j.ok&&Array.isArray(r.j.propositions)){
+    _agtProps=r.j.propositions.filter(function(x){return x&&/^[0-9a-f-]{36}$/.test(String(x.id||''))&&(x.type==='commande'||x.type==='main');}).slice(0,50);
+    try{majCote();}catch(e){}
+    var o=document.getElementById('ov-agt-cmds');if(o&&o.classList.contains('show'))agtRendreCommandes();
+  }
+}
+function ouvrirCommandesWhatsApp(){
+  agtRendreCommandes();
+  document.getElementById('ov-agt-cmds').classList.add('show');
+  agtChargerPropositions(true);
+}
+function _agtLigneTxt(l){
+  var fr=(lang==='fr');
+  return escH(String(Number(l.qte)||0))+' × '+escH(String(l.nm||''))+' — '+fmt((Number(l.qte)||0)*(Number(l.px)||0))
+    +((Number(l.px)<Number(l.pxAffiche))?(' <span style="color:var(--O,#C2410C);font-weight:800">('+(fr?'négocié':'bargained')+')</span>'):'');
+}
+function agtRendreCommandes(){
+  var fr=(lang==='fr'),z=document.getElementById('agc-liste');if(!z)return;
+  if(!_agtProps.length){z.innerHTML='<div style="padding:22px 4px;text-align:center;color:var(--M);font-weight:700">'+(fr?'Aucune commande WhatsApp en attente.':'No WhatsApp order waiting.')+'</div>';return;}
+  z.innerHTML=_agtProps.map(function(p){
+    var d=p.data||{},id=String(p.id).replace(/[^0-9a-f-]/g,'');
+    var qui=escH(String(d.nom||d.nomWhatsApp||''))+(d.tel?' · '+escH(String(d.tel)):'');
+    if(p.type==='main')return '<div class="agc-c agc-main"><div class="agc-t">🙋 '+(qui||(fr?'Un client':'A customer'))+'</div>'
+      +'<div class="agc-s">'+escH(String(d.resume||''))+'</div>'
+      +'<div class="agc-b"><button class="bnxt" onclick="agtRepondreClient(\''+id+'\')">💬 '+(fr?'Répondre sur WhatsApp':'Reply on WhatsApp')+'</button>'
+      +'<button class="eg-btn2" onclick="agtTraiter(\''+id+'\',\'appliquee\')">✓ '+(fr?'Vu':'Seen')+'</button></div></div>';
+    var lignes=(Array.isArray(d.lignes)?d.lignes:[]).slice(0,20);
+    return '<div class="agc-c"><div class="agc-t">🛍️ '+(qui||(fr?'Client WhatsApp':'WhatsApp customer'))+' <b style="float:right">'+fmt(Number(d.total)||0)+'</b></div>'
+      +'<div class="agc-s">'+lignes.map(_agtLigneTxt).join('<br>')+'</div>'
+      +(d.livraison?'<div class="agc-s">📍 '+escH(String(d.livraison))+'</div>':'')
+      +'<div class="agc-b"><button class="bnxt" onclick="agtPreparer(\''+id+'\')">✅ '+(fr?'Préparer la livraison':'Prepare delivery')+'</button>'
+      +'<button class="eg-btn2" onclick="agtTraiter(\''+id+'\',\'refusee\')">✕ '+(fr?'Refuser':'Decline')+'</button></div></div>';
+  }).join('');
+}
+async function agtTraiter(id,statut){
+  var r=await agentAppel({action:'traiter',id:id,statut:statut==='refusee'?'refusee':'appliquee'},15000);
+  if(r.s===200&&r.j&&r.j.ok){_agtProps=_agtProps.filter(function(x){return x.id!==id;});agtRendreCommandes();try{majCote();}catch(e){}return true;}
+  showToast(_agtMotif(r).replace(/<[^>]*>/g,''));return false;
+}
+function agtRepondreClient(id){
+  var p=_agtProps.find(function(x){return x.id===id;});if(!p)return;
+  var tel=String((p.data&&p.data.tel)||'').replace(/\D/g,'');if(tel.length<8)return;
+  window.open('https://wa.me/'+tel,'_blank');
+}
+// La commande → le panier (au prix négocié) → la feuille « À livrer » remplie.
+function agtPreparer(id){
+  var fr=(lang==='fr'),p=_agtProps.find(function(x){return x.id===id;});if(!p)return;
+  var d=p.data||{},manque=[];
+  if(!panierVide()){showToast('🛒 '+(fr?'Termine ou mets de côté le panier en cours d\'abord':'Finish or put aside the current basket first'));return;}
+  (Array.isArray(d.lignes)?d.lignes:[]).slice(0,20).forEach(function(l){
+    var a=(DB.articles||[]).find(function(x){return String(x.id)===String(l.id);});
+    var v=(a&&l.vid!=null)?(a.vr||[]).find(function(x){return String(x.id)===String(l.vid);}):null;
+    var q=Math.max(0,Math.min(500,Math.round(Number(l.qte)||0)));
+    if(!a||(l.vid!=null&&!v)||!q){manque.push(String(l.nm||'?'));return;}
+    var key=v?a.id+'-'+v.id:a.id+'-0',avant=panier[key]||0;
+    for(var i=0;i<q;i++)addPanier(a,v||0);
+    if((panier[key]||0)-avant<q){manque.push(String(l.nm||'?'));return;}
+    // Le prix accordé par MyVendeur (jamais au-dessus du prix affiché).
+    var pu=Number(l.px)||0,pxNormal=Number(v?v.px:a.px)||0;
+    if(pu>0&&pu<pxNormal)_negoLigne[key]={px:Math.round(pu*(panier[key]||q)*100)/100,qty:panier[key]||q};
+  });
+  if(manque.length){
+    try{viderPanier();}catch(e){}
+    showToast('⚠️ '+(fr?('Pas possible : '+manque.slice(0,3).join(', ')+' (article absent ou plus assez de stock)'):('Not possible: '+manque.slice(0,3).join(', '))));
+    return;
+  }
+  closeSheet('ov-agt-cmds');
+  ouvrirLivraisonNouvelle();
+  var nm=document.getElementById('liv-nm'),tel=document.getElementById('liv-tel'),adr=document.getElementById('liv-adr');
+  if(nm&&!nm.value)nm.value=String(d.nom||d.nomWhatsApp||'').slice(0,40);
+  if(tel&&!tel.value)tel.value=String(d.tel||'').replace(/[^\d+ ]/g,'').slice(0,20);
+  if(adr&&!adr.value)adr.value=String(d.livraison||'').slice(0,160);
+  _agtPropEnCours=id;
+  var ok=document.getElementById('liv-ok');if(ok)ok.setAttribute('onclick','agtValiderLivraison()');
+}
+async function agtValiderLivraison(){
+  var c=await validerLivraison();
+  if(c&&_agtPropEnCours){var id=_agtPropEnCours;_agtPropEnCours=null;await agtTraiter(id,'appliquee');}
+}
+// Toutes les 2 minutes quand l'app est ouverte, et au retour sur l'app.
+try{setInterval(function(){if(!document.hidden)agtChargerPropositions();},120000);
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)agtChargerPropositions();});}catch(e){}
 // ══════════════════════════════════════════════════════════════════
 //  MODÈLE DE BOUTIQUE — préparé par l'administrateur, appliqué par le patron
 //
@@ -32822,9 +32944,12 @@ function majCote(){
   // 24.87 — il vend en ligne : la pastille reste, même à zéro. C'est là
   // qu'il retrouve ses livraisons, sans attendre d'en avoir une.
   var _pl=false;try{_pl=ouVendLivre()&&(role==='patron'||hasPerm('vente'))&&(DB.articles||[]).length>0;}catch(e){}   // caisse vide : l'étagère d'abord
-  if(bar){var vis=!!((l.length||_nc||_pl)&&panierVide());bar.hidden=!vis;
-    bar.classList.toggle('seule',!l.length&&!_nc);
-    if(vis)bar.innerHTML=((_nc||_pl)?'<button class="liv-pa" onclick="ouvrirLivraisons()" aria-label="'+(fr?'Commandes à livrer':'Orders to deliver')+'">🛵 <b>'+_nc+'</b></button>':'')
+  // 24.90 — les commandes prises par MyVendeur sur WhatsApp, à confirmer : « 💬 2 ».
+  var _wa=0;try{_wa=agtPropsEnAttente();}catch(e){}
+  if(bar){var vis=!!((l.length||_nc||_pl||_wa)&&panierVide());bar.hidden=!vis;
+    bar.classList.toggle('seule',!l.length&&!_nc&&!_wa);
+    if(vis)bar.innerHTML=(_wa?'<button class="liv-pa agt-pa" onclick="ouvrirCommandesWhatsApp()" aria-label="'+(fr?'Commandes WhatsApp à confirmer':'WhatsApp orders to confirm')+'">💬 <b>'+_wa+'</b></button>':'')
+      +((_nc||_pl)?'<button class="liv-pa" onclick="ouvrirLivraisons()" aria-label="'+(fr?'Commandes à livrer':'Orders to deliver')+'">🛵 <b>'+_nc+'</b></button>':'')
       +(l.length?('<span class="cote-i">'+ico('cote',22)+'</span>'+l.map(_cotePastille).join('')):'');}
   var pc=document.getElementById('pan-cote');
   if(pc)pc.innerHTML=(l.length?'<div class="cote-ech">'+l.map(_cotePastille).join('')+'</div>':'')
