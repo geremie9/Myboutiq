@@ -1,4 +1,4 @@
-// t420 — LA RAPIDITÉ (24.94). Le patron, le 05/12 : « la rapidité en évitant
+// t420 — LA RAPIDITÉ (24.95). Le patron, le 05/12 : « la rapidité en évitant
 // la friction est notre priorité ». Mesuré au banc sur un téléphone lent
 // (processeur ÷6, 157 articles, 1 500 ventes), ressenti doigt → écran :
 //   · le billet qui ferme la vente : 330–390 ms (pire 650) → 225–265 (pire 310) ;
