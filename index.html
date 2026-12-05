@@ -2155,14 +2155,14 @@ body.dictee-off #mic-pouce,body.dictee-off #btn-mic{display:none!important}
 .retour-pouce span{line-height:1;margin-top:1px}
 .retour-pouce svg{stroke:currentColor;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .retour-pouce.on{display:flex}
-body:has(.ov.show) .retour-pouce{display:none}
+body.ov-ouverte.ov-ouverte .retour-pouce{display:none}
 #s-settings.on,#s-abonnement.on,#s-assist.on{padding-bottom:76px}
 /* 24.40 — « Vides » devient un rond comme « Parle » : la longue pilule cachait un article entier de l'étagère (capture du patron). */
 .vidc{position:fixed;left:14px;bottom:86px;z-index:59;width:62px;height:62px;padding:0;border-radius:50%;border:3px solid #fff;background:#B45309;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 8px 22px rgba(0,0,0,.22);font:900 11px/1 Outfit,sans-serif;cursor:pointer}
 .vidc svg{stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
 #s-caisse.on.a-consigne .vidc{display:flex}
 #fcart:not(.hide)~.vidc{display:none!important}
-body:has(#annul-chip.show) .vidc{bottom:148px}
+body.annul-vu:not(#_s) .vidc{bottom:148px}
 .vid-pas{display:flex;align-items:center;justify-content:center;gap:14px;margin:6px 0 10px}
 .vid-pas button{width:62px;height:62px;border-radius:18px;border:2px solid var(--BD);background:var(--C);font:900 26px Outfit,sans-serif;color:var(--T);cursor:pointer}
 .vid-n{min-width:96px;text-align:center;font:900 44px Outfit,sans-serif;color:var(--T)}
@@ -2199,7 +2199,7 @@ body:has(#annul-chip.show) .vidc{bottom:148px}
 body.avec-bil .mcont{padding-bottom:214px}
 /* 23.99 — « Annuler la vente » (15 s) passait sous le micro : il monte.
    (:has ignoré par un vieux navigateur : la règle saute, rien ne casse.) */
-body:has(#annul-chip.show) .micp{bottom:148px}
+body.annul-vu:not(#_s) .micp{bottom:148px}
 .micp.ecoute{background:#E11D48;color:#fff;animation:micEcoute 1.1s ease-in-out infinite}
 /* 24.51 — mains libres : vert, il écoute « Caisse » */
 .vpro-vu{display:flex;gap:4px;flex:none}
@@ -3123,7 +3123,7 @@ body.ouv-enligne #btn-clot{display:none!important}
 .fonds-inp{width:100%;box-sizing:border-box;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.25);border-radius:10px;color:var(--A);font:900 26px Outfit,sans-serif;padding:6px 10px;outline:none}
 .fonds-inp::placeholder{color:rgba(255,255,255,.35)}
 /* 24.03 — jamais par-dessus une feuille (le minuteur le fait aussi ; ici sans attendre 300 ms). */
-body:has(.ov.show) .annul-chip{display:none!important}
+body.ov-ouverte.ov-ouverte .annul-chip{display:none!important}
 .annul-chip .ic{stroke:#F0A93E;flex:none}
 .annul-chip b{color:#F0A93E;font-weight:800}
 .annul-chip i{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#F0A93E;transform-origin:left;animation:annulFond linear forwards}
@@ -3940,9 +3940,9 @@ body{max-width:min(100%,1200px)}
    déjà pris par les tuiles de variantes (`.vt-stk`…) ne sont pas réutilisés.
    ⚠️ LÉGER : ni image, ni police de plus. Mouvement = transform/opacity.
    ══════════════════════════════════════════════════════════════════ */
-html:has(#s-landing.on){background:#FFFDF8}
+html.site-on:not(#_s){background:#FFFDF8}
 /* Le site prend toute la largeur ; l'app garde sa colonne. */
-body:has(#s-landing.on){max-width:none}
+body.site-on:not(#_s){max-width:none}
 #s-landing{--ink:#1B0D45;--ink2:#4B4366;--amb:#FFB020;--vert:#0B7A45;--rose:#C2410C;--bleu:#4A35C8;
   --lilas:#6A4BE8;--lime:#FFE27A;--chaud:#FFF1D6;--papier:#FFFDF8;--creme:#FFF4DF;--trait:#ECE6DA;
   background:var(--papier);align-items:stretch;padding:0;color:var(--ink);overflow-x:hidden}
@@ -4411,6 +4411,39 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
 </style>
 </head>
 <body>
+<script>
+// ⭐ 24.94 — LA TUILE RÉPOND CINQ FOIS PLUS VITE. Le patron, le 05/12 : « la
+// rapidité en évitant la friction est notre priorité ». Mesuré au banc sur un
+// téléphone lent (processeur ÷6, 157 articles) : toucher une tuile coûtait
+// 80 ms de recalcul des styles, sur les 8 000 éléments de la page. La cause :
+// six règles `body:has(.ov.show)`, `body:has(#annul-chip.show)`,
+// `html:has(#s-landing.on)`. Chaque tuile touchée bascule la classe « show »
+// de son badge, et le navigateur revérifiait toute la page pour ces `:has`.
+// Sans elles : 16 ms. Les mêmes règles s'écrivent maintenant sur des classes
+// que ce guetteur pose sur <body> (une fois par lot de changements, sans
+// relire les styles). Bonus : les vieux WebViews ignoraient `:has()`, ces
+// règles y marchent enfin. ⚠️ Même poids (spécificité) que les `:has` : un
+// `:not(#_s)` compte pour l'id, une classe répétée pour la classe — sinon
+// « Annuler la vente » perdait contre la barre et le micro restait dessous. (t420)
+(function(){
+  function maj(){
+    try{
+      var b=document.body;if(!b)return;
+      var o=!!document.querySelector('.ov.show'),a=!!document.querySelector('#annul-chip.show'),l=!!document.querySelector('#s-landing.on');
+      if(b.classList.contains('ov-ouverte')!==o)b.classList.toggle('ov-ouverte',o);
+      if(b.classList.contains('annul-vu')!==a)b.classList.toggle('annul-vu',a);
+      if(b.classList.contains('site-on')!==l)b.classList.toggle('site-on',l);
+      var h=document.documentElement;if(h.classList.contains('site-on')!==l)h.classList.toggle('site-on',l);
+    }catch(e){}
+  }
+  window._majClassesCorps=maj;
+  function guetter(){
+    maj();
+    try{new MutationObserver(maj).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});}catch(e){}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',guetter);else guetter();
+})();
+</script>
 <!-- Il est retiré par le script dès qu'il est prêt (voir `_jsPret`). -->
 <div id="vt-attente"><i></i><span class="fr">MyBoutiQ se charge…</span><span class="en">MyBoutiQ is loading…</span></div>
 <!-- ⚠️ RÈGLE 1 DE LA BOUTIQUE D'EXEMPLE : impossible à confondre avec la
@@ -10759,6 +10792,7 @@ function goScreen(id){
   document.querySelectorAll('.scr').forEach(function(s){s.classList.remove('on');});
   var el=document.getElementById(id);
   if(el)el.classList.add('on');
+  if(id==='s-stock'||id==='s-clients')_rattraperEcran(id);   // 24.94
   // La vitrine peut aussi se rouvrir autrement qu'au démarrage (boutique
   // supprimée, retour arrière). Sa barre se branche ici, une seule fois.
   if(id==='s-landing'){try{majBlocAuteur();}catch(x){}try{majCommunaute();}catch(x){}try{_brancherNavSite();}catch(x){}}
@@ -14447,10 +14481,25 @@ function _ouvrirCaisseVendeur(nm,code){
 //  Le gain est sur l'ATTENTE, jamais sur ce qu'il voit.
 // ══════════════════════════════════════════════════════════════════
 var _resteAPeindre=null;
+// ⭐ 24.94 — LA DEUXIÈME VAGUE PAR PETITS PAS. Elle se peignait d'un bloc
+// (Stock, Rapports, Dettes, Équipe… onze écrans puis six vérifications) :
+// mesuré au banc (processeur ÷6), une tuile touchée juste après l'ouverture
+// attendait jusqu'à 1,4 s que le bloc finisse. Mêmes travaux, même ordre,
+// mais un pas à la fois, et le doigt passe entre deux pas. `goScreen` force
+// toujours tout ce qui reste avant d'ouvrir un autre écran. (t420)
+var _vaguePas=[];
 function _finirLancement(){
   var f=_resteAPeindre; if(!f)return;
   _resteAPeindre=null;
   try{f();}catch(e){}
+}
+function _lancementParPas(){
+  if(!_resteAPeindre)return;
+  if(!_vaguePas.length){_resteAPeindre=null;return;}
+  var g=_vaguePas.shift();try{g();}catch(e){}
+  if(!_vaguePas.length){_resteAPeindre=null;return;}
+  if(window.requestIdleCallback)requestIdleCallback(_lancementParPas,{timeout:300});
+  else setTimeout(_lancementParPas,16);
 }
 function lancerApp(){
   // 24.01 — « regroupe les variantes sur une seule tuile » (le patron) :
@@ -14480,19 +14529,10 @@ function lancerApp(){
   document.getElementById('h-clients').textContent=lang==='fr'?'Dettes':'Debts';
   try{_ouVendAppliquer();}catch(e){}   // 24.87 — « Clients » quand il vend en ligne
   // ── Ce qui peut attendre qu'il ait sa caisse ──
-  _resteAPeindre=function(){
-    renderStock(DB.articles);
-    renderRpt();
-    renderClients();
-    renderEquipe();
-    renderAgpx();
-    renderAgstk();
-    renderFourn();
-    initEmoGrid();
-    initCatGrid();
-    initAssistance();
-    renderPlansAbo();
-  };
+  _vaguePas=[function(){renderStock(DB.articles);},function(){renderRpt();},function(){renderClients();},function(){renderEquipe();},
+    function(){renderAgpx();},function(){renderAgstk();},function(){renderFourn();},function(){initEmoGrid();},function(){initCatGrid();},
+    function(){initAssistance();},function(){renderPlansAbo();}];
+  _resteAPeindre=function(){while(_vaguePas.length){var g=_vaguePas.shift();try{g();}catch(e){}}};
   // 👆 La proposition de l'empreinte arrive APRÈS la caisse, jamais
   // pendant : il ouvre son app pour vendre, pas pour lire une offre.
   setTimeout(function(){try{_bioMontrerCarte();}catch(e){}},1800);
@@ -14505,8 +14545,8 @@ function lancerApp(){
   }catch(e){}},2600);
   // Deux filets : la première respiration du navigateur, et le premier
   // écran qu'il demande. Le premier des deux qui arrive gagne.
-  if(window.requestIdleCallback)requestIdleCallback(_finirLancement,{timeout:1200});
-  else setTimeout(_finirLancement,60);
+  if(window.requestIdleCallback)requestIdleCallback(_lancementParPas,{timeout:1200});
+  else setTimeout(_lancementParPas,60);
 }
 
 // ═══════════════════════════════════════════
@@ -15728,6 +15768,12 @@ function mettreEnAvant(pid){
     localStorage.setItem(_CLE_RECENTS,JSON.stringify(ordrePrio));
   }catch(e){}
 }
+// ⭐ 24.94 — DANS LA VENTE, LA MÉMOIRE DE L'ORDRE SANS REDESSINER. `encaisser`
+// appelait `toucheArticle` pour CHAQUE ligne du panier, et chacun redessinait
+// toute la grille, avant le « ✓ » : trois articles, trois grilles entières
+// (mesuré au banc, ~160 ms chacune sur un téléphone lent). La grille se
+// redessine une seule fois, juste après l'image (`_grilleApresVente`). (t420)
+function _mettreEnAvantSeul(pid){try{mettreEnAvant(pid);}catch(e){}}
 // Un seul point d'entrée pour « on vient d'y toucher », appelé partout.
 function toucheArticle(pid){
   try{
@@ -34737,6 +34783,7 @@ function majCompteStock(lst){
 // et la recherche en cours, sinon tout réapparaissait après chaque vente.
 var _renderStockBase=renderStock;
 renderStock=function(lst){
+  if(lst===DB.articles)_stockARefaire=false;
   try{majBandeauSansGros();}catch(e){}
   try{majBandeauPhotos();}catch(e){}   // 23.23 — sa carte vit ici maintenant
   if(lst===DB.articles&&(_stkFiltre!=='tout'||_stkQ)){appliquerFiltreStock();return;}
@@ -42878,6 +42925,32 @@ function persistDB(delaiMs){
 // ══════════════════════════════════════════════════════════════════
 var _CLE_CARNET='mb_ventes_carnet',_persistOk=false,_fileImage=[],_fileImageT=null;
 function _carnetLire(){try{var L=JSON.parse(localStorage.getItem(_CLE_CARNET)||'[]');return Array.isArray(L)?L:[];}catch(e){return [];}}
+// ⭐ 24.94 — LES ÉCRANS CACHÉS NE SE REDESSINENT PLUS APRÈS CHAQUE VENTE.
+// La 24.04 les avait repoussés après l'image ; ils se dessinaient quand même,
+// pendant que le doigt allait vers le client suivant. Mesuré au banc
+// (processeur ÷6, 157 articles) : 136 ms pour l'écran Stock, plus la liste des
+// dettes, à chaque vente, pour des écrans que personne ne regarde. Ils sont
+// maintenant notés « à refaire » et se dessinent quand on les ouvre (`navTo`
+// le faisait déjà ; `goScreen` rattrape le retour arrière). Le compteur des
+// alertes, lui, avance toujours. (t420)
+var _stockARefaire=false,_clientsARefaire=false;
+function _ecranVu(id){var e=document.getElementById(id);return !!(e&&e.classList.contains('on'));}
+// ⭐ 24.94 — LA GRILLE SE REDESSINE APRÈS LE « ✓ », PAS AVANT. L'écran vert
+// couvre toute la caisse (`.succ`, inset:0) : redessiner les tuiles avant de
+// le montrer faisait attendre le « ✓ » (et la monnaie à rendre) ~160 ms de
+// plus sur un téléphone lent, mesuré au banc. Le stock, lui, est recalculé
+// tout de suite (`_venteVite`) : une tuile touchée entre-temps vend juste.
+function _grilleApresVente(){try{renderProd(DB.articles);}catch(e){}}
+function _ecransCachesApresVente(){
+  try{if(_ecranVu('s-stock'))renderStock(DB.articles);else{_stockARefaire=true;_alertesChangees();}}catch(e){}
+  try{if(_ecranVu('s-clients'))renderClients();else _clientsARefaire=true;}catch(e){}
+}
+function _rattraperEcran(id){
+  setTimeout(function(){
+    try{if(id==='s-stock'&&_stockARefaire&&_ecranVu('s-stock'))renderStock(DB.articles);}catch(e){}
+    try{if(id==='s-clients'&&_clientsARefaire&&_ecranVu('s-clients'))renderClients();}catch(e){}
+  },0);
+}
 function _apresImage(fn){
   _fileImage.push(fn);
   if(_fileImageT)return;
@@ -43627,15 +43700,9 @@ var _lancerAppBase=lancerApp;lancerApp=function(){_lancerAppBase();try{majBouton
    permission système n'est pas urgente, et proposer d'archiver l'année
    passée peut attendre trois dixièmes de seconde. Ils rejoignent la
    deuxième vague — et `goScreen` la force dès qu'un écran est demandé. */
-(function(){var _suite=_resteAPeindre;_resteAPeindre=function(){
-  if(_suite)try{_suite();}catch(e){}
-  try{renderNotifPanel();}catch(e){}
-  try{_creerCompteEnAttente();}catch(e){}
-  try{majLignePush();}catch(e){}
-  try{_pushSynchro();}catch(e){}
-  try{checkNotifications();}catch(e){}
-  try{suggererArchivage();}catch(e){}
-};})();try{majBoutonVeille();majBoutonVerrou();if(DB&&DB.cfg&&DB.cfg.veille)activerVeille();}catch(e){}try{_alignerFamillesAnciennes();}catch(e){}try{_replierLotsDeGros();}catch(e){}try{majLignePhotosEtrangeres();}catch(e){}try{majLigneErreurs();}catch(e){}try{majEnteteCaisse();}catch(e){}try{majLigneMaVille();}catch(e){}try{majLigneFacon();try{majLigneFams();}catch(e){}}catch(e){}try{majLigneGrille();}catch(e){}try{majLigneReleve();}catch(e){}try{chargerPrixIndicatifs();}catch(e){}try{majLignePrixImpossibles();}catch(e){}try{majEtatAbonnement();}catch(e){}try{setTimeout(verifierBoutiqueActive,1800);}catch(e){}try{_replierFamillesSolitaires();}catch(e){}setTimeout(function(){try{proposerEmpreinteALaPorte();}catch(e){}},2600);try{if(!_navArmee)_navSentinelle();}catch(e){}
+// 24.94 — ce sont des pas de la deuxième vague (voir `_lancementParPas`).
+_vaguePas.push(function(){renderNotifPanel();},function(){_creerCompteEnAttente();},function(){majLignePush();},
+  function(){_pushSynchro();},function(){checkNotifications();},function(){suggererArchivage();});try{majBoutonVeille();majBoutonVerrou();if(DB&&DB.cfg&&DB.cfg.veille)activerVeille();}catch(e){}try{_alignerFamillesAnciennes();}catch(e){}try{_replierLotsDeGros();}catch(e){}try{majLignePhotosEtrangeres();}catch(e){}try{majLigneErreurs();}catch(e){}try{majEnteteCaisse();}catch(e){}try{majLigneMaVille();}catch(e){}try{majLigneFacon();try{majLigneFams();}catch(e){}}catch(e){}try{majLigneGrille();}catch(e){}try{majLigneReleve();}catch(e){}try{chargerPrixIndicatifs();}catch(e){}try{majLignePrixImpossibles();}catch(e){}try{majEtatAbonnement();}catch(e){}try{setTimeout(verifierBoutiqueActive,1800);}catch(e){}try{_replierFamillesSolitaires();}catch(e){}setTimeout(function(){try{proposerEmpreinteALaPorte();}catch(e){}},2600);try{if(!_navArmee)_navSentinelle();}catch(e){}
 // ⭐ LA VENTE INTERROMPUE REVIENT AVEC LUI. Posée sur le téléphone quand
 // l'app est passée en fond, reprise ici — et annoncée, parce qu'un panier
 // qui reâpparaît sans un mot ne s'explique pas.
@@ -43768,6 +43835,7 @@ function cliPhotoChoisie(ev){
   });
 }
 renderClients=function(){
+  _clientsARefaire=false;
   var c=document.getElementById('cli-cont');if(!c)return;
   // ⚠️ 23.20 — L'ÉCRAN CLIENTS, REVU. Mesuré sur la 23.19 : les clients
   // dans l'ordre de création (Mama Brigitte, 12 000, en dernier) ; « 0 F »
@@ -43966,7 +44034,7 @@ encaisser=function(){
   }else{
     paiement={mode:pmntModeVente};
   }
-  Object.entries(panier).forEach(function(e){var key=e[0],qty=e[1],parts=key.split('-'),pid=parts[0],vid=parts[1],_tch=toucheArticle(pid),p=DB.articles.find(function(x){return x.id==pid;});if(!p)return;var v=vid&&vid!=='0'?p.vr.find(function(x){return x.id==vid;}):null;var px=v?v.px:p.px,pa=v?v.pa:p.pa,qBase=v?getQBase(v):1;var qNorm,qDep;if(v){/* ⚠️ Lisait v.stk : pour un carton qui puise dans une AUTRE variante, v.stk vaut 0, donc TOUTE la vente passait en depassement — et le recalcul exclut les depassements. Le stock ne bougeait jamais. stockVarDispo connait la reserve et couvre les trois modeles. */var dv=Math.max(0,stockVarDispo(p,v));qNorm=Math.min(qty,dv);qDep=qty-qNorm;}else{var dp=Math.max(0,p.stk||0);qNorm=Math.min(qty,dp);qDep=qty-qNorm;}var _dt=(qDep>0&&!_stockJamaisCompte(p))?1:0;var _mgv=_mentionGros(key,qty);
+  Object.entries(panier).forEach(function(e){var key=e[0],qty=e[1],parts=key.split('-'),pid=parts[0],vid=parts[1],_tch=_mettreEnAvantSeul(pid),p=DB.articles.find(function(x){return x.id==pid;});if(!p)return;var v=vid&&vid!=='0'?p.vr.find(function(x){return x.id==vid;}):null;var px=v?v.px:p.px,pa=v?v.pa:p.pa,qBase=v?getQBase(v):1;var qNorm,qDep;if(v){/* ⚠️ Lisait v.stk : pour un carton qui puise dans une AUTRE variante, v.stk vaut 0, donc TOUTE la vente passait en depassement — et le recalcul exclut les depassements. Le stock ne bougeait jamais. stockVarDispo connait la reserve et couvre les trois modeles. */var dv=Math.max(0,stockVarDispo(p,v));qNorm=Math.min(qty,dv);qDep=qty-qNorm;}else{var dp=Math.max(0,p.stk||0);qNorm=Math.min(qty,dp);qDep=qty-qNorm;}var _dt=(qDep>0&&!_stockJamaisCompte(p))?1:0;var _mgv=_mentionGros(key,qty);
     // ⭐ LE CARTON A SA PROPRE LIGNE, avec son prix et ce qu'il contient.
     // `qte` = nombre de contenants, `qBase` = ce qu'il y a dedans : la même
     // forme qu'une variante de gros, sans la variante. Le reçu, le stock et
@@ -44067,7 +44135,7 @@ encaisser=function(){
   // dans toutes les familles) ; laissé plein après la vente, chaque famille
   // affichait « 1 ✕ » sur sa sorte n°1 (agent « supermarché », 25 familles).
   try{_voixPile=[];_voixNeuf=null;_voixDernierLigne=null;}catch(e){}try{setTimeout(majCote,0);}catch(e){}panier={};panierLibre=[];varQtys={};remisePoints=0;remiseVente=0;clientVente=null;consignePrises=0;consigneRendues=0;closeSheet('ov-calc');document.getElementById('fcart').classList.add('hide');
-  renderProd(DB.articles);_apresImage(function(){renderStock(DB.articles);renderClients();});recalcTotaux();updateObjBar();updateNotifBadge();updateClientVenteUI();
+  _apresImage(_grilleApresVente);_apresImage(_ecransCachesApresVente);recalcTotaux();updateObjBar();updateNotifBadge();updateClientVenteUI();
   // ⚠️⚠️ 24.03 — LA MONNAIE OUBLIAIT LA CONSIGNE. Mesuré (agent « dépôt »,
   // revérifié) : 3 bières à 650 + 3 bouteilles consignées à 100, il donne
   // 3 000. La feuille de paiement disait « rends 750 » ; l'écran de succès et
