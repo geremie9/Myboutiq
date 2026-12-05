@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { RACINE, ICI } from './lib.mjs';
 const D = path.join(RACINE, 'supabase/functions/agent');
 const F = fs.mkdtempSync(path.join(os.tmpdir(), 'myboutiq-agent-'));
-for (const f of ['cerveau.js', 'offres.js', 'recharge.js']) fs.copyFileSync(path.join(D, f), path.join(F, f));
+for (const f of ['cerveau.js', 'offres.js', 'recharge.js', 'whatsapp.js', 'patron.js', 'transcrire.js']) fs.copyFileSync(path.join(D, f), path.join(F, f));
 for (const f of ['faux-supa.mjs', 'scenario.mjs']) fs.copyFileSync(path.join(ICI, 'agent', 'serveur', f), path.join(F, f));
 fs.copyFileSync(path.join(ICI, 'voix', 'faux-anthropic.mjs'), path.join(F, 'faux-anthropic.mjs'));
 const src = fs.readFileSync(path.join(D, 'index.ts'), 'utf8');

@@ -1,11 +1,12 @@
 // Un faux client Supabase, en mémoire, juste ce que `notifier` utilise.
-export const BASE = { notif_cles: [], notif_abonnements: [], notif_envois: [], app_admins: [], _rpc: {}, _users: {} };
+export const BASE = { notif_cles: [], notif_abonnements: [], notif_envois: [], app_admins: [], boutiques: [], _rpc: {}, _users: {} };
 let seq = 1;
 class Q {
   constructor(t) { this.t = t; this.f = []; this.op = 'select'; this.one = false; this.maybe = false; this.head = false; }
   select(c, o) { if (this.op === 'insert') { this.ret = true; return this; } this.op = this.op === 'select' ? 'select' : this.op; if (o && o.head) this.head = true; if (o && o.count) this.cnt = true; return this; }
   eq(k, v) { this.f.push(r => r[k] === v); return this; }
   is(k, v) { this.f.push(r => (r[k] ?? null) === v); return this; }
+  like(k, v) { const re = new RegExp('^' + v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$'); this.f.push(r => re.test(String(r[k] ?? ''))); return this; }
   gte(k, v) { this.f.push(r => r[k] >= v); return this; }
   update(o) { this.op = 'update'; this.val = o; return this; }
   insert(o) { this.op = 'insert'; this.val = o; return this; }

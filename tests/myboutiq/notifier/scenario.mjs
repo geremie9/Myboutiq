@@ -65,4 +65,26 @@ t(d1.s === 200 && d1.j.comptes === 3 && d1.j.recus === 2, 'diffuser (admin) : to
 const d2 = await appel({ action: 'diffuser', titre: 'Merci', message: 'Bonne semaine', ref: 'r1' }, { authorization: 'Bearer jeton-A' });
 t(d2.j.envoyes === 0, 'la même annonce deux fois (double appui) : pas de doublon');
 t((await appel({ action: 'rien' })).s === 400, 'action inconnue : 400');
+
+// alerte — MyVendeur prévient le patron (04/12/2026)
+const SEC = { 'x-tournee': 'S'.repeat(64) };
+BASE.boutiques.push({ code: 'AAA', owner_id: 'A', actif: true }, { code: 'BBB', owner_id: 'B', actif: true }, { code: 'OFF', owner_id: 'B', actif: false });
+const al = { action: 'alerte', code: 'AAA', type: 'agt-commande', ref: 'cmd1', titre: '🛒 Commande WhatsApp · 15 000 F', message: 'Awa : 2 articles.' };
+t((await appel(al)).s === 401, 'alerte sans le secret : refusée');
+t((await appel(al, { 'x-tournee': 'S'.repeat(63) + 'X' })).s === 401, 'alerte avec un faux secret : refusée');
+posts = [];
+const a1 = await appel(al, SEC);
+t(a1.s === 200 && a1.j.appareils === 1 && a1.j.recus === 1, 'alerte : les téléphones du PATRON de la boutique ' + JSON.stringify(a1.j));
+const pa = posts.find(p => p.u.endsWith('/a1'));
+t(pa && pa.i.headers.Urgency === 'high' && pa.i.headers.Topic === 'agt-commande' && posts.every(p => !p.u.includes('mozilla')), 'urgence haute, et aucun téléphone d\'un autre compte');
+const ea = BASE.notif_envois.find(e => e.type === 'agt-commande');
+t(ea && ea.code === 'AAA' && ea.url === '/index.html?cmdwa' && ea.cle === 'agt:AAA:cmd1', 'notée avec la boutique et le lien qui ouvre les commandes WhatsApp');
+posts = [];
+const a2 = await appel(al, SEC);
+t(a2.j.motif === 'deja' && posts.length === 0, '⚠️ la même commande deux fois (Meta renvoie le message) : une seule sonnerie');
+t((await appel({ ...al, code: 'OFF' }, SEC)).j.motif === 'sans-compte', 'boutique éteinte : personne ne sonne');
+t((await appel({ ...al, type: 'diffusion' }, SEC)).s === 400, 'type inconnu : refusé (pas une porte vers des annonces)');
+for (let i = 0; i < 45; i++) await appel({ ...al, type: 'agt-main', ref: '', titre: '🙋 Awa veut te parler' }, SEC);
+t(BASE.notif_envois.filter(e => e.code === 'AAA' && /^agt-/.test(e.type)).length === 40, '⚠️ 40 alertes par boutique et par jour au plus');
+t((await appel({ ...al, code: 'BBB', ref: 'x' }, SEC)).j.recus === 1, 'le plafond d\'une boutique ne touche pas les autres');
 console.log(ko ? 'ÉCHECS ' + ko : 't153b : ' + ok + ' vérifications'); process.exit(ko ? 1 : 0);

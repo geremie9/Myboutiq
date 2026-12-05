@@ -16,11 +16,20 @@ const pages = fs.readdirSync(RACINE + '/conseils').filter(f => f.endsWith('.html
 {
   let change = [];
   for (const f of pages) {
-    let avant = '';
-    try { avant = execSync(`git show d260ed2:conseils/${f}`, { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { continue; }
-    const apres = fs.readFileSync(RACINE + '/conseils/' + f, 'utf8')
-      .replace('\n<link rel="stylesheet" href="/conseils/commun/guides.css">', '')
+    // Le texte de référence : la 23.06 (d260ed2), sauf les deux pages que la
+    // 24.89 (e6739fd, « le site tient ses promesses ») a réécrites EXPRÈS
+    // (« gratuite pendant sa construction… » et le lien MyBar retirés).
+    // ⚠️ 05/12/2026 : ce banc passait sans rien comparer dans un dépôt
+    // cloné court (d260ed2 absent → `continue` muet) ; dès que l'historique
+    // est complet, il voyait ces deux pages « changées ». La référence suit
+    // donc la dernière réécriture voulue.
+    const sans = (x) => x.replace('\n<link rel="stylesheet" href="/conseils/commun/guides.css">', '')
       .replace('<script src="/conseils/commun/guides.js" defer></script>\n', '');
+    const REECRITES_2489 = ['application-caisse-boutique-cameroun.html', 'gerer-les-consignes-de-bouteilles.html'];
+    const ref = REECRITES_2489.includes(f) ? 'e6739fd' : 'd260ed2';
+    let avant = '';
+    try { avant = sans(execSync(`git show ${ref}:conseils/${f}`, { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); } catch (e) { continue; }
+    const apres = sans(fs.readFileSync(RACINE + '/conseils/' + f, 'utf8'));
     if (apres !== avant) change.push(f);
   }
   t(change.length === 0, `les ${pages.length} pages gardent leur texte mot pour mot (seuls la feuille et le script s'ajoutent)` + (change.length ? ' — changé : ' + change.join(', ') : ''));

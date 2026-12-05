@@ -1,4 +1,4 @@
-const CACHE_NAME='myboutiq-v493';
+const CACHE_NAME='myboutiq-v494';
 const IMG_CACHE='myboutiq-images-v1';
 // ⚠️ Les polices vivaient hors du cache : chaque ouverture repartait les
 // chercher chez Google, et hors ligne la boutique s'affichait dans une police
@@ -51,7 +51,9 @@ self.addEventListener('notificationclick',function(e){
     headers:{'apikey':SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_jeton:d.j})}).catch(function(){}));
   taches.push(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(fen){
     for(var i=0;i<fen.length;i++){
-      if(new URL(fen[i].url).origin===self.location.origin&&'focus' in fen[i])return fen[i].focus();
+      // 24.94 — l'app déjà ouverte reçoit le lien de la notification (ex. ?cmdwa :
+      // la feuille des commandes WhatsApp s'ouvre), au lieu d'un simple retour devant.
+      if(new URL(fen[i].url).origin===self.location.origin&&'focus' in fen[i]){try{fen[i].postMessage({mb:'notif',u:d.u||''});}catch(er){}return fen[i].focus();}
     }
     return self.clients.openWindow(cible);
   }));

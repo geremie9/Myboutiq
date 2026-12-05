@@ -39,7 +39,8 @@ Le commerçant garde son numéro et son app WhatsApp Business, et l'API se branc
 Le reçu signé porte une ligne d'invitation : « 🤖 Toi aussi, un vendeur WhatsApp qui travaille la nuit : myboutiq.online/?site&p=CODE ».
 - `CODE` = `cfg.agent.invite` : 5 à 10 majuscules ou chiffres, **tiré au hasard par l'app**, sans aucun lien avec le code boutique. Sans code valable, le lien part sans `p`.
 - ⚠️ Jamais `cfg.code` ni `cfg.parrainCode`. Ce dernier (`getParrainCode`, index.html) recopie les 5 premiers caractères du code boutique, et « Programme parrainage » envoie même le code boutique en entier dans le message partagé. Un reçu part chez tous les clients, alors que le code boutique sert à entrer dans la boutique (il reste le PIN, mais on ne donne pas la moitié de la clé).
-- À faire dans l'app : générer `cfg.agent.invite` une fois pour toutes, lire `?p=` sur le site et le garder jusqu'à l'inscription pour créditer le parrain (200 réponses chacun, proposition du 03/12).
+- Fait dans l'app : le code est `cfg.invite` (24.84, `getInviteCode`). Depuis la 24.94, `?p=` est lu au premier passage (`_noterParrain`, `localStorage.mb_parrain`, 90 jours, le premier parrain gagne) et gravé à la création de la boutique dans `cfg.origine.par` (banc t400).
+- Reste (serveur, quand MyVendeur devient payant) : créditer 200 réponses au parrain et au filleul. La boutique du parrain se retrouve par `data->cfg->>invite`, le filleul par `data->cfg->origine->>par`. Une fonction SQL de nuit, jouée d'abord sur la base d'essai ; une seule fois par filleul, et pas pour une boutique qui se parraine elle-même.
 
 ## Missions, recharge, images (03-04/12/2026)
 
@@ -47,6 +48,12 @@ Le reçu signé porte une ligne d'invitation : « 🤖 Toi aussi, un vendeur Wha
 - La recharge se compte en réponses : réponse 1, image 1 de plus, relance 1, promo 5, bilan 0. `repondre({credit})` à 0 : aucun appel payant, réponse polie, commerçant prévenu.
 - Photos des clients : 3 au plus. ⚠️ Une capture de paiement n'est jamais un paiement : aucun outil ne marque « payé », seul l'opérateur (CamPay ou CinetPay) le fera côté serveur.
 - Pas encore fait : l'outil de rendez-vous (mission « rdv ») ; les relances et promos (modèles de messages Meta) ; les images au banc de vraies questions (attendre de vraies photos).
+
+## Perçu comme un vendeur qui rapporte (24.93, le patron : « go 1, 2 et 3 »)
+
+- **Régler mon vendeur** (Réglages, et « ⚙️ Régler » dans l'essai) : prénom, tu/vous, remise maximale montrée sur un vrai article, livraison (quartiers et prix, dictable), moyens de paiement cochés, horaires, missions avec leur coût en réponses. Rangé dans `cfg.agent` (`livraison`, `paiement[]`, `horaires`, `infos`…) ; `infosBoutique()` (cerveau.js) les recolle en un texte pour le vendeur. Un moyen de paiement inconnu est ignoré.
+- **Le bilan en francs** : une commande WhatsApp préparée par la caisse marque sa livraison `c.agt=1` (avec `maj`, la fusion des livraisons garde la plus récente). `agtBilan(7)` → bandeau « Cette semaine, MyVendeur t'a fait vendre … » dans Commandes WhatsApp, ligne « 🤖 Dont vendu par MyVendeur » dans Rapports, `DB.resume.myvendeur` pour l'assistant du patron (`ventes_du_jour`). Une vente annulée ne compte plus.
+- **Le téléphone du patron sonne** : `whatsapp.js` appelle `S.alerter` après chaque proposition (`commande`, `main`) ; `index.ts` appelle l'action `alerte` de la fonction `notifier` avec le secret de tournée. Une sonnerie par commande (clé `agt:CODE:id`), 40 par boutique et par jour, téléphones du compte propriétaire seulement. Toucher la notification ouvre `/index.html?cmdwa` (ou, app ouverte, le service worker lui passe le lien) : la feuille des commandes s'ouvre. Une panne du push ne bloque jamais la commande.
 
 ## Reste à faire (décisions du patron d'abord)
 

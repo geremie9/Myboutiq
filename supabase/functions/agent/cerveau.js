@@ -68,13 +68,28 @@ export const francs = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\
 //  table `boutiques`). Le stock est `p.stk`, la dernière valeur calculée
 //  par les téléphones (recomputeStock) : le serveur ne le recalcule pas.
 // ═══════════════════════════════════════════════════════════════════
+// Les moyens de paiement que le commerçant coche (clés fixes, jamais du texte libre).
+export const PAIEMENTS = { especes: 'espèces', orange: 'Orange Money', mtn: 'MTN MoMo', moov: 'Moov Money', livraison: 'paiement à la livraison' };
+export function infosBoutique(a) {
+  a = a || {};
+  const p = Array.isArray(a.paiement) ? a.paiement.filter(k => Object.prototype.hasOwnProperty.call(PAIEMENTS, k)).map(k => PAIEMENTS[k]) : [];
+  return propre([
+    a.livraison ? 'Livraison : ' + propre(a.livraison, 300) : '',
+    p.length ? 'Paiement : ' + p.join(', ') : '',
+    a.horaires ? 'Horaires : ' + propre(a.horaires, 120) : '',
+    propre(a.infos, 600),
+  ].filter(Boolean).join('. '), 900);
+}
 export function reglages(db) {
   const a = (db && db.cfg && db.cfg.agent) || {};
   const r = Number(a.remiseMax);
   return {
     remiseMax: Number.isFinite(r) && r >= 0 && r <= 50 ? r : REMISE_DEFAUT,
     // Livraison, horaires, paiement : ce que le patron a écrit, tel quel (borné).
-    infos: propre(a.infos, 600),
+    // Depuis l'écran « Régler mon vendeur » (04/12/2026), trois cases à part
+    // (livraison, paiement coché, horaires) plus le reste : on les recolle
+    // ici, le vendeur n'y voit qu'un texte.
+    infos: infosBoutique(a),
     sansStock: !!(db && db.cfg && db.cfg.sansStock === 'oui'),
     // Le patron, 02/12/2026 : le commerçant donne un prénom à son vendeur s'il
     // veut (« Grâce »), et choisit tu / vous ; sinon le vendeur suit le client.

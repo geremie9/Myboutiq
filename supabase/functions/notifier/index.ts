@@ -5,6 +5,8 @@
 //  tournee  : la tournée du matin (tâche planifiée), une notif par compte
 //  essai    : « Tester » dans Réglages — ses propres téléphones seulement
 //  diffuser : une annonce de l'admin, aussi en notification
+//  alerte   : MyVendeur (fonction `agent`) prévient le patron — nouvelle
+//             commande WhatsApp, un client veut lui parler (04/12/2026)
 //
 //  ⚠️ verify_jwt est coupé : la tâche planifiée n'a pas de jeton
 //  utilisateur. Chaque action vérifie donc elle-même QUI appelle :
@@ -86,13 +88,13 @@ type Abo = { id: number; endpoint: string; p256dh: string; auth: string; echecs:
 
 // Un message vers tous les téléphones actifs d'un compte, puis le bilan.
 async function livrer(vapid: any, envoi: { id: number; jeton: string }, abos: Abo[],
-                      msg: { t: string; b: string }, type: string, ttl: number) {
-  const charge = { t: msg.t, b: msg.b, u: '/index.html', g: 'mb-' + type, j: envoi.jeton };
+                      msg: { t: string; b: string }, type: string, ttl: number, url = '/index.html') {
+  const charge = { t: msg.t, b: msg.b, u: url, g: 'mb-' + type, j: envoi.jeton };
   let ok = 0;
   const detail: Record<string, number> = {};
   for (const a of abos) {
     if (!SERVICE_PUSH.test(a.endpoint)) continue;
-    const r = await envoyer(a, charge, vapid, { ttl, sujet: type, urgence: type === 'essai' ? 'high' : 'normal' });
+    const r = await envoyer(a, charge, vapid, { ttl, sujet: type, urgence: (type === 'essai' || type.startsWith('agt-')) ? 'high' : 'normal' });
     detail[String(r.statut)] = (detail[String(r.statut)] || 0) + 1;
     if (r.ok) {
       ok++;
@@ -172,6 +174,36 @@ Deno.serve(async (req) => {
       const msg = texte('essai', corps.langue === 'en' ? 'en' : 'fr', '', 0);
       const envoi = await reserver({ user_id: u.id, type: 'essai', titre: msg.t, corps: msg.b, url: '/index.html' });
       const recus = await livrer(vapid, envoi!, abos, msg, 'essai', 600);
+      return rep({ ok: true, appareils: abos.length, recus });
+    }
+
+    // ── MyVendeur : une commande WhatsApp, ou un client qui veut le patron ──
+    // Appelée par la fonction `agent` (même secret que la tournée : le serveur
+    // seul le connaît). Les téléphones du COMPTE propriétaire de la boutique,
+    // jamais ceux d'un autre. 40 alertes par boutique et par jour au plus :
+    // une boucle ou un client qui harcèle ne fait pas sonner le patron sans fin.
+    if (action === 'alerte') {
+      const c = await lireCles();
+      if (!egal(req.headers.get('x-tournee') || '', c.secret_tournee || '')) return rep({ erreur: 'secret' }, 401);
+      const code = String(corps.code || '');
+      const type = corps.type === 'agt-main' ? 'agt-main' : corps.type === 'agt-commande' ? 'agt-commande' : '';
+      const titre = String(corps.titre || '').trim().slice(0, 80);
+      const message = String(corps.message || '').trim().slice(0, 200);
+      const ref = String(corps.ref || '').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40);
+      if (!code || !type || !titre) return rep({ erreur: 'code-type-titre' }, 400);
+      const { data: b } = await db.from('boutiques').select('owner_id').eq('code', code).eq('actif', true).maybeSingle();
+      if (!b || !b.owner_id) return rep({ ok: true, appareils: 0, motif: 'sans-compte' });
+      const depuis = new Date(Date.now() - 86400000).toISOString();
+      const { count } = await db.from('notif_envois').select('id', { count: 'exact', head: true })
+        .eq('code', code).like('type', 'agt-%').gte('cree_le', depuis);
+      if ((count || 0) >= 40) return rep({ ok: true, appareils: 0, motif: 'plafond' });
+      const abos = await abonnementsDe(b.owner_id);
+      const url = '/index.html?cmdwa';
+      const envoi = await reserver({ user_id: b.owner_id, code, type, cle: ref ? 'agt:' + code + ':' + ref : null, titre, corps: message, url });
+      if (!envoi) return rep({ ok: true, appareils: 0, motif: 'deja' });
+      if (!abos.length) return rep({ ok: true, appareils: 0 });
+      const vapid = await clesPretes();
+      const recus = await livrer(vapid, envoi, abos, { t: titre, b: message }, type, 12 * 3600, url);
       return rep({ ok: true, appareils: abos.length, recus });
     }
 

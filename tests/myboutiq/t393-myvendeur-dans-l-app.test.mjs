@@ -33,7 +33,7 @@ const visibles = () => p.evaluate(() => Array.from(document.querySelectorAll('.a
 // ── 1. Éteint par défaut : rien ne change pour personne ──
 await p.evaluate(() => agentMajEntrees());
 let v = await visibles();
-t(v.length === 2 && v.every(x => !x), 'MyVendeur pas allumé : ses deux entrées (Autres façons d\'ajouter, Réglages) restent cachées');
+t(v.length === 3 && v.every(x => !x), 'MyVendeur pas allumé : ses trois entrées (Autres façons d\'ajouter ; Réglages : l\'essayer, le régler — 24.94) restent cachées');
 await p.evaluate(() => ouvrirApprendrePrix());
 t(!(await p.evaluate(() => document.getElementById('ov-agt-prix').classList.contains('show'))), 'pas allumé : « Apprendre mes prix » ne s\'ouvre pas');
 // Le serveur répond « fermé » (pas de clé) : toujours caché.

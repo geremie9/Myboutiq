@@ -21,6 +21,12 @@
 //  « fermé » : aucune dépense possible.
 //  ⚠️ Le serveur n'écrit JAMAIS dans les données de la boutique : il propose
 //  (agent_propositions), le téléphone applique avec les vraies fonctions.
+//
+//  WHATSAPP (04/12/2026, prêt pour l'accès Meta) : GET = vérification de
+//  l'abonnement (Secret WA_JETON_VERIF) ; POST avec X-Hub-Signature-256 =
+//  les messages, vérifiés avec le secret de l'app Meta (WA_SECRET_APP),
+//  acquittés tout de suite (Meta veut un 200 rapide) puis traités en
+//  arrière-plan par whatsapp.js. Sans ces secrets, la porte reste fermée.
 // ═══════════════════════════════════════════════════════════════════
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 // Version fixée, la même que `voix` : une mise à jour du SDK ne doit pas
@@ -29,6 +35,9 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';
 import { repondre } from './cerveau.js';
 import { apprendreOffres } from './offres.js';
 import { politique, coutUSD } from './recharge.js';
+import { signatureValide, verifierAbonnement, lireWebhook, traiter } from './whatsapp.js';
+import { repondrePatron } from './patron.js';
+import { transcrireGroq } from './transcrire.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   { auth: { persistSession: false, autoRefreshToken: false } });
@@ -86,8 +95,121 @@ async function compter(code: string, reponses: number, images: number, appels: n
   if (ER && typeof ER.waitUntil === 'function') ER.waitUntil(p); else await p;
 }
 
+// ── WhatsApp : ce dont whatsapp.js a besoin pour parler au monde ──
+const GRAPH = 'https://graph.facebook.com/' + (Deno.env.get('WA_GRAPH_VERSION') || 'v22.0');
+const jetonDe = (j: string | null | undefined) => j || Deno.env.get('WA_JETON') || '';
+let _cleGroq = '', _cleGroqLue = 0;
+async function cleGroq(): Promise<string> {
+  const s = Deno.env.get('VOIX_CLE_GROQ') || '';
+  if (s) return s;
+  if (Date.now() - _cleGroqLue > 5 * 60e3) {
+    _cleGroqLue = Date.now();
+    try { const { data } = await db.from('voix_cles').select('cle').eq('fournisseur', 'groq').maybeSingle(); _cleGroq = data && data.cle ? String(data.cle) : ''; } catch { _cleGroq = ''; }
+  }
+  return _cleGroq;
+}
+function enBase64(octets: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < octets.length; i += 0x8000) s += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function politiqueServeur(code: string) {
+  const jour = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Africa/Douala', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const [{ data: reg }, { data: ab }, { data: us }] = await Promise.all([
+    db.from('agent_reglages').select('*').eq('id', 1).maybeSingle(),
+    db.from('agent_boutiques').select('actif, recharge').eq('code', code).maybeSingle(),
+    db.from('agent_usage').select('jour, reponses, images').eq('code', code).gte('jour', jour.slice(0, 8) + '01'),
+  ]);
+  const l = (us || []) as { jour: string; reponses: number; images: number }[];
+  const j = l.find(x => x.jour === jour) || { reponses: 0, images: 0 };
+  return politique(reg, ab, { jour: { reponses: j.reponses, images: j.images }, mois: { reponses: l.reduce((k, x) => k + (x.reponses || 0), 0) } });
+}
+const servicesWhatsApp = (cleA: string) => ({
+  numero: async (id: string) => {
+    const { data } = await db.from('agent_numeros').select('role, code, jeton').eq('phone_number_id', id).eq('actif', true).maybeSingle();
+    return data ? { role: data.role, code: data.code, jeton: jetonDe(data.jeton) } : null;
+  },
+  boutique: async (code: string) => {
+    const { data } = await db.from('boutiques').select('data').eq('code', code).eq('actif', true).maybeSingle();
+    return data && data.data ? data.data : null;
+  },
+  boutiqueDuPatron: async (tel: string) => {
+    const { data } = await db.rpc('agent_boutique_du_patron', { p_tel: tel });
+    const b = Array.isArray(data) ? data[0] : null;
+    return b ? { code: b.code, db: b.data } : null;
+  },
+  lireConv: async (code: string, tel: string, canal: string) => {
+    const { data } = await db.from('agent_conversations').select('data').eq('code', code).eq('tel', tel).eq('canal', canal).maybeSingle();
+    return data && data.data && typeof data.data === 'object' ? data.data : null;
+  },
+  ecrireConv: async (code: string, tel: string, canal: string, conv: unknown) => {
+    await db.from('agent_conversations').upsert({ code, tel, canal, data: conv, maj_le: new Date().toISOString() });
+  },
+  politique: politiqueServeur,
+  compter: (code: string, r: number, i: number, a: number, c: number) => compter(code, r, i, a, c),
+  proposer: async (code: string, type: string, data: unknown) => { await db.from('agent_propositions').insert({ code, type, data }); },
+  // Le patron est prévenu sur son téléphone (Web Push) par la fonction
+  // `notifier`, avec le secret de tournée qu'elle partage avec ce serveur.
+  alerter: async (code: string, a: Record<string, unknown>) => {
+    const { data: k } = await db.from('notif_cles').select('secret_tournee').eq('id', 1).maybeSingle();
+    if (!k || !k.secret_tournee) return;
+    await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/notifier', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tournee': k.secret_tournee },
+      body: JSON.stringify({ action: 'alerte', code, ...a }),
+    });
+  },
+  telecharger: async (id: string, jeton: string) => {
+    if (!jeton || !/^[0-9A-Za-z_-]{1,80}$/.test(id)) return null;
+    const m = await fetch(GRAPH + '/' + id, { headers: { Authorization: 'Bearer ' + jeton } });
+    if (!m.ok) return null;
+    const meta = await m.json();
+    // ⚠️ On ne suit que les adresses de Meta (lookaside.fbsbx.com…), jamais une autre.
+    if (!meta || !/^https:\/\/[a-z0-9.-]+\.(fbsbx|facebook|whatsapp)\.(com|net)\//.test(String(meta.url || ''))) return null;
+    if (Number(meta.file_size) > 16 * 1024 * 1024) return null;
+    const f = await fetch(String(meta.url), { headers: { Authorization: 'Bearer ' + jeton } });
+    if (!f.ok) return null;
+    const o = new Uint8Array(await f.arrayBuffer());
+    if (o.length > 16 * 1024 * 1024) return null;
+    return { mime: String(meta.mime_type || '').split(';')[0], base64: enBase64(o), octets: o.length };
+  },
+  transcrire: async (b64: string, mime: string, mots: string[]) => transcrireGroq(await cleGroq(), b64, mime, mots),
+  envoyer: async (numeroId: string, jeton: string, message: unknown) => {
+    if (!jeton) return;
+    await fetch(GRAPH + '/' + numeroId + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: JSON.stringify(message) });
+  },
+  repondre: (a: Record<string, unknown>) => repondre({ client: clientClaude(cleA), ...a }),
+  repondrePatron: (a: Record<string, unknown>) => repondrePatron({ client: clientClaude(cleA), ...a }),
+  cout: coutUSD,
+  maintenant: () => Date.now(),
+});
+async function porteWhatsApp(req: Request): Promise<Response> {
+  const secret = Deno.env.get('WA_SECRET_APP') || '';
+  const brut = await req.text();
+  if (brut.length > 1024 * 1024) return new Response('trop gros', { status: 413 });
+  if (!(await signatureValide(brut, req.headers.get('x-hub-signature-256') || '', secret))) return new Response('signature', { status: 401 });
+  let j: unknown = null;
+  try { j = JSON.parse(brut); } catch { return new Response('ok', { status: 200 }); }
+  const evs = lireWebhook(j);
+  const cleA = await cleAnthropic();
+  const tache = (async () => {
+    // Sans clé Anthropic, on lit mais on ne répond pas (aucune dépense).
+    if (!cleA) return;
+    const S = servicesWhatsApp(cleA);
+    for (const ev of evs) { try { await traiter(ev, S); } catch (_e) { /* un message raté ne bloque pas les suivants */ } }
+  })();
+  const ER = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (p: unknown) => void } }).EdgeRuntime;
+  if (ER && typeof ER.waitUntil === 'function') ER.waitUntil(tache); else await tache;
+  return new Response('ok', { status: 200 });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  // ── WhatsApp : vérification de l'abonnement, puis les messages signés ──
+  if (req.method === 'GET') {
+    const defi = verifierAbonnement(req.url, Deno.env.get('WA_JETON_VERIF') || '');
+    return defi === null ? new Response('interdit', { status: 403 }) : new Response(defi, { status: 200 });
+  }
+  if (req.method === 'POST' && req.headers.get('x-hub-signature-256')) return porteWhatsApp(req);
   if (req.method !== 'POST') return rep({ ok: false, motif: 'methode' }, 405);
   if (Number(req.headers.get('content-length') || 0) > CORPS_MAX) return rep({ ok: false, motif: 'trop-gros' }, 413);
   try {
