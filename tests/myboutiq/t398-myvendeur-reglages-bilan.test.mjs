@@ -1,4 +1,4 @@
-// t398 — MYVENDEUR PERÇU COMME UN VENDEUR QUI RAPPORTE (24.93, « go 1, 2 et 3 »).
+// t398 — MYVENDEUR PERÇU COMME UN VENDEUR QUI RAPPORTE (24.94, « go 1, 2 et 3 »).
 // Le patron, 04/12/2026 : « qu'est-ce qui manque pour qu'il soit perçu comme
 // un vendeur bénéfique ? ». On vérifie, dans la vraie caisse :
 //  1. « Régler mon vendeur » : prénom, tu/vous, remise montrée sur un VRAI

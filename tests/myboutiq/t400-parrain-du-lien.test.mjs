@@ -1,4 +1,4 @@
-// t399 — LE PARRAIN DU LIEN (24.94, « go pour tout »).
+// t400 — LE PARRAIN DU LIEN (24.94, « go pour tout »).
 // Le lien du parrainage et le reçu de MyVendeur portent « ?p=CODE ». Avant,
 // personne ne le lisait : une boutique venue par un parrain ne gardait
 // aucune trace de lui, et rien ne pourrait jamais le récompenser. On
@@ -8,7 +8,7 @@
 // code mal formé (ou piégé) est ignoré ; le code boutique n'y est jamais.
 import { chromium, serveur, compteur, couperInternet } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
-const { t, fin } = compteur('t399');
+const { t, fin } = compteur('t400');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 
@@ -38,7 +38,7 @@ t(r.par && r.par.c === code && r.par.ts > 0, 'premier passage par le lien : le c
 t(r.org.par === code && r.org.s === 'parrainage', 'à la création de la boutique, il est gravé dans cfg.origine (par = ' + r.org.par + ', source « parrainage »)');
 // Il revient plus tard par le lien d'un autre : le premier parrain reste.
 await v.p.goto(`http://127.0.0.1:${port}/?site&p=ZZZ234`); await v.p.waitForTimeout(800);
-t((await lu(v.p)).par.c === code, 'un second lien, d\'un autre parrain : le premier reste');
+t(((await lu(v.p)).par || {}).c === code, 'un second lien, d\'un autre parrain : le premier reste');
 // Trois mois plus tard, sans boutique : le parrain est oublié, le nouveau compte.
 await v.p.evaluate(() => { const o = JSON.parse(localStorage.getItem('mb_parrain')); o.ts -= 91 * 86400e3; localStorage.setItem('mb_parrain', JSON.stringify(o)); });
 t(!(await lu(v.p)).org.par, 'au-delà de 90 jours, le vieux parrain n\'est plus gravé');

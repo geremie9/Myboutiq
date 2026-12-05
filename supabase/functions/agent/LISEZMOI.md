@@ -39,7 +39,7 @@ Le commerçant garde son numéro et son app WhatsApp Business, et l'API se branc
 Le reçu signé porte une ligne d'invitation : « 🤖 Toi aussi, un vendeur WhatsApp qui travaille la nuit : myboutiq.online/?site&p=CODE ».
 - `CODE` = `cfg.agent.invite` : 5 à 10 majuscules ou chiffres, **tiré au hasard par l'app**, sans aucun lien avec le code boutique. Sans code valable, le lien part sans `p`.
 - ⚠️ Jamais `cfg.code` ni `cfg.parrainCode`. Ce dernier (`getParrainCode`, index.html) recopie les 5 premiers caractères du code boutique, et « Programme parrainage » envoie même le code boutique en entier dans le message partagé. Un reçu part chez tous les clients, alors que le code boutique sert à entrer dans la boutique (il reste le PIN, mais on ne donne pas la moitié de la clé).
-- Fait dans l'app : le code est `cfg.invite` (24.84, `getInviteCode`). Depuis la 24.94, `?p=` est lu au premier passage (`_noterParrain`, `localStorage.mb_parrain`, 90 jours, le premier parrain gagne) et gravé à la création de la boutique dans `cfg.origine.par` (banc t399).
+- Fait dans l'app : le code est `cfg.invite` (24.84, `getInviteCode`). Depuis la 24.94, `?p=` est lu au premier passage (`_noterParrain`, `localStorage.mb_parrain`, 90 jours, le premier parrain gagne) et gravé à la création de la boutique dans `cfg.origine.par` (banc t400).
 - Reste (serveur, quand MyVendeur devient payant) : créditer 200 réponses au parrain et au filleul. La boutique du parrain se retrouve par `data->cfg->>invite`, le filleul par `data->cfg->origine->>par`. Une fonction SQL de nuit, jouée d'abord sur la base d'essai ; une seule fois par filleul, et pas pour une boutique qui se parraine elle-même.
 
 ## Missions, recharge, images (03-04/12/2026)
