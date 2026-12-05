@@ -10169,6 +10169,7 @@ function _sourceDuLien(){
   var q={};try{new URLSearchParams(location.search).forEach(function(v,k){q[k]=v;});}catch(e){}
   var s=String(q.src||q.utm_source||q.ref||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,20);
   if(s)return s;
+  if(q.p)return 'parrainage';
   if(q.code||/^\/join\//.test(location.pathname||''))return 'invitation';
   var rf='';try{rf=document.referrer||'';}catch(e){}
   if(/^android-app:\/\/online\.myboutiq/.test(rf))return 'android';
@@ -10180,7 +10181,30 @@ function _sourceDuLien(){
   if(/google|bing|duckduckgo|yahoo|ecosia/.test(h))return 'recherche';
   return h.replace(/^www\./,'').slice(0,40);
 }
+// ⭐ 24.94 — LE PARRAIN. Le lien du parrainage et le reçu de MyVendeur
+// portent « ?p=CODE » (cfg.invite du parrain, tiré au hasard, sans lien
+// avec son code boutique). On le garde dès le premier passage, à part de
+// l'origine (qui ne s'écrit qu'une fois), jusqu'à la création de la
+// boutique, où il est gravé dans cfg.origine.par. Le premier parrain gagne :
+// un second lien reçu plus tard ne le remplace pas. Gardé 90 jours.
+// ⚠️ Le format est vérifié ici même (6 lettres ou chiffres sans 0/O/1/I) :
+// _INVITE_OK est défini bien plus bas, après cet appel au démarrage.
+function _parrainDuLien(){
+  var c='';try{c=String(new URLSearchParams(location.search).get('p')||'').toUpperCase();}catch(e){}
+  return /^[A-HJ-NP-Z2-9]{6}$/.test(c)?c:'';
+}
+function _noterParrain(){
+  var c=_parrainDuLien();if(!c)return;
+  try{var o=JSON.parse(localStorage.getItem('mb_parrain')||'null');if(o&&o.c&&Date.now()-(Number(o.ts)||0)<90*86400e3)return;}catch(e){}
+  try{localStorage.setItem('mb_parrain',JSON.stringify({c:c,ts:Date.now()}));}catch(e){}
+}
+function _parrainGarde(){
+  try{var o=JSON.parse(localStorage.getItem('mb_parrain')||'null');
+    if(o&&/^[A-HJ-NP-Z2-9]{6}$/.test(String(o.c||''))&&Date.now()-(Number(o.ts)||0)<90*86400e3)return String(o.c);}catch(e){}
+  return '';
+}
 function _noterOrigine(){
+  try{_noterParrain();}catch(e){}
   try{if(localStorage.getItem('mb_origine'))return;}catch(e){return;}
   var s=_sourceDuLien();
   try{localStorage.setItem('mb_origine',JSON.stringify({s:s||'direct',p:(location.pathname||'/').slice(0,40),ts:Date.now()}));}catch(e){}
@@ -10188,7 +10212,9 @@ function _noterOrigine(){
 function _origineBoutique(){
   var o=null;try{o=JSON.parse(localStorage.getItem('mb_origine')||'null');}catch(e){}
   if(!o||!o.s)o={s:'direct',ts:Date.now()};
-  return {s:String(o.s).slice(0,40),p:String(o.p||'').slice(0,40),vu:Number(o.ts)||0,cree:Date.now()};
+  var r={s:String(o.s).slice(0,40),p:String(o.p||'').slice(0,40),vu:Number(o.ts)||0,cree:Date.now()};
+  var par=_parrainGarde();if(par)r.par=par;
+  return r;
 }
 // ══════════════════════════════════════════════════════════════════
 //  ⭐ 24.24 — RENDRE DES BOUTEILLES VIDES SANS RIEN ACHETER
