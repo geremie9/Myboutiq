@@ -112,6 +112,13 @@ const navClients = p => p.evaluate(() => ({ h: document.getElementById('h-client
   t(robe.vr.length === 6 && robe.vr.map(v => v[0]).join('|') === 'Robe S|Robe M|Robe L|Robe XL|Robe XXL|Robe 3XL', `six variantes nées ensemble : ${robe.vr.map(v => v[0]).join(', ')}`);
   t(robe.vr.every(v => v[3] === 0) && robe.vr.find(v => v[0] === 'Robe M')[2] === 3000, 'chacune son stock (à zéro, il le met après) et le prix d\'achat recopié');
   t(/6 tailles créées/.test(robe.t || ''), `il lit « ${robe.t} »`);
+  // 24.93 — Rouverte, la robe ne repropose pas les tailles qu'elle a déjà.
+  // Mesuré avant : S M L XL XXL 3XL revenaient toutes (une fonction du même
+  // nom, plus bas dans le fichier, remplaçait en silence celle des tailles).
+  await fermer(p);
+  await p.evaluate(() => { artCtx = DB.articles.find(a => a.id === 20); _resetFormats(); ctxAV(); }); await p.waitForTimeout(200);
+  const reste = await p.evaluate(() => ({ puces: [...document.querySelectorAll('#var-formats [data-taille]')].map(x => x.dataset.taille).join(' '), dn: _fmtDuNom({ nm: 'Robe M', cat: 'Divers', e: '👗' }) }));
+  t(reste.puces === '36 38 40 42 44 46', `rouverte, la robe ne propose plus que les tailles qu'elle n'a pas (${reste.puces})`);
 
   // La basket : les pointures 36 → 45.
   await fermer(p);

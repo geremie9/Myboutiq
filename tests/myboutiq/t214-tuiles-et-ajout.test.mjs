@@ -168,7 +168,10 @@ const panier6 = p => p.evaluate(() => ({ q: panier['6-0'] || 0, lots: ((_grosPan
       supEnBas: !!sup && sup.getBoundingClientRect().top > lignes[lignes.length - 1].getBoundingClientRect().top,
       cat: !!ov.querySelector('.porte-reco') };
   });
-  t(o.ouvert && /Autres façons/.test(o.tit) && o.n === 4 && !o.cat, `« Autres façons d'ajouter » : les quatre autres, sans re-proposer le catalogue (${o.n})`);
+  // 24.93 — « Voir chez les boutiques voisines » est cachée : le serveur refuse
+  // cette recherche (elle montrerait les articles des autres boutiques), elle
+  // ne répondait que « Erreur de recherche ». Restent trois façons (t399).
+  t(o.ouvert && /Autres façons/.test(o.tit) && o.n === 3 && !o.cat, `« Autres façons d'ajouter » : les trois autres, sans re-proposer le catalogue ni la recherche morte chez les voisines (${o.n})`);
   t(o.doublon === 0 && o.supEnBas, 'le support est en DERNIER, comme voulu — plus d\'id en double qui le faisait monter en tête');
   await p.evaluate(() => document.querySelectorAll('.ov').forEach(x => x.classList.remove('show')));
   await p.evaluate(() => majFabAjout());

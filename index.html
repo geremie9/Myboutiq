@@ -5283,7 +5283,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
     <div id="fv" style="width:100%;display:none">
       <div class="fg"><label class="fl" id="lbl-code">Code de la boutique</label><input class="fi" type="text" id="v-code" style="letter-spacing:3px;font-weight:800;text-transform:uppercase" placeholder="12345 67890" autocomplete="off"></div>
       <div class="fg"><label class="fl" id="lbl-prenom">Prénom</label><div style="position:relative"><input class="fi" type="text" id="v-nom" placeholder="Amadou" autocomplete="off"><button type="button" id="mic-vnom" onclick="dicterDans('v-nom','mic-vnom')" title="Dicter" aria-label="Dicter" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:var(--BG);border:none;border-radius:9px;width:38px;height:38px;font-size:17px;cursor:pointer;font-family:Outfit,sans-serif;z-index:2;display:flex;align-items:center;justify-content:center;color:#241257"><svg class="ic" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg></button></div></div>
-      <div class="fg"><label class="fl" id="lbl-vpin">PIN équipe</label><input class="fi" type="password" placeholder="••••" maxlength="4" id="v-pin" inputmode="numeric" autocomplete="new-password"><div style="font-size:10.5px;color:rgba(255,255,255,.55);font-weight:600;margin-top:4px" id="hint-vpin">Demande ce code à ton patron</div></div>
+      <div class="fg"><label class="fl" id="lbl-vpin">PIN équipe</label><input class="fi" type="password" placeholder="••••••" maxlength="6" id="v-pin" inputmode="numeric" autocomplete="new-password"><div style="font-size:10.5px;color:rgba(255,255,255,.55);font-weight:600;margin-top:4px" id="hint-vpin">Demande ce code à ton patron</div></div>
       <button class="btn-login" id="btn-lv" onclick="loginV()">Connexion</button>
     </div>
   </div>
@@ -7369,7 +7369,13 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
       <div class="stit2" onclick="closeSheet('ov-porte');ouvrirAjoutExpress()"><div class="stico" style="background:#FFF3E0">⚡</div><div class="stii"><div class="stitl" id="porte-exp">Taper à la suite</div><div class="stisub" id="porte-exp-s">Nom et prix, un article après l'autre, sans t'arrêter</div></div><span class="starr">›</span></div>
       <div class="stit2" onclick="closeSheet('ov-porte');ouvrirCollageListe()"><div class="stico" style="background:#E8F5E9">📋</div><div class="stii"><div class="stitl" id="porte-coller">Coller une liste</div><div class="stisub" id="porte-coller-s">Depuis WhatsApp ou ton fournisseur</div></div><span class="starr">›</span></div>
       <div class="stit2" onclick="closeSheet('ov-porte');ouvrirAjout()"><div class="stico" style="background:#F3E5F5">➕</div><div class="stii"><div class="stitl" id="porte-un">Un seul article, en détail</div><div class="stisub" id="porte-un-s">Avec photo, variantes, conditionnement et seuil d'alerte</div></div><span class="starr">›</span></div>
-      <div class="stit2" onclick="closeSheet('ov-porte');ouvrirCatalogueRegional()"><div class="stico" style="background:#E3F2FD">🗺️</div><div class="stii"><div class="stitl" id="porte-cat">Voir chez les boutiques voisines</div><div class="stisub" id="porte-cat-s">Ce que vendent les commerçants autour de toi</div></div><span class="starr">›</span></div>
+      <!-- ⚠️ 24.93 — « VOIR CHEZ LES BOUTIQUES VOISINES » EST FERMÉE (audit O5).
+           Le serveur refuse `obtenir_catalogue_regional` à tout le monde, et
+           c'est voulu : elle montrerait les articles et les photos des AUTRES
+           boutiques. Cette ligne répondait donc « ⚠️ Erreur de recherche » à
+           chaque commerçant qui la touchait. Cachée ; si un vieux chemin
+           l'appelle encore, elle ouvre le catalogue, qui marche sans réseau. -->
+      <div class="stit2" style="display:none" onclick="closeSheet('ov-porte');ouvrirCatalogueRegional()"><div class="stico" style="background:#E3F2FD">🗺️</div><div class="stii"><div class="stitl" id="porte-cat">Voir chez les boutiques voisines</div><div class="stisub" id="porte-cat-s">Ce que vendent les commerçants autour de toi</div></div><span class="starr">›</span></div>
       <!-- ⚠️ CINQ PORTES, ET CELUI QUI N'EN PREND AUCUNE. Cet écran liste
            les façons de faire SOI-MÊME. La dernière ligne est pour celui
            qui a tout regardé et n'a rien pris : on ne lui propose pas une
@@ -14328,8 +14334,19 @@ function creerNouveauCodeEquipe(){
 // (« Il a quitté la boutique pour de bon ? »).
 function _remplacerCodeEquipe(){
   var fr=(lang==='fr');
-  var n=String(Math.floor(1000+Math.random()*9000));
-  if(String(n)===String(DB.cfg.pin))n=String((parseInt(n,10)+1)%10000).padStart(4,'0');
+  // ⚠️ 24.93 — SIX CHIFFRES POUR TOUT NOUVEAU CODE ÉQUIPE (audit O1, 04/12).
+  // Le code équipe ouvre la lecture de TOUTE la boutique, clients et dettes
+  // compris, à qui connaît aussi le code boutique (il est imprimé sur les
+  // reçus). Le serveur laisse 120 essais par code et par jour, et le patron
+  // refuse qu'on enferme quelqu'un dehors après des erreurs. Avec 4 chiffres,
+  // 10 000 combinaisons tombent en 42 jours en moyenne ; avec 6, en 11 ans.
+  // Les codes à 4 chiffres déjà donnés restent valables : on ne met
+  // personne dehors, c'est seulement le PROCHAIN code qui est plus long.
+  // Le hasard vient de `crypto` quand le téléphone l'a : Math.random se devine.
+  var n='';
+  try{var _r=new Uint32Array(1);crypto.getRandomValues(_r);n=String(100000+(_r[0]%900000));}catch(e){}
+  if(!/^\d{6}$/.test(n))n=String(Math.floor(100000+Math.random()*900000));
+  if(n===String(DB.cfg.pin))n=String(100000+((parseInt(n,10)-99999)%900000));
   DB.cfg.pinVendeur=n;DB.cfg.pvPose=1;
   journalAjouter('code equipe',DB.cfg.nom||'',(fr?'perdu ou remplacé':'lost or replaced'),(fr?'nouveau code':'new code'));
   DB=migrateDBData(DB);persistDB(false);      // gardé ici, mais PAS encore annoncé
@@ -14362,7 +14379,7 @@ async function _verifierPuisAnnoncerCodeEquipe(n){
     _shopPin=gardeShop; if(typeof _cleQuiMarche!=='undefined')_cleQuiMarche=gardeMarche;
     if(porte){
       try{_teamCodeShown=false;revealTeamCode();}catch(e){}
-      showToast('🔑 '+(fr?'Nouveau code équipe : ':'New team code: ')+n+' — '+(fr?'le serveur l\'accepte, tu peux le dire de vive voix':'the server accepts it'));
+      showToast('🔑 '+(fr?'Nouveau code équipe : ':'New team code: ')+_codeEquipeLisible(n)+' — '+(fr?'le serveur l\'accepte, tu peux le dire de vive voix':'the server accepts it'));
       return;
     }
   }
@@ -14378,7 +14395,8 @@ async function loginV(){
   if(!code){showToast(t('errCode'));return;}
   if(!nm){showToast(t('errPrenom'));return;}
   // S1 : le PIN équipe est OBLIGATOIRE (2e facteur — le code seul ne suffit plus)
-  var pin=(document.getElementById('v-pin').value||'').trim();
+  // Un code dicté « 482 913 » peut arriver avec son espace : seuls les chiffres comptent.
+  var pin=(document.getElementById('v-pin').value||'').replace(/\s+/g,'');
   if(!pin||pin.length<4){showToast(lang==='fr'?'🔐 Entre le PIN équipe (demande-le à ton patron)':'🔐 Enter the team PIN (ask your manager)');return;}
   // Autre boutique demandée ? -> purge du cache local (évite d'afficher l'ancienne)
   assurerBoutiqueLocale(code);
@@ -19436,7 +19454,12 @@ function _echelleVar(p){
 }
 function _varParEchelle(p){var l=_echelleVar(p);return !!(l&&l.length);}
 // « Robe M » porte déjà la taille M (« Robe XL » ne porte pas « L »).
-function _tailleDuNom(nm,f){
+// ⚠️ 24.93 — S'APPELAIT `_tailleDuNom`, comme la fonction du conditionnement
+// plus bas (« 50 cl » lu dans un nom). Dans ce fichier sans modules, la
+// seconde déclaration remplaçait celle-ci EN SILENCE : la grille des tailles
+// ne voyait jamais « Robe M » déjà créée, et la reproposait. Trouvé par le
+// contrôle « aucun nom global déclaré deux fois » (banc syntaxe).
+function _tailleDansNom(nm,f){
   var a=txtNorm(nm),b=txtNorm(f);
   return a===b||a.slice(-(b.length+1))===' '+b;
 }
@@ -19456,7 +19479,7 @@ function _groupesTailles(p){
 }
 function choisirGroupeTailles(g){
   var p=varArtCours,gr=_groupesTailles(p)[g];if(!p||!gr)return;
-  var libres=gr.filter(function(f){return f!==_fmtActuel&&!(p.vr||[]).some(function(v){return _tailleDuNom(v.nm,f);});});
+  var libres=gr.filter(function(f){return f!==_fmtActuel&&!(p.vr||[]).some(function(v){return _tailleDansNom(v.nm,f);});});
   var tous=libres.length&&libres.every(function(f){return _fmtSel.indexOf(f)>=0;});
   // Deuxième toucher : il les retire toutes.
   if(tous)_fmtSel=_fmtSel.filter(function(f){return libres.indexOf(f)<0;});
@@ -19521,7 +19544,7 @@ function _besoinFmtActuel(p){
 // comme l'échelle l'écrit, pour que les deux se reconnaissent.
 function _fmtDuNom(p){
   var _tl=_echelleTailles(p);
-  if(_tl){var _t='';_tl.forEach(function(f){if(!_t&&_tailleDuNom(p.nm,f))_t=f;});return _t;}
+  if(_tl){var _t='';_tl.forEach(function(f){if(!_t&&_tailleDansNom(p.nm,f))_t=f;});return _t;}
   var m=String(p&&p.nm||'').match(/\d+[.,]?\d*\s*(cl|ml|l)\b\.?/i);
   if(!m)return '';
   var cle=txtNorm(m[0]).replace(/\.$/,'');
@@ -19545,7 +19568,7 @@ function majFormatsVariante(p){
   // Les formats DÉJÀ créés sont écartés : on ne propose pas un doublon.
   var pris={};
   (p.vr||[]).forEach(function(v){
-    if(_tt){_ech.forEach(function(f){if(_tailleDuNom(v.nm,f))pris[txtNorm(f)]=1;});return;}
+    if(_tt){_ech.forEach(function(f){if(_tailleDansNom(v.nm,f))pris[txtNorm(f)]=1;});return;}
     var m=String(v.nm||'').match(/\d+[.,]?\d*\s*(cl|ml|l)\b/i);
     if(m)pris[txtNorm(m[0])]=1;
   });
@@ -30258,6 +30281,12 @@ function finirRevueImport(){
 var _catalogModeles=[];
 async function ouvrirCatalogueRegional(){
   if(!(role==='patron'||hasPerm('produits')))return;
+  // ⚠️ 24.93 — Le serveur refuse cette recherche à tout le monde (elle
+  // montrerait les articles des autres boutiques) : elle finissait toujours
+  // en « Erreur de recherche ». On ouvre le catalogue embarqué à la place,
+  // sans appel réseau. Le reste de la fonction est gardé pour le jour où un
+  // partage VOLONTAIRE entre boutiques existera (rendu gardé par t209).
+  if(!window._catalogueVoisinsOuvert){try{closeSheet('ov-catalog');}catch(e){}ouvrirChoixArticles();return;}
   if(!supa){showToast('⛔ '+(lang==='fr'?'Connexion requise':'Connection required'));return;}
   document.getElementById('ov-catalog').classList.add('show');
   var g=document.getElementById('catalog-grid');g.innerHTML='';
@@ -38130,6 +38159,9 @@ function showToast(msg){var t2=document.getElementById('toast');t2.textContent=m
   t2.classList.add('show');setTimeout(function(){t2.classList.remove('show');},2800);}
 function copierCode(){var code=formatShopCode(DB&&DB.cfg&&DB.cfg.code||'');if(!code)return;navigator.clipboard&&navigator.clipboard.writeText(code).then(function(){var cv=document.getElementById('code-val');if(cv)cv.textContent=code;showToast(t('codeCopie')+' '+code);});}
 var _teamCodeShown=false;
+// Six chiffres se lisent à voix haute en deux paquets de trois (« 482 913 »),
+// comme un numéro de téléphone. Le vendeur, lui, tape les chiffres seuls.
+function _codeEquipeLisible(c){c=String(c==null?'':c);return /^\d{6}$/.test(c)?c.slice(0,3)+'\u00a0'+c.slice(3):c;}
 function masquerCodeEquipe(){_teamCodeShown=false;var v=document.getElementById('teamcode-val');if(v)v.textContent='••••';var b=document.getElementById('btn-teamcode-eye');if(b)b.textContent=lang==='fr'?'👁️ Voir':'👁️ Show';}
 function revealTeamCode(){
   if(!DB||!DB.cfg)return;
@@ -38151,7 +38183,7 @@ function revealTeamCode(){
   }
   var v=document.getElementById('teamcode-val'),b=document.getElementById('btn-teamcode-eye');
   _teamCodeShown=!_teamCodeShown;
-  if(_teamCodeShown){if(v)v.textContent=DB.cfg.pinVendeur;if(b)b.textContent=fr?'🙈 Cacher':'🙈 Hide';save();}
+  if(_teamCodeShown){if(v)v.textContent=_codeEquipeLisible(DB.cfg.pinVendeur);if(b)b.textContent=fr?'🙈 Cacher':'🙈 Hide';save();}
   else masquerCodeEquipe();
 }
 // ── Génération code boutique scalable ──
