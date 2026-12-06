@@ -5764,6 +5764,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
       <div class="sttit">🛍️ Catalogue</div>
       <div class="stcd">
         <div class="stit2" onclick="ouvrirAjouter();goBack()"><div class="stico" style="background:#F3E5F5">➕</div><div class="stii"><div class="stitl" id="st-art">Ajouter un article</div><div class="stisub" id="st-art-s">Nouvel article</div></div><span class="starr">›</span></div>
+        <div class="stit2" id="row-vitrine" onclick="ouvrirVitrine()"><div class="stico" style="background:#EDE7F6">🌐</div><div class="stii"><div class="stitl">Ma vitrine en ligne</div><div class="stisub" id="st-vit-s">Tes articles et tes prix sur internet · commande WhatsApp</div></div><span class="starr">›</span></div><!-- 25.02 — la vitrine publique /b/<slug> -->
         <div class="stit2" id="row-releve" onclick="ouvrirReleve()"><div class="stico" style="background:#E8F5E9">📄</div><div class="stii"><div class="stitl" id="st-rel">Relevé d’activité</div><div class="stisub" id="st-rel-s">—</div></div><span class="starr">›</span></div>
         <div class="stit2" id="row-grille" onclick="ouvrirGrilleConfig()"><div class="stico" style="background:#FFF8E1">⚡</div><div class="stii"><div class="stitl" id="st-gr">Tout configurer</div><div class="stisub" id="st-gr-s">—</div></div><span class="starr">›</span></div>
         <div class="stit2" onclick="ouvrirPrix(null);goBack()"><div class="stico" style="background:#E3F2FD">💰</div><div class="stii"><div class="stitl" id="st-prix">Modifier les prix</div><div class="stisub" id="st-prix-s">Prix achat, vente, bénéfice</div></div><span class="starr">›</span></div>
@@ -7502,6 +7503,25 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
 .agc-bil{margin:2px 15px 4px;padding:10px 12px;border-radius:14px;background:#DCFCE7;color:#14532D;font-weight:800;font-size:14px;line-height:1.35}
 .agc-bil b{font-size:18px}
 </style>
+<!-- ⭐ 25.02 — MA VITRINE EN LIGNE (voir _vitSlugNeuf) -->
+<div class="ov" id="ov-vitrine" onclick="closeOv(event,'ov-vitrine')">
+  <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
+    <div class="shhdr"><div class="shtit">🌐 <span id="vit-tit">Ma vitrine en ligne</span></div><button class="bcl" onclick="closeSheet('ov-vitrine')">✕</button></div>
+    <div class="pstps" style="overflow-y:auto;max-height:80vh">
+      <div class="agc-bil" id="vit-etat" style="margin:0 0 12px;font-size:13.5px"></div>
+      <div id="vit-actions" style="display:none;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+        <button class="bnxt" style="flex:1 1 100%;margin:0;background:#25D366;color:#fff" onclick="vitrinePartager()">📤 <span id="vit-l-part">Partager sur WhatsApp</span></button>
+        <button class="eg-btn2" style="flex:1;margin:0" onclick="vitrineCopier()">📋 <span id="vit-l-cop">Copier</span></button>
+        <button class="eg-btn2" style="flex:1;margin:0" onclick="vitrineVoir()">👀 <span id="vit-l-voir">Voir</span></button>
+      </div>
+      <div class="pig"><label class="pl" id="vit-l-tel">📱 WhatsApp des commandes</label><input class="pi sm" type="tel" id="vit-tel" maxlength="20" placeholder="ex : 677 11 22 33"></div>
+      <div class="pig"><label class="pl" id="vit-l-hor">🕘 Horaires (facultatif)</label><input class="pi sm" type="text" id="vit-hor" maxlength="120" placeholder="ex : 8 h – 20 h, fermé le dimanche"></div>
+      <div class="pig"><label class="pl" id="vit-l-liv">🛵 Livraison : quartiers et prix (facultatif)</label><textarea class="pi sm" id="vit-liv" maxlength="300" rows="2" placeholder="ex : Akwa 1 000 F, Bonamoussadi 1 500 F"></textarea></div>
+      <button id="vit-bascule" class="bnxt" style="width:100%" onclick="vitrineBasculer()"></button>
+      <button class="eg-btn2" style="margin-top:8px;width:100%" onclick="vitrineEnregistrer()">✅ <span id="vit-l-ok">Enregistrer</span></button>
+    </div>
+  </div>
+</div>
 <!-- ⭐ 24.89 — MYVENDEUR : le patron joue au client -->
 <div class="ov" id="ov-agt-essai" onclick="closeOv(event,'ov-agt-essai')">
   <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
@@ -32353,6 +32373,116 @@ function _agrLire(){
     paiement:Array.isArray(a.paiement)?a.paiement.filter(function(k){return AGT_PAIEMENTS.some(function(p){return p[0]===k;});}):[],
     missions:mis.length?mis:['repondre','commandes','bilan']};
 }
+// ═══════════════════════════════════════════════════════════════════
+//  ⭐ 25.02 — MA VITRINE EN LIGNE (06/12/2026, le patron : « go pour la
+//  vitrine »). Une page publique par boutique, myboutiq.online/b/<slug> :
+//  ses articles, ses prix, « en stock » / « sur commande », et un bouton
+//  qui envoie la commande sur WhatsApp (MyVendeur la prend, ou le patron).
+//  Google et les agents d'achat lisent son balisage schema.org.
+//  · Le PATRON l'allume ; éteinte, la page dit « introuvable ».
+//  · cfg.vitrine = { on, slug, t, wa? } : le slug est tiré une fois, au
+//    hasard (nom + 6 caractères), et gardé quand on éteint puis rallume —
+//    un lien déjà partagé dans un statut ne casse pas.
+//  · ⚠️ Le serveur (vitrine_lire) ne sort ni le code boutique, ni le prix
+//    d'achat, ni les quantités. Le code boutique n'est jamais dans le lien.
+//  · wa : le numéro WhatsApp de la vitrine, seulement s'il diffère de
+//    cfg.tel. ⚠️ On ne réécrit pas cfg.tel : il sert à reconnaître le
+//    propriétaire d'une boutique ancienne (_aMoi).
+//  · Fusion (mergeDB) : le cfg.vitrine le plus récent (t) l'emporte, comme
+//    le logo — sinon une relecture du serveur rallumait (ou éteignait) la
+//    vitrine que le patron venait de changer.
+// ═══════════════════════════════════════════════════════════════════
+var VIT_SLUG=/^[a-z0-9-]{6,60}$/;
+function _vitSlugNeuf(){
+  var base=String((DB&&DB.cfg&&DB.cfg.nom)||'boutique').toLowerCase();
+  try{base=base.normalize('NFD').replace(/[̀-ͯ]/g,'');}catch(e){}
+  base=base.replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'boutique';
+  var al='abcdefghjkmnpqrstuvwxyz23456789',o=new Uint8Array(6),r='';
+  try{crypto.getRandomValues(o);}catch(e){for(var i=0;i<6;i++)o[i]=Math.floor(Math.random()*256);}
+  for(var k=0;k<6;k++)r+=al.charAt(o[k]%al.length);
+  return base+'-'+r;
+}
+function _vitCfg(){var v=DB&&DB.cfg&&DB.cfg.vitrine;return (v&&typeof v==='object')?v:null;}
+function vitrineAllumee(){var v=_vitCfg();return !!(v&&v.on===true&&VIT_SLUG.test(String(v.slug||'')));}
+function vitrineLien(){var v=_vitCfg();return v&&VIT_SLUG.test(String(v.slug||''))?'https://myboutiq.online/b/'+v.slug:'';}
+function _vitNumero(){var v=_vitCfg();return String((v&&v.wa)||(DB&&DB.cfg&&DB.cfg.tel)||'');}
+// La ligne de Réglages dit tout de suite si la vitrine est allumée.
+function _vitLigne(){
+  var s=document.getElementById('st-vit-s');if(!s)return;
+  var fr=lang==='fr';
+  s.textContent=vitrineAllumee()?('🟢 '+(fr?'Allumée · ':'On · ')+vitrineLien().replace('https://','')):(fr?'Tes articles et tes prix sur internet · commande WhatsApp':'Your items and prices online · WhatsApp orders');
+}
+function ouvrirVitrine(){
+  var fr=lang==='fr';
+  if(role!=='patron'){showToast('🔒 '+(fr?'Réservé au patron':'Owner only'));return;}
+  if(estDemo()){showToast(fr?'La boutique de démonstration n\'a pas de vitrine.':'The demo shop has no shop page.');return;}
+  var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
+  document.getElementById('vit-tel').value=_vitNumero();
+  if(!fr){[['vit-tit','My shop page online'],['vit-l-part','Share on WhatsApp'],['vit-l-cop','Copy'],['vit-l-voir','View'],['vit-l-tel','📱 WhatsApp for orders'],['vit-l-hor','🕘 Opening hours (optional)'],['vit-l-liv','🛵 Delivery: areas and prices (optional)'],['vit-l-ok','Save']]
+    .forEach(function(x){var e=document.getElementById(x[0]);if(e)e.textContent=x[1];});}
+  document.getElementById('vit-hor').value=String(a.horaires||'');
+  document.getElementById('vit-liv').value=String(a.livraison||'');
+  _vitRendre();
+  document.getElementById('ov-vitrine').classList.add('show');
+}
+function _vitRendre(){
+  var fr=lang==='fr',on=vitrineAllumee(),lien=vitrineLien();
+  var n=(DB.articles||[]).filter(function(p){return p&&!p.supprime&&!p.archive&&(Number(p.px)>0||(p.vr||[]).some(function(v){return v&&Number(v.px)>0;}));}).length;
+  document.getElementById('vit-etat').innerHTML=on
+    ?'<b>🟢 '+(fr?'Ta vitrine est en ligne':'Your shop page is online')+'</b><br>'+escH(lien.replace('https://',''))+'<br><small>'+n+' '+(fr?'article(s) avec un prix':'item(s) with a price')+'</small>'
+    :'<b>'+(fr?'Tes clients voient tes articles et tes prix, et commandent sur WhatsApp.':'Customers see your items and prices, and order on WhatsApp.')+'</b><br><small>'+(fr?'Jamais ton prix d\'achat, jamais tes quantités.':'Never your cost price, never your quantities.')+'</small>';
+  document.getElementById('vit-bascule').textContent=on?(fr?'⏸️ Éteindre ma vitrine':'⏸️ Turn off my shop page'):(fr?'🌐 Mettre ma vitrine en ligne':'🌐 Put my shop page online');
+  document.getElementById('vit-bascule').className=on?'eg-btn2':'bnxt';
+  document.getElementById('vit-actions').style.display=on?'flex':'none';
+  _vitLigne();
+}
+function _vitInfos(){
+  // Horaires et livraison : les MÊMES cases que « Régler mon vendeur » (cfg.agent).
+  var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
+  a.horaires=String(document.getElementById('vit-hor').value||'').replace(/[<>"]/g,' ').trim().slice(0,120);
+  a.livraison=String(document.getElementById('vit-liv').value||'').replace(/[<>"]/g,' ').trim().slice(0,300);
+  DB.cfg.agent=a;
+}
+function vitrineBasculer(){
+  var fr=lang==='fr';
+  if(role!=='patron'||estDemo())return;
+  var on=!vitrineAllumee(), v=_vitCfg()||{};
+  var tel=String(document.getElementById('vit-tel').value||'').replace(/\D/g,'');
+  if(on&&(tel.length<8||tel.length>15)){showToast(fr?'📱 Mets ton numéro WhatsApp : c\'est là que les commandes arrivent.':'📱 Add your WhatsApp number: orders arrive there.');document.getElementById('vit-tel').focus();return;}
+  var n={on:on,slug:VIT_SLUG.test(String(v.slug||''))?v.slug:_vitSlugNeuf(),t:Date.now()};
+  var propre=String((DB.cfg&&DB.cfg.tel)||'').replace(/\D/g,'');
+  if(tel&&tel!==propre&&!(propre&&(tel.slice(-9)===propre.slice(-9))))n.wa=tel;
+  DB.cfg.vitrine=n;
+  _vitInfos();
+  save();
+  _vitRendre();
+  showToast(on?(fr?'🌐 Ta vitrine est en ligne. Partage le lien !':'🌐 Your shop page is online. Share the link!'):(fr?'⏸️ Vitrine éteinte : le lien ne montre plus rien.':'⏸️ Shop page off: the link shows nothing now.'));
+}
+function vitrineEnregistrer(){
+  var fr=lang==='fr';
+  var v=_vitCfg();
+  if(v){var tel=String(document.getElementById('vit-tel').value||'').replace(/\D/g,''),propre=String((DB.cfg&&DB.cfg.tel)||'').replace(/\D/g,'');
+    if(tel.length>=8&&tel.length<=15){if(tel!==propre&&tel.slice(-9)!==propre.slice(-9))v.wa=tel;else delete v.wa;v.t=Date.now();}}
+  _vitInfos();save();_vitRendre();
+  showToast(fr?'✅ Enregistré':'✅ Saved');
+}
+function _vitMessage(){
+  var fr=lang==='fr',nom=String((DB.cfg&&DB.cfg.nom)||'');
+  return fr?('🛍️ '+nom+' : mes articles et mes prix. Choisis et commande sur WhatsApp 👉 '+vitrineLien())
+           :('🛍️ '+nom+': my items and prices. Pick and order on WhatsApp 👉 '+vitrineLien());
+}
+function vitrinePartager(){
+  if(!vitrineAllumee())return;
+  // Le statut WhatsApp d'abord : c'est là que ses clients regardent.
+  window.open('https://wa.me/?text='+encodeURIComponent(_vitMessage()),'_blank');
+}
+function vitrineCopier(){
+  var fr=lang==='fr',lien=vitrineLien();if(!lien)return;
+  var ok=function(){showToast(fr?'📋 Lien copié':'📋 Link copied');};
+  try{navigator.clipboard.writeText(lien).then(ok,function(){_vitCopierVieux(lien);ok();});}catch(e){_vitCopierVieux(lien);ok();}
+}
+function _vitCopierVieux(s){try{var ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}catch(e){}}
+function vitrineVoir(){var l=vitrineLien();if(l)window.open(l,'_blank');}
 function ouvrirReglagesVendeur(){
   if(!agentAllume()){showToast(lang==='fr'?'MyVendeur n\'est pas encore ouvert pour ta boutique.':'MySeller is not open for your shop yet.');return;}
   var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
@@ -41800,6 +41930,9 @@ function mergeDB(base,other){
   // comme retiré. Sans ça, une relecture du serveur arrivée avant l'envoi
   // effaçait le logo qu'il venait de choisir (le cfg du serveur l'emporte).
   try{if((Number(other.cfg.logoT)||0)>(Number(base.cfg.logoT)||0)){base.cfg.logoT=other.cfg.logoT;if(other.cfg.logo)base.cfg.logo=other.cfg.logo;else delete base.cfg.logo;}}catch(e){}
+  // 25.02 — la vitrine : le choix le plus récent (t) l'emporte, comme le logo.
+  // Sans ça, la copie du serveur rééteignait la vitrine qu'on venait d'allumer.
+  try{var _vb=base.cfg.vitrine,_vo=other.cfg.vitrine;if(_vo&&typeof _vo==='object'&&(!_vb||typeof _vb!=='object'||(Number(_vo.t)||0)>(Number(_vb.t)||0)))base.cfg.vitrine=JSON.parse(JSON.stringify(_vo));}catch(e){}
   // S3 : archivage. La borne = la plus avancée des deux. L'autorité sur les
   // articles (stk0/vd0 rebasés) revient au téléphone qui a archivé le plus loin.
   // 24.04 — l'accusé de retrait d'un vendeur : par nom, le plus récent.
@@ -42075,6 +42208,10 @@ function migrateDBData(d){
   // 24.84 — l'ancien code parrain recopiait le début du code boutique : il
   // disparaît ; un code d'invitation abîmé aussi (il sera retiré au hasard).
   try{delete d.cfg.parrainCode;if(d.cfg.invite!=null&&!/^[A-HJ-NP-Z2-9]{6}$/.test(String(d.cfg.invite)))delete d.cfg.invite;}catch(e){}
+  // 25.02 — la vitrine publique : un slug sûr (il part dans une adresse et
+  // dans la base), on booléen, wa en chiffres. Un slug abîmé : plus de vitrine.
+  try{var _v=d.cfg.vitrine;if(_v!=null){if(typeof _v!=='object'||!/^[a-z0-9-]{6,60}$/.test(String(_v.slug||'')))delete d.cfg.vitrine;
+    else{var _w=String(_v.wa||'').replace(/\D/g,'');d.cfg.vitrine={on:_v.on===true,slug:String(_v.slug),t:Number(_v.t)||0};if(_w.length>=8&&_w.length<=15)d.cfg.vitrine.wa=_w;}}}catch(e){}
   // ⚠️ 24.68 — LES NOMS ÉCORCHÉS PAR LE CATALOGUE PHOTO SONT RÉPARÉS.
   // Le patron, le 30/11/2026, capture à l'appui : sa tuile disait « Pain Pain »,
   // et sa voisine « Pain mie ». Le catalogue collait la famille devant une
@@ -44300,7 +44437,7 @@ var _lancerAppBase=lancerApp;lancerApp=function(){_lancerAppBase();try{majBouton
    deuxième vague — et `goScreen` la force dès qu'un écran est demandé. */
 // 24.95 — ce sont des pas de la deuxième vague (voir `_lancementParPas`).
 _vaguePas.push(function(){renderNotifPanel();},function(){_creerCompteEnAttente();},function(){majLignePush();},
-  function(){_pushSynchro();},function(){checkNotifications();},function(){suggererArchivage();});try{majBoutonVeille();majBoutonVerrou();if(DB&&DB.cfg&&DB.cfg.veille)activerVeille();}catch(e){}try{_alignerFamillesAnciennes();}catch(e){}try{_replierLotsDeGros();}catch(e){}try{majLignePhotosEtrangeres();}catch(e){}try{majLigneErreurs();}catch(e){}try{majEnteteCaisse();}catch(e){}try{majLigneMaVille();}catch(e){}try{majLigneFacon();try{majLigneFams();}catch(e){}}catch(e){}try{majLigneGrille();}catch(e){}try{majLigneReleve();}catch(e){}try{chargerPrixIndicatifs();}catch(e){}try{majLignePrixImpossibles();}catch(e){}try{majEtatAbonnement();}catch(e){}try{setTimeout(verifierBoutiqueActive,1800);}catch(e){}try{_replierFamillesSolitaires();}catch(e){}setTimeout(function(){try{proposerEmpreinteALaPorte();}catch(e){}},2600);try{if(!_navArmee)_navSentinelle();}catch(e){}
+  function(){_pushSynchro();},function(){checkNotifications();},function(){suggererArchivage();});try{majBoutonVeille();majBoutonVerrou();if(DB&&DB.cfg&&DB.cfg.veille)activerVeille();}catch(e){}try{_alignerFamillesAnciennes();}catch(e){}try{_replierLotsDeGros();}catch(e){}try{majLignePhotosEtrangeres();}catch(e){}try{majLigneErreurs();}catch(e){}try{majEnteteCaisse();}catch(e){}try{majLigneMaVille();}catch(e){}try{majLigneFacon();try{majLigneFams();}catch(e){}}catch(e){}try{majLigneGrille();}catch(e){}try{majLigneReleve();}catch(e){}try{_vitLigne();}catch(e){}try{chargerPrixIndicatifs();}catch(e){}try{majLignePrixImpossibles();}catch(e){}try{majEtatAbonnement();}catch(e){}try{setTimeout(verifierBoutiqueActive,1800);}catch(e){}try{_replierFamillesSolitaires();}catch(e){}setTimeout(function(){try{proposerEmpreinteALaPorte();}catch(e){}},2600);try{if(!_navArmee)_navSentinelle();}catch(e){}
 // ⭐ LA VENTE INTERROMPUE REVIENT AVEC LUI. Posée sur le téléphone quand
 // l'app est passée en fond, reprise ici — et annoncée, parce qu'un panier
 // qui reâpparaît sans un mot ne s'explique pas.
