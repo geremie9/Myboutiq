@@ -118,6 +118,7 @@ Ce qu'on a fait en réponse (24.99) :
 - **Le bandeau** « N commandes WhatsApp t'attendent », une fois par ouverture.
 - **L'essai compté à part** (`agent_usage.essai_reponses`, `agent_compter(…, p_essai)`) : le prix se fixera sur l'usage des vrais clients.
 - SQL : `base-de-donnees/2026-12-08-agent-ecritures-whatsapp.sql`, joué sur MyBoutiQ-essai avec un banc SQL, puis en production.
+- Publié en 25.00 (06/12/2026), banc complet ×2 : 3 753 ✅.
 
 ## Reste à faire (décisions du patron d'abord)
 
