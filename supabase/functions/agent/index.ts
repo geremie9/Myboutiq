@@ -35,7 +35,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';
 import { repondre } from './cerveau.js';
 import { apprendreOffres } from './offres.js';
 import { politique, politiqueEssai, lireReglages, coutUSD } from './recharge.js';
-import { signatureValide, verifierAbonnement, lireWebhook, traiter } from './whatsapp.js';
+import { signatureValide, verifierAbonnement, lireWebhook, traiterSur } from './whatsapp.js';
 import { repondrePatron } from './patron.js';
 import { transcrireGroq } from './transcrire.js';
 import { DEMO_CODE, boutiqueDemo, nomVendeur, CONSIGNE_DEMO, rappel, messageRefus } from './demo.js';
@@ -200,7 +200,7 @@ async function porteWhatsApp(req: Request): Promise<Response> {
     // Sans clé Anthropic, on lit mais on ne répond pas (aucune dépense).
     if (!cleA) return;
     const S = servicesWhatsApp(cleA);
-    for (const ev of evs) { try { await traiter(ev, S); } catch (_e) { /* un message raté ne bloque pas les suivants */ } }
+    for (const ev of evs) { try { await traiterSur(ev, S); } catch (_e) { /* un message raté ne bloque pas les suivants */ } }
   })();
   const ER = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (p: unknown) => void } }).EdgeRuntime;
   if (ER && typeof ER.waitUntil === 'function') ER.waitUntil(tache); else await tache;

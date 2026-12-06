@@ -51,8 +51,10 @@ t(J(app.stocke) === J(r), 'le résumé est enregistré dans le téléphone (il p
 // ── L'assistant du patron, sur CE DB ──
 const db = app.db, maint = r.ts + 60000;
 t(estPatron(db, '+237 677 000 000') && !estPatron(db, '699222222') && !estPatron(db, ''), 'seul le numéro du patron (cfg.tel) est reconnu');
-t(J(OUTILS_PATRON.map(o => o.name)) === '["ventes_du_jour","caisse_du_jour","ventes_par_vendeur","stock_bas","dettes"]' && OUTILS_PATRON.every(o => o.strict),
-  'étape 1 : cinq outils, tous en lecture seule, stricts');
+// 06/12/2026 : + hier/7 jours, meilleures ventes, stock d'un article, rappel de dette (t424).
+t(J(OUTILS_PATRON.map(o => o.name).slice(0, 5)) === '["ventes_du_jour","caisse_du_jour","ventes_par_vendeur","stock_bas","dettes"]' && OUTILS_PATRON.every(o => o.strict)
+  && !OUTILS_PATRON.some(o => /enregistr|ajout|modifi|supprim/i.test(o.name)),
+  'étape 1 : des outils en lecture seule, stricts (' + OUTILS_PATRON.length + ')');
 const ex = (n, e) => executerPatron(n, e || {}, { db, maintenant: maint });
 const v1 = ex('ventes_du_jour').contenu, c1 = ex('caisse_du_jour').contenu;
 t(v1.total === '7 650 FCFA' && v1.ventes === 4 && v1.orange_money === '3 200 FCFA' && v1.depenses === '500 FCFA' && /Chiffres de \d\d:\d\d/.test(v1.quand), 'ventes_du_jour : les chiffres de l\'app, avec leur heure : ' + J(v1));

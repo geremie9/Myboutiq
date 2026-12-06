@@ -124,8 +124,9 @@ const MSG = {
 //  }
 //  Rend un petit compte rendu (pour le banc et les journaux).
 // ═══════════════════════════════════════════════════════════════════
-export async function traiter(ev, S) {
+export async function traiter(ev, S, suivi = {}) {
   const n = await S.numero(ev.numeroId);
+  suivi.n = n;
   if (!n) return { fait: 'numero-inconnu' };
   const maintenant = S.maintenant ? S.maintenant() : Date.now();
 
@@ -172,6 +173,7 @@ export async function traiter(ev, S) {
   }
   conv.dernier = maintenant;
 
+  suivi.code = code; suivi.canal = canal; suivi.db = db;
   const pol = await S.politique(code);
   if (canal === 'client' && pol.motif === 'non_active') {
     // Boutique pas (ou plus) allumée : on n'y touche pas, le patron répond comme avant.
@@ -179,6 +181,8 @@ export async function traiter(ev, S) {
     return { fait: 'eteinte' };
   }
 
+  // À partir d'ici, ce message DOIT recevoir une réponse (filet : traiterSur).
+  suivi.doitRepondre = true;
   // ── Le contenu : texte, photo, vocal ──
   let texte = String(ev.texte || ''), images = [], vocal = false;
   if (ev.media && ev.media.type === 'image' && pol.imagesOk !== false) {
@@ -242,7 +246,8 @@ export async function traiter(ev, S) {
     if (a.type === 'commande') p = { type: 'commande', data: { ...a.commande, nomWhatsApp: conv.nom || null } };
     if (a.type === 'main') p = { type: 'main', data: { tel: ev.de, nom: conv.nom || null, raison: a.raison, resume: a.resume } };
     if (!p) continue;
-    await S.proposer(code, p.type, p.data);
+    // ⚠️ 06/12/2026 : une caisse injoignable ne doit pas priver le client de sa réponse.
+    try { await S.proposer(code, p.type, p.data); } catch (_e) { /* la commande reste dans la conversation, et l'alerte ci-dessous part quand même */ }
     // Le téléphone du patron sonne (Web Push) : une commande qui attend la
     // nuit dans un tiroir, c'est un client perdu. Une alerte ratée ne bloque
     // jamais la réponse au client.
@@ -253,6 +258,41 @@ export async function traiter(ev, S) {
   for (const ph of (r.photos || []).slice(0, 3)) await S.envoyer(ev.numeroId, n.jeton, messageImage(ev.de, ph.url, ph.legende));
   for (const x of r.recus || []) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, x));
   return { fait: r.texte == null ? 'silence-patron' : 'client', arret: r.arret };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  LE FILET : JAMAIS UN CLIENT SANS RÉPONSE (06/12/2026).
+//  Testé contre l'agent de Meta (Meta One, le patron) : un client envoie 9
+//  questions, l'agent « transfère » TOUTE la conversation au commerçant… et
+//  le client ne reçoit RIEN, pas même « on vous répond ». Au marché, il va
+//  chez le voisin. Chez nous, le cerveau répondait déjà dans tous ses cas
+//  (recharge vide, panne Anthropic, refus, réponse coupée) — mais une erreur
+//  AVANT lui (base injoignable une seconde, téléchargement d'un vocal qui
+//  casse) perdait le message en silence, exactement comme Meta.
+//  Désormais : si le message devait recevoir une réponse et qu'aucune n'est
+//  partie, on accuse réception et le téléphone du patron sonne.
+//  Rien n'est envoyé quand le silence est voulu (boutique éteinte, doublon,
+//  patron qui a repris la main) : `doitRepondre` n'est posé qu'après ces cas.
+// ═══════════════════════════════════════════════════════════════════
+export const MSG_FILET = {
+  client: 'Bien reçu 🙏 Je préviens le commerçant : il te répond lui-même très vite.',
+  patron: 'Je n\'arrive pas à lire tes chiffres à l\'instant. Réessaie dans une minute 🙏',
+};
+export async function traiterSur(ev, S) {
+  const suivi = {};
+  let envois = 0;
+  const S2 = { ...S, envoyer: async (...a) => { const x = await S.envoyer(...a); envois++; return x; } };
+  try { return await traiter(ev, S2, suivi); } catch (e) {
+    if (!suivi.doitRepondre || envois > 0 || !suivi.n) return { fait: 'erreur', erreur: String(e && e.message || e).slice(0, 200) };
+    const patron = suivi.canal === 'patron';
+    try { await S.envoyer(ev.numeroId, suivi.n.jeton, messageTexte(ev.de, patron ? MSG_FILET.patron : MSG_FILET.client)); } catch (_e) { /* WhatsApp lui-même injoignable */ }
+    if (!patron && suivi.code) {
+      const data = { tel: ev.de, nom: ev.nom || null, raison: 'autre', resume: 'Message reçu, l\'assistant n\'a pas pu répondre : « ' + court(ev.texte || (ev.media ? 'vocal ou photo' : ''), 120) + ' »' };
+      try { await S.proposer(suivi.code, 'main', data); } catch (_e) { /* base injoignable */ }
+      if (S.alerter) { try { await S.alerter(suivi.code, alerte('main', data, suivi.db && suivi.db.cfg && suivi.db.cfg.lang, suivi.db && suivi.db.cfg && suivi.db.cfg.nom)); } catch (_e) { /* push indisponible */ } }
+    }
+    return { fait: 'filet', erreur: String(e && e.message || e).slice(0, 200) };
+  }
 }
 
 // ── L'alerte sur le téléphone du patron (04/12/2026, « go 1, 2 et 3 ») ──

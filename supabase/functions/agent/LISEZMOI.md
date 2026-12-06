@@ -79,6 +79,21 @@ Le patron : « évalue-toi toi-même… quelles insuffisances, en prenant en com
 - Publié en 24.97 (07/12/2026), banc complet ×2 : 3 630 ✅.
 - **Pas encore fait (décision du patron)** : la réponse vocale (choisir un service de synthèse vocale) et le lien de paiement (CamPay ou CinetPay).
 
+## Face à l'agent de Meta (06/12/2026, testé par le patron)
+
+Le patron a pris l'essai Meta One (Essential à 5 399 F, Advanced à 17 990 F, Expert à 53 990 F, Max à 179 900 F par mois, payés par carte via Google Play) et a posé nos questions à l'agent de Meta.
+
+- **Côté patron**, il a avoué lui-même : il ne connaît le stock que si on le lui dit, n'enlève rien du stock, ne sait ni les gains du jour ni le meilleur article, et ne compare pas plusieurs boutiques (« dites-moi vos ventes chaque soir »). Il ne relance pas un client qui doit, et ne répond pas en vocal.
+- **Côté client**, 9 questions dans un message : il a transféré **toute** la conversation au commerçant, et le client n'a **rien** reçu.
+
+Ce qu'on a fait en réponse (24.99) :
+- **Le filet** (`traiterSur`, whatsapp.js, banc t423) : si le message devait recevoir une réponse et qu'aucune n'est partie (base injoignable, vocal qui casse), le client reçoit « Bien reçu… le commerçant te répond » et le téléphone du patron sonne. Il ne parle jamais quand le silence est voulu : boutique éteinte, doublon, patron qui a repris la main. Une caisse injoignable ne prive plus le client de sa vraie réponse.
+- **Répondre à tout ce qu'on sait** : la consigne demande de répondre à chaque question possible, et de ne passer la main que pour le reste, en le disant au client. Le bloc exact de Meta est dans le banc des vraies questions (`bloc-test-meta`).
+- **Côté patron** (patron.js, banc t424) :
+  - `ventes_periode` (hier, 7 jours) et `meilleures_ventes` : l'app les compte dans le résumé (`_resumePeriode`, `top7`) avec les règles de Rapports, au franc près.
+  - `stock_article` : le stock d'un article précis.
+  - `rappel_dette` : le montant exact de la caisse et un lien `wa.me` vers le numéro du client, avec le message prêt. Le patron appuie sur Envoyer, depuis son propre WhatsApp, donc sans message modèle payant.
+
 ## Reste à faire (décisions du patron d'abord)
 
 1. `index.ts` : l'authentification (compte du patron ou PIN), le quota par boutique, une table de conversations (RLS fermée, accès seulement par RPC, puis `revoke … from anon, authenticated`).

@@ -8585,7 +8585,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.98'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='24.99'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -43235,7 +43235,32 @@ function _resumeDuJour(){
     bas:bas.slice(0,15),nbBas:bas.length,
     dettes:{total:dettes.reduce(function(s,c){return s+c.du;},0),n:dettes.length,top:dettes.slice(0,10)},
     // 24.94 — ce que MyVendeur a fait vendre (7 jours), pour le bilan sur WhatsApp.
-    myvendeur:(function(){try{return agtBilan(7);}catch(e){return null;}})()};
+    myvendeur:(function(){try{return agtBilan(7);}catch(e){return null;}})(),
+    // ⭐ 24.99 — testé contre l'agent de Meta (06/12/2026), le patron lui a
+    // demandé « quel article se vend le mieux cette semaine ? » et « laquelle
+    // de mes boutiques a le mieux vendu hier ? ». Sa réponse : « dites-moi vos
+    // ventes chaque soir ». La caisse les a déjà : hier et les 7 jours, comptés
+    // ICI avec les règles de Rapports (_rptVentes, qteVendueParArticle).
+    hier:_resumePeriode(1,1),sem:_resumePeriode(6,0),
+    top7:(function(){try{var q=qteVendueParArticle(7);return (DB.articles||[]).filter(function(p){return p&&(q[p.id]||0)>0;})
+      .map(function(p){return {nm:String(p.nm||'').slice(0,40),q:Math.round(q[p.id]*100)/100,um:p.um||null};})
+      .sort(function(a,c){return c.q-a.q;}).slice(0,8);}catch(e){return [];}})()};
+}
+// Les ventes de `du` jours en arrière à `au` jours en arrière (0 = aujourd'hui),
+// comme Rapports : les annulées sortent, les retours comptent (total négatif).
+function _resumePeriode(du,au){
+  try{
+    var a=new Date();a.setHours(0,0,0,0);a.setDate(a.getDate()-du);
+    var b=new Date();b.setHours(0,0,0,0);b.setDate(b.getDate()-au+1);
+    var la=a.getTime(),lb=b.getTime(),n=0,tot=0;
+    (DB.ventes||[]).forEach(function(v){
+      if(!v||v.annulee)return;
+      var t;try{t=getSaleDateObj(v).getTime();}catch(e){return;}
+      if(t<la||t>=lb)return;
+      if(!_horsVente(v))n++;tot+=Number(v.total)||0;
+    });
+    return {du:isoJour(a),n:n,total:Math.round(tot)};
+  }catch(e){return null;}
 }
 function persistDB(delaiMs){
   if(_boutiqueEffacee)return;
