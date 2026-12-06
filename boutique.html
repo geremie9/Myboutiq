@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Boutique — MyBoutiQ</title>
+<meta name="description" content="Les articles et les prix de la boutique. Commande sur WhatsApp.">
+<meta property="og:title" content="Ma boutique sur MyBoutiQ">
+<meta property="og:description" content="Mes articles et mes prix. Choisis et commande sur WhatsApp.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://myboutiq.online/partage.jpg">
+<meta name="theme-color" content="#200E4E">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<!--
+  ⭐ 25.02 (06/12/2026) — LA VITRINE PUBLIQUE (le patron : « go pour la vitrine »).
+  Une page par boutique : myboutiq.online/b/<slug>. Le client voit les articles
+  et les prix, coche ce qu'il veut, et commande sur WhatsApp — MyVendeur (ou
+  le patron) reçoit un message clair, avec les quantités et le total.
+  Google et les agents d'achat lisent le balisage schema.org (JSON-LD) posé
+  ici à partir des mêmes données.
+
+  ⚠️ Les données viennent de vitrine_lire (base-de-donnees/2026-12-06-vitrine-
+  publique.sql), qui ne sort ni le code boutique, ni le prix d'achat, ni les
+  quantités. Elles restent du texte d'ailleurs : TOUT passe par esc() avant
+  innerHTML, les images par imgSure(), le numéro par des chiffres seuls, et
+  le JSON-LD par JSON.stringify avec « < » échappé (sinon </script> dans un
+  nom d'article fermerait la balise).
+  ES5 seulement : de vieux Android l'ouvrent depuis un statut WhatsApp.
+-->
+<style>
+:root{--fond:#F6F4FB;--carte:#fff;--txt:#1A1A2E;--doux:#6B6880;--ligne:#E7E3F1;--vio:#341764;--or:#F5A623;--vert:#16A34A;--wa:#25D366}
+@media (prefers-color-scheme:dark){:root{--fond:#14111F;--carte:#1F1B2E;--txt:#F3F1F8;--doux:#A9A4BD;--ligne:#2E2943}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(--txt);min-height:100vh;padding-bottom:96px}
+.tete{background:linear-gradient(165deg,#200E4E 0%,#341764 55%,#57216B 100%);color:#fff;padding:22px 16px 18px}
+.tete .in{max-width:860px;margin:0 auto}
+.nom{font-size:26px;font-weight:900;line-height:1.15;word-break:break-word}
+.lieu{opacity:.75;font-weight:600;font-size:13.5px;margin-top:4px}
+.infos{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.infos span{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:5px 10px;font-size:12.5px;font-weight:700}
+.outils{max-width:860px;margin:0 auto;padding:12px 16px 4px;position:sticky;top:0;background:var(--fond);z-index:5}
+.cherche{width:100%;border:1.5px solid var(--ligne);background:var(--carte);color:var(--txt);border-radius:14px;padding:12px 14px;font:inherit;font-size:15px;font-weight:600}
+.rayons{display:flex;gap:7px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.rayons button{flex:none;border:1.5px solid var(--ligne);background:var(--carte);color:var(--txt);border-radius:999px;padding:7px 13px;font:inherit;font-weight:800;font-size:13px;cursor:pointer}
+.rayons button.on{background:var(--vio);border-color:var(--vio);color:#fff}
+.grille{max-width:860px;margin:0 auto;padding:8px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
+.art{background:var(--carte);border:1px solid var(--ligne);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.art .ph{aspect-ratio:1/1;background:#EDE9F6;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:900;color:#B7AED0;overflow:hidden}
+.art .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.art .co{padding:9px 10px 10px;display:flex;flex-direction:column;gap:5px;flex:1}
+.px{font-size:19px;font-weight:900;color:var(--vio)}
+@media (prefers-color-scheme:dark){.px{color:#C9B6FF}}
+.an{font-size:14px;font-weight:700;line-height:1.25;word-break:break-word}
+.dispo{font-size:11.5px;font-weight:800;color:var(--vert)}
+.dispo.cmd{color:var(--doux)}
+.sortes{display:flex;flex-wrap:wrap;gap:5px}
+.sortes button{border:1.5px solid var(--ligne);background:transparent;color:var(--txt);border-radius:9px;padding:4px 8px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+.sortes button.on{border-color:var(--vio);background:var(--vio);color:#fff}
+.qte{display:flex;align-items:center;gap:6px;margin-top:auto}
+.qte button{width:38px;height:38px;border-radius:12px;border:none;background:var(--vio);color:#fff;font-size:20px;font-weight:900;cursor:pointer}
+.qte button.moins{background:var(--ligne);color:var(--txt)}
+.qte b{min-width:22px;text-align:center;font-size:16px}
+.vide{max-width:860px;margin:30px auto;padding:0 16px;text-align:center;color:var(--doux);font-weight:700;line-height:1.5}
+.barre{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--carte);border-top:1px solid var(--ligne);display:none;z-index:9}
+.barre.on{display:block}
+.barre a{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 8px;max-width:560px;margin:0 auto;min-height:54px;padding:6px 12px;border-radius:14px;background:var(--wa);color:#fff;text-decoration:none;font-weight:900;font-size:15.5px;text-align:center;line-height:1.25}
+.pied{max-width:860px;margin:26px auto 0;padding:0 16px 20px;text-align:center;color:var(--doux);font-size:12.5px;font-weight:600;line-height:1.6}
+.pied a{color:var(--vio);font-weight:800}
+@media (prefers-color-scheme:dark){.pied a{color:#C9B6FF}}
+.ecrire{display:inline-flex;align-items:center;gap:6px;margin-top:12px;background:var(--wa);color:#fff;text-decoration:none;font-weight:800;border-radius:12px;padding:9px 14px;font-size:14px}
+</style>
+</head>
+<body>
+<header class="tete"><div class="in">
+  <div class="nom" id="v-nom">…</div>
+  <div class="lieu" id="v-lieu"></div>
+  <div class="infos" id="v-infos"></div>
+  <a class="ecrire" id="v-ecrire" style="display:none" target="_blank" rel="noopener">💬 <span id="v-ecrire-t">Écrire à la boutique</span></a>
+</div></header>
+<div class="outils" id="v-outils" style="display:none">
+  <input class="cherche" id="v-cherche" type="search" placeholder="Chercher un article" autocomplete="off">
+  <div class="rayons" id="v-rayons"></div>
+</div>
+<main class="grille" id="v-grille"></main>
+<div class="vide" id="v-vide" style="display:none"></div>
+<div class="pied" id="v-pied"></div>
+<div class="barre" id="v-barre"><a id="v-cmd" target="_blank" rel="noopener"></a></div>
+
+<script>
+(function(){
+  var SUPA='https://bbncilovxzkcvlxvoqtg.supabase.co';
+  var KEY='sb_publishable_ioKcc8BWl0W5jXm4sJM1DA_KEi2ySXQ';
+  var $=function(id){return document.getElementById(id);};
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+  // Les mêmes règles que srcSure (index.html) et photoSure (cerveau.js).
+  function imgSure(u){
+    u=String(u==null?'':u).trim();
+    if(/^https:\/\/bbncilovxzkcvlxvoqtg\.supabase\.co\/storage\/[A-Za-z0-9_\/.%-]+$/.test(u))return u;
+    if(/^\/?(photos-off|photos)\/[A-Za-z0-9_\/.%-]+\.(jpg|jpeg|png|webp)$/i.test(u))return '/'+u.replace(/^\//,'');
+    return null;
+  }
+  var m=location.pathname.match(/^\/b\/([a-z0-9-]{6,60})\/?$/)||[null,(new URLSearchParams(location.search).get('b')||'').toLowerCase()];
+  var slug=/^[a-z0-9-]{6,60}$/.test(m[1]||'')?m[1]:null;
+  var V=null, panier={}, rayon='', EN=false;
+  function T(fr,en){return EN?en:fr;}
+  function argent(n){
+    var x=Math.round(Number(n)||0), s=String(x).replace(/\B(?=(\d{3})+(?!\d))/g,' '), sym=(V&&V.sym)||'F';
+    return /^(\$|US\$|£|₦)$/.test(sym)?sym+' '+s:s+' '+sym;
+  }
+  function numeroWa(){
+    var t=String((V&&V.tel)||'').replace(/\D/g,''), cc=String((V&&V.cc)||'').replace(/\D/g,'');
+    if(!t)return null;
+    if(cc&&t.indexOf(cc)!==0)t=cc+t.replace(/^0+/,'');
+    return t.length>=8&&t.length<=15?t:null;
+  }
+  var PAIE={especes:['Espèces','Cash'],orange:['Orange Money','Orange Money'],mtn:['MTN MoMo','MTN MoMo'],moov:['Moov Money','Moov Money'],livraison:['Payer à la livraison','Pay on delivery']};
+
+  function fini(msg){
+    $('v-nom').textContent=T('Vitrine introuvable','Shop not found');
+    $('v-vide').style.display='block';
+    $('v-vide').innerHTML=esc(msg)+'<br><br><a class="ecrire" style="background:#341764" href="/?site">MyBoutiQ</a>';
+  }
+  if(!slug){fini(T('Ce lien de vitrine n\'est pas complet.','This shop link is incomplete.'));return;}
+
+  var xhr=new XMLHttpRequest();
+  xhr.open('POST',SUPA+'/rest/v1/rpc/vitrine_lire');
+  xhr.setRequestHeader('apikey',KEY);xhr.setRequestHeader('Authorization','Bearer '+KEY);xhr.setRequestHeader('Content-Type','application/json');
+  xhr.timeout=15000;
+  xhr.onload=function(){
+    var j=null;try{j=JSON.parse(xhr.responseText);}catch(e){}
+    if(xhr.status!==200||!j||typeof j!=='object'||!Array.isArray(j.articles)){fini(T('Cette vitrine n\'existe pas ou la boutique l\'a fermée.','This shop page does not exist or was closed by the shop.'));return;}
+    V=j;EN=V.lang==='en';montrer();
+  };
+  xhr.onerror=xhr.ontimeout=function(){fini(T('Pas de connexion. Réessaie dans un instant.','No connection. Try again in a moment.'));};
+  xhr.send(JSON.stringify({p_slug:slug}));
+
+  // Le prix d'un article tel qu'on le commande : celui de la sorte choisie, sinon le sien.
+  function choixDe(i){var a=V.articles[i],p=panier[i];var s=p&&p.s!=null?a.vr[p.s]:null;return {a:a,s:s,px:s&&s.px?s.px:a.px};}
+  function prixMin(a){
+    if(a.px)return a.px;
+    var m=null;(a.vr||[]).forEach(function(s){if(s.px&&(m==null||s.px<m))m=s.px;});return m||0;
+  }
+
+  function montrer(){
+    document.documentElement.lang=EN?'en':'fr';
+    var nom=String(V.nom||'').trim()||T('La boutique','The shop');
+    document.title=nom+' — '+T('articles et prix','items and prices');
+    var d=document.querySelector('meta[name=description]');
+    if(d)d.setAttribute('content',nom+' : '+V.articles.slice(0,6).map(function(a){return a.nm;}).join(', ')+'. '+T('Commande sur WhatsApp.','Order on WhatsApp.'));
+    $('v-nom').textContent=nom;
+    $('v-lieu').textContent=V.pays||'';
+    var infos=[];
+    if(V.horaires)infos.push('🕘 '+V.horaires);
+    if(V.livraison)infos.push('🛵 '+V.livraison);
+    (V.paiement||[]).forEach(function(k){if(PAIE[k])infos.push('💰 '+PAIE[k][EN?1:0]);});
+    $('v-infos').innerHTML=infos.map(function(x){return '<span>'+esc(x)+'</span>';}).join('');
+    var wa=numeroWa();
+    if(wa){$('v-ecrire').href='https://wa.me/'+wa;$('v-ecrire').style.display='inline-flex';$('v-ecrire-t').textContent=T('Écrire à la boutique','Message the shop');}
+    $('v-cherche').placeholder=T('Chercher un article','Search an item');
+    // Le pied : chaque vitrine fait connaître MyBoutiQ (le code d'invitation du reçu).
+    $('v-pied').innerHTML=esc(T('Vitrine créée avec MyBoutiQ, la caisse des commerçants.','Shop page made with MyBoutiQ, the till for shopkeepers.'))
+      +'<br><a id="v-crea" href="/?site'+(V.invite?'&p='+encodeURIComponent(V.invite):'')+'">'+esc(T('Crée ta vitrine gratuitement','Create your shop page for free'))+'</a>';
+    var cats=[];V.articles.forEach(function(a){if(a.cat&&cats.indexOf(a.cat)<0)cats.push(a.cat);});
+    if(V.articles.length){$('v-outils').style.display='block';}
+    $('v-rayons').innerHTML=cats.length>1?['<button class="on" data-r="">'+esc(T('Tout','All'))+'</button>'].concat(cats.map(function(c){return '<button data-r="'+esc(c)+'">'+esc(c)+'</button>';})).join(''):'';
+    $('v-rayons').onclick=function(e){var b=e.target.closest('button');if(!b)return;rayon=b.getAttribute('data-r');Array.prototype.forEach.call(this.children,function(x){x.classList.toggle('on',x===b);});grille();};
+    $('v-cherche').oninput=grille;
+    grille();balisage(nom,wa);
+  }
+
+  function sans(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');}
+  function grille(){
+    var q=sans($('v-cherche').value).trim(), h=[];
+    V.articles.forEach(function(a,i){
+      if(rayon&&a.cat!==rayon)return;
+      if(q&&sans(a.nm+' '+(a.cat||'')+' '+(a.vr||[]).map(function(s){return s.nm;}).join(' ')).indexOf(q)<0)return;
+      var p=panier[i], c=choixDe(i), img=imgSure(c.s&&c.s.img||a.img);
+      var px=c.px||prixMin(a), apartir=!c.px&&!a.px&&(a.vr||[]).length>1;
+      h.push('<article class="art" data-i="'+i+'">'
+        +'<div class="ph">'+(img?'<img loading="lazy" alt="'+esc(a.nm)+'" src="'+esc(img)+'">':esc(String(a.nm).charAt(0).toUpperCase()))+'</div>'
+        +'<div class="co"><div class="px">'+(apartir?esc(T('dès ','from ')):'')+esc(argent(px))+(a.um?' <small>/ '+esc(a.um)+'</small>':'')+'</div>'
+        +'<div class="an">'+esc(a.nm)+'</div>'
+        +'<div class="dispo'+(a.ok?'':' cmd')+'">'+esc(a.ok?T('● En stock','● In stock'):T('Sur commande','On order'))+'</div>'
+        +((a.vr||[]).length?'<div class="sortes">'+a.vr.map(function(s,k){return '<button data-s="'+k+'" class="'+(p&&p.s===k?'on':'')+'">'+esc(s.nm)+'</button>';}).join('')+'</div>':'')
+        +'<div class="qte">'+(p&&p.q>0?'<button class="moins" data-q="-1" aria-label="−">−</button><b>'+esc(String(p.q).replace('.',','))+'</b>':'')+'<button data-q="1" aria-label="+">+</button></div>'
+        +'</div></article>');
+    });
+    $('v-grille').innerHTML=h.join('');
+    var vide=!h.length;
+    $('v-vide').style.display=vide?'block':'none';
+    if(vide)$('v-vide').textContent=V.articles.length?T('Rien de tel ici. Écris à la boutique : elle te dira.','Nothing like that here. Message the shop.'):T('La boutique n\'a pas encore mis ses articles.','The shop has not added its items yet.');
+    barre();
+  }
+  $('v-grille').onclick=function(e){
+    var art=e.target.closest('.art');if(!art)return;
+    var i=Number(art.getAttribute('data-i')), a=V.articles[i], b=e.target.closest('button');if(!b)return;
+    var p=panier[i]||{q:0,s:null};
+    if(b.hasAttribute('data-s')){p.s=Number(b.getAttribute('data-s'));if(!p.q)p.q=1;}
+    else{
+      // Une sorte d'abord quand il y en a plusieurs (taille, couleur).
+      if((a.vr||[]).length>1&&p.s==null){var s0=art.querySelector('.sortes');if(s0){s0.style.outline='2px solid #F5A623';s0.style.borderRadius='9px';}return;}
+      if((a.vr||[]).length===1&&p.s==null)p.s=0;
+      var pas=a.um?0.5:1;
+      p.q=Math.max(0,Math.round((p.q+pas*Number(b.getAttribute('data-q')))*100)/100);
+    }
+    if(p.q>0)panier[i]=p;else delete panier[i];
+    grille();
+  };
+
+  function barre(){
+    var lignes=[], tot=0;
+    Object.keys(panier).forEach(function(k){
+      var c=choixDe(Number(k)), p=panier[k];if(!(p.q>0)||!c.px)return;
+      tot+=c.px*p.q;
+      lignes.push('• '+String(p.q).replace('.',',')+(c.a.um?' '+c.a.um:'')+' × '+c.a.nm+(c.s?' ('+c.s.nm+')':'')+' — '+argent(c.px*p.q));
+    });
+    var wa=numeroWa();
+    if(!lignes.length||!wa){$('v-barre').classList.remove('on');return;}
+    var msg=T('Bonjour, je veux commander :','Hello, I would like to order:')+'\n'+lignes.join('\n')+'\n'+T('Total : ','Total: ')+argent(tot)+'\n('+T('vu sur ta vitrine MyBoutiQ','seen on your MyBoutiQ shop page')+')';
+    $('v-cmd').href='https://wa.me/'+wa+'?text='+encodeURIComponent(msg);
+    $('v-cmd').textContent='🛒 '+argent(tot)+' · '+T('Commander sur WhatsApp','Order on WhatsApp');
+    $('v-barre').classList.add('on');
+  }
+
+  // Le balisage schema.org : une boutique et ses offres, lu par Google et les
+  // agents d'achat. ⚠️ « < » échappé : un nom d'article ne ferme pas la balise.
+  function balisage(nom,wa){
+    var iso=V.iso||null, url=location.origin+'/b/'+slug;
+    var offres=V.articles.slice(0,100).map(function(a){
+      var px=prixMin(a), img=imgSure(a.img);
+      var p={'@type':'Product',name:a.nm};
+      if(a.cat)p.category=a.cat;
+      if(img)p.image=img.charAt(0)==='/'?location.origin+img:img;
+      if(px&&iso)p.offers={'@type':'Offer',price:String(px),priceCurrency:iso,availability:a.ok?'https://schema.org/InStock':'https://schema.org/PreOrder',url:url};
+      return p;
+    });
+    var ld={'@context':'https://schema.org','@type':'Store',name:nom,url:url,
+      hasOfferCatalog:{'@type':'OfferCatalog',name:nom,itemListElement:offres}};
+    if(wa)ld.telephone='+'+wa;
+    if(iso)ld.currenciesAccepted=iso;
+    if(V.pays)ld.address={'@type':'PostalAddress',addressCountry:V.pays};
+    var s=document.createElement('script');s.type='application/ld+json';s.id='v-ld';
+    s.textContent=JSON.stringify(ld).replace(/</g,'\\u003c');
+    document.head.appendChild(s);
+  }
+})();
+</script>
+</body>
+</html>

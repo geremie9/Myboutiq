@@ -1,6 +1,6 @@
 /* Sert le dépôt comme Vercel le sert (vercel.json) :
    /conseils et /conseils/<page> sans .html, /join et /join/<code> vers
-   join.html, /accueil vers accueil.html, /vendeur vers vendeur.html, /bar vers /bar/index.html, un dossier
+   join.html, /accueil vers accueil.html, /vendeur vers vendeur.html, /b/<slug> vers boutique.html, /bar vers /bar/index.html, un dossier
    vers son index.html. */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -14,6 +14,7 @@ export function demarrer(port, racine) {
     if (u === '/bar') { res.writeHead(307, { Location: '/bar/index.html' }); res.end(); return; }
     if (u === '/accueil') u = '/accueil.html';   // 24.91 — la page légère du site (vercel.json)
     if (u === '/vendeur') u = '/vendeur.html';   // 24.96 — l'essai public de MyVendeur (vercel.json)
+    if (/^\/b\/[a-z0-9-]+\/?$/.test(u)) u = '/boutique.html';   // 25.02 — la vitrine publique d'une boutique (vercel.json)
     if (u === '/join' || u.startsWith('/join/')) u = '/join.html';
     else if (/^\/conseils\/[a-z0-9-]+$/.test(u)) u += '.html';
     let p = path.join(racine, u);
