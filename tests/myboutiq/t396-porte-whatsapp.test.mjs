@@ -131,7 +131,7 @@ r = await traiter(premier(textMsg('237677111111', 'bonjour')), W.S);
 t(r.fait === 'eteinte' && W.envois.length === 0 && W.fc.appels.length === 0, 'boutique pas allumée : MyVendeur ne dit rien, le patron répond comme avant');
 W = monde(); W.usage.jour.reponses = 300;
 r = await traiter(premier(textMsg('237677111111', 'bonjour')), W.S);
-t(W.fc.appels.length === 0 && W.envois.length === 1 && /commerçant/.test(W.envois[0].body), 'plafond du jour atteint : pas d\'appel payant, le client reçoit « je préviens le commerçant »');
+t(W.fc.appels.length === 0 && W.envois.length === 1 && /Je vérifie/.test(W.envois[0].body), 'plafond du jour atteint : pas d\'appel payant, le client reçoit « je vérifie… je reviens vers toi » (06/12 : plus « je préviens le commerçant »)');
 
 // ── 6. Photos et vocaux ──
 W = monde({ script: (c) => { W.vu = c.messages[c.messages.length - 2] || c.messages[0]; return reponse([texte('C\'est notre robe pagne rouge !')]); } });

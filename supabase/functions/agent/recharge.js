@@ -10,7 +10,7 @@
 //  Même gratuit, un PLAFOND PAR JOUR : la facture Anthropic est celle du
 //  patron, et un numéro qui envoie 10 000 messages ne doit pas la vider.
 //  Quand le plafond est atteint, MyVendeur ne se tait pas : il répond « je
-//  préviens le commerçant » (cerveau.js, credit = 0).
+//  vérifie au magasin et je reviens vers toi » (cerveau.js, attente, credit = 0).
 //
 //  L'usage est compté dès le premier jour (agent_usage), payant ou non :
 //  c'est ce qui permettra de fixer un prix sur de vrais chiffres.
@@ -67,7 +67,7 @@ export function jourDouala(maintenant = Date.now(), fuseau = 'Africa/Douala') {
 // reglages : la ligne agent_reglages ; boutique : sa ligne agent_boutiques
 // ({ actif, recharge }) ; usage : { jour: {reponses, images}, mois: {reponses} }.
 // Rend { ok, payant, credit, motif, message } — `credit` est ce que reçoit
-// repondre() : null = pas de compteur à afficher, 0 = « je préviens le commerçant ».
+// repondre() : null = pas de compteur à afficher, 0 = la phrase d'attente (« je vérifie… »).
 export function politique(reglages, boutique, usage, maintenant = Date.now()) {
   const R = lireReglages(reglages);
   const u = usage || {}, j = u.jour || {}, m = u.mois || {};

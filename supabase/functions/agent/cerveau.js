@@ -287,7 +287,7 @@ export const OUTILS = [
     description: 'Dit combien le client qui écrit doit à la boutique (son crédit), d\'après son numéro WhatsApp. Ne marche que pour lui-même.',
     input_schema: objet({}) },
   { name: 'passer_la_main', strict: true,
-    description: 'Prévient le commerçant qu\'il doit répondre lui-même à ce client. Après cet outil, dis au client que le commerçant va lui répondre.',
+    description: 'Prévient le commerçant qu\'il doit s\'occuper lui-même de ce client. Après cet outil, dis au client ce que la boutique FAIT pour lui, comme un bon vendeur : « je vérifie le stock au magasin », « je vérifie la réception du paiement », « je regarde ta commande », « je regarde avec le responsable », et que tu reviens vers lui très vite. Ne dis jamais seulement « je préviens le commerçant ».',
     input_schema: objet({ raison: { type: 'string', enum: ['reclamation', 'hors_catalogue', 'demande_du_patron', 'client_mecontent', 'langue', 'paiement_a_verifier', 'modification_commande', 'rendez_vous', 'autre'] }, resume: { type: 'string', description: 'Une phrase pour le commerçant : ce que veut le client.' } }) },
   // 07/12/2026 (auto-évaluation) : sur WhatsApp, on vend sur photo ; et
   // « ma commande arrive quand ? » n'avait pas de réponse.
@@ -544,7 +544,35 @@ export function recu(c, nomBoutique, code, sym = 'F') {
     + SIGNATURE + '\n'
     + invitation(code);
 }
-const MSG_MAIN = 'Merci, je préviens le commerçant : il te répond lui-même très vite.';
+// ⭐ 06/12/2026 — LA PHRASE D'ATTENTE (le patron : « au lieu de "je préviens
+// le commerçant", prouve que l'agent est compétent : je vérifie le stock au
+// magasin, je vérifie si j'en ai… »). « Je préviens le commerçant » sonnait
+// comme un vendeur qui ne sait rien et se décharge. Un bon vendeur dit ce
+// qu'il FAIT pour le client : il vérifie le stock, le paiement, la commande.
+// Vrai : c'est la boutique (le commerçant, prévenu) qui vérifie ; le vendeur
+// ne prétend pas être un humain (la consigne reste).
+// Écrite par le CODE quand le modèle ne parle pas (recharge vide, panne,
+// réponse coupée) : choisie d'après la raison ou les mots du client.
+const ATTENTES = {
+  stock: ['Je vérifie le stock au magasin et je reviens vers toi tout de suite 👍', 'Let me check the stock in the shop, I\'ll get right back to you 👍'],
+  paiement: ['Merci 🙏 Je vérifie la réception du paiement et je te confirme très vite.', 'Thank you 🙏 I\'m checking the payment and will confirm shortly.'],
+  commande: ['Je vérifie ta commande et je reviens vers toi tout de suite 👍', 'Let me check your order, I\'ll get right back to you 👍'],
+  souci: ['Je suis désolé pour ça 🙏 Je regarde tout de suite avec le responsable et je reviens vers toi.', 'Sorry about that 🙏 I\'m looking into it with the manager right now and will get back to you.'],
+  rdv: ['Je regarde le planning et je te confirme l\'heure très vite 👍', 'Let me check the schedule, I\'ll confirm the time shortly 👍'],
+  defaut: ['Bien reçu 👍 Je vérifie au magasin et je reviens vers toi tout de suite.', 'Got it 👍 Let me check in the shop, I\'ll get right back to you.'],
+};
+const RAISON_ATTENTE = { hors_catalogue: 'stock', paiement_a_verifier: 'paiement', modification_commande: 'commande', reclamation: 'souci', client_mecontent: 'souci', rendez_vous: 'rdv' };
+export function attente(texte, raison) {
+  const t = ' ' + sansAccent(texte) + ' ';
+  const anglais = /\b(the|you|have|how much|price|please|hello|hi|my order|paid|available|do you)\b/.test(t) && !/\b(je|tu|vous|bonjour|est|combien|le|la|les)\b/.test(t);
+  let k = RAISON_ATTENTE[raison];
+  if (!k) k = /\b(paye|payee|paiement|envoye l argent|transfert|om|momo|orange money|paid|payment)\b/.test(t) ? 'paiement'
+    : /\b(rembours|abime|casse|pas content|plainte|arnaqu|refund|broken)/.test(t) ? 'souci'
+    : /\b(ma commande|livraison|livre|arrive quand|my order|delivery)\b/.test(t) ? 'commande'
+    : /\b(rendez vous|rdv|heure|demain|appointment)\b/.test(t) ? 'rdv'
+    : /\b(stock|reste|dispo|disponible|vous avez|tu as|y a|il y a|combien|prix|available|price|how much|do you have|you get)\b/.test(t) ? 'stock' : 'defaut';
+  return ATTENTES[k][anglais ? 1 : 0];
+}
 // images : [{ type: 'image/jpeg', base64 }] (photo d'article, capture, liste écrite…)
 // credit : réponses qui restent sur la recharge (null = pas de compteur).
 // rapideSeulement : Haiku même pour marchander (le lien public : le coût d'abord).
@@ -560,9 +588,10 @@ export async function repondre({ client, db, conv, tel, texte, images = [], cred
   // laissé sans réponse, et le commerçant est prévenu.
   if (credit != null && Number(credit) <= 0) {
     conv.messages.push({ role: 'user', content: dit || '…' });
-    conv.messages.push({ role: 'assistant', content: [{ type: 'text', text: MSG_MAIN }] });
+    const att = attente(dit);
+    conv.messages.push({ role: 'assistant', content: [{ type: 'text', text: att }] });
     actions.push({ type: 'main', raison: 'recharge', resume: 'Recharge épuisée : « ' + dit.slice(0, 120) + ' »' });
-    return { texte: MSG_MAIN, recus: [], actions, modele: null, usage, arret: 'recharge', unites: 0 };
+    return { texte: att, recus: [], actions, modele: null, usage, arret: 'recharge', unites: 0 };
   }
   const modele = rapideSeulement ? MODELE_RAPIDE : choisirModele(conv, dit);
   conv.modele = modele;
@@ -632,14 +661,15 @@ export async function repondre({ client, db, conv, tel, texte, images = [], cred
     }
     // On ferme proprement la conversation pour le prochain appel : un tour
     // assistant après le dernier message (l'historique doit alterner).
+    const att = attente(dit, conv.main && conv.main.raison);
     const fin = conv.messages[conv.messages.length - 1];
-    if (fin && fin.role !== 'assistant') conv.messages.push({ role: 'assistant', content: [{ type: 'text', text: MSG_MAIN }] });
+    if (fin && fin.role !== 'assistant') conv.messages.push({ role: 'assistant', content: [{ type: 'text', text: att }] });
     // Une commande déjà enregistrée avant la panne garde son reçu.
-    return { texte: MSG_MAIN, recus: actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom, v.cfg.invite, v.sym)), photos: ctx.photos, actions, modele, usage, arret, unites: usage.appels ? COUT.reponse + imgs.length * COUT.image : 0 };
+    return { texte: att, recus: actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom, v.cfg.invite, v.sym)), photos: ctx.photos, actions, modele, usage, arret, unites: usage.appels ? COUT.reponse + imgs.length * COUT.image : 0 };
   }
   // Le texte rendu garde ses retours à la ligne (WhatsApp les montre).
   const t = textes.join('\n').replace(/[\u0000-\u0009\u000b-\u001f<>`]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
   // Un reçu par commande créée pendant CE message du client.
   const recus = actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom, v.cfg.invite, v.sym));
-  return { texte: t || MSG_MAIN, recus, photos: ctx.photos, actions, modele, usage, arret, unites: COUT.reponse + imgs.length * COUT.image };
+  return { texte: t || attente(dit, conv.main && conv.main.raison), recus, photos: ctx.photos, actions, modele, usage, arret, unites: COUT.reponse + imgs.length * COUT.image };
 }

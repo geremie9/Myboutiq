@@ -93,7 +93,8 @@ Ce qu'on a fait en réponse (24.99) :
   - `ventes_periode` (hier, 7 jours) et `meilleures_ventes` : l'app les compte dans le résumé (`_resumePeriode`, `top7`) avec les règles de Rapports, au franc près.
   - `stock_article` : le stock d'un article précis.
   - `rappel_dette` : le montant exact de la caisse et un lien `wa.me` vers le numéro du client, avec le message prêt. Le patron appuie sur Envoyer, depuis son propre WhatsApp, donc sans message modèle payant.
-- Publié en 24.99 (06/12/2026), banc complet ×2 : 3 679 ✅.
+- **Un vendeur qui agit** (le patron : « au lieu de « je préviens le commerçant », prouve que l'agent est compétent ») : quand le modèle ne parle pas, `attente()` (cerveau.js, banc t425) choisit la phrase d'après la raison ou les mots du client : « je vérifie le stock au magasin », « je vérifie la réception du paiement », « je vérifie ta commande », « je regarde avec le responsable », « je regarde le planning ». En anglais si le client écrit en anglais. `passer_la_main` demande au modèle la même chose.
+- Publié en 24.99 (06/12/2026).
 
 ## Reste à faire (décisions du patron d'abord)
 

@@ -24,6 +24,7 @@
 // ═══════════════════════════════════════════════════════════════════
 
 import { lireChoix, listeBoutiques } from './patron.js';
+import { attente } from './cerveau.js';
 
 export const SILENCE_PATRON_MS = 2 * 3600e3;
 const VUS_MAX = 60;                 // identifiants de messages gardés pour l'anti-doublon
@@ -275,7 +276,9 @@ export async function traiter(ev, S, suivi = {}) {
 //  patron qui a repris la main) : `doitRepondre` n'est posé qu'après ces cas.
 // ═══════════════════════════════════════════════════════════════════
 export const MSG_FILET = {
-  client: 'Bien reçu 🙏 Je préviens le commerçant : il te répond lui-même très vite.',
+  // 06/12/2026 — le patron : « prouve que l'agent est compétent » : la phrase
+  // dit ce que la boutique fait (attente, cerveau.js), selon le message.
+  client: 'Bien reçu 👍 Je vérifie au magasin et je reviens vers toi tout de suite.',
   patron: 'Je n\'arrive pas à lire tes chiffres à l\'instant. Réessaie dans une minute 🙏',
 };
 export async function traiterSur(ev, S) {
@@ -285,7 +288,7 @@ export async function traiterSur(ev, S) {
   try { return await traiter(ev, S2, suivi); } catch (e) {
     if (!suivi.doitRepondre || envois > 0 || !suivi.n) return { fait: 'erreur', erreur: String(e && e.message || e).slice(0, 200) };
     const patron = suivi.canal === 'patron';
-    try { await S.envoyer(ev.numeroId, suivi.n.jeton, messageTexte(ev.de, patron ? MSG_FILET.patron : MSG_FILET.client)); } catch (_e) { /* WhatsApp lui-même injoignable */ }
+    try { await S.envoyer(ev.numeroId, suivi.n.jeton, messageTexte(ev.de, patron ? MSG_FILET.patron : attente(ev.texte || ''))); } catch (_e) { /* WhatsApp lui-même injoignable */ }
     if (!patron && suivi.code) {
       const data = { tel: ev.de, nom: ev.nom || null, raison: 'autre', resume: 'Message reçu, l\'assistant n\'a pas pu répondre : « ' + court(ev.texte || (ev.media ? 'vocal ou photo' : ''), 120) + ' »' };
       try { await S.proposer(suivi.code, 'main', data); } catch (_e) { /* base injoignable */ }

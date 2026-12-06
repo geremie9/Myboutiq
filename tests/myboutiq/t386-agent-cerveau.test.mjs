@@ -136,7 +136,7 @@ t(/aucune dette/.test(d2) && !d2.includes('12'), '⚠️ un inconnu qui donne le
 fc = fauxClaude(() => reponse([], 'refusal'));
 wa = whatsapp(db, fc); let ph = wa.telephone('677000001');
 r = await ph.envoie('…');
-t(r.arret === 'refusal' && /commerçant/.test(r.texte) && wa.mains.length === 1, 'refus : un message poli, le commerçant est prévenu');
+t(r.arret === 'refusal' && /Je vérifie|reviens vers toi/.test(r.texte) && wa.mains.length === 1, 'refus : un message poli (« je vérifie… », 06/12), le commerçant est prévenu');
 let cv = ph.conv();
 t(cv.messages[cv.messages.length - 1].role === 'assistant', 'la conversation reste bien formée pour la suite (finit par l\'assistant)');
 fc = fauxClaude(() => { throw new APIError(529); });
@@ -205,7 +205,7 @@ t(err === 'image-format', 'apprendreOffres : seulement JPEG/PNG/WebP/GIF');
   // Recharge vide : aucun appel, une réponse quand même, le commerçant prévenu.
   const f0 = fauxClaude(() => reponse([texte('ne doit pas parler')]));
   const r0 = await repondre({ client: f0, db, conv: {}, tel: '677', texte: 'la robe ?', credit: 0 });
-  t(f0.appels.length === 0 && /commerçant/.test(r0.texte) && r0.actions[0].raison === 'recharge' && r0.unites === 0, 'recharge vide : aucun appel payant, le client a une réponse, le commerçant est prévenu');
+  t(f0.appels.length === 0 && /Je vérifie|reviens vers toi/.test(r0.texte) && r0.actions[0].raison === 'recharge' && r0.unites === 0, 'recharge vide : aucun appel payant, le client a une réponse, le commerçant est prévenu');
   // Images : la photo d'un article.
   const fI = fauxClaude((c, i) => i === 0 ? reponse([outil('chercher_article', { texte: 'robe pagne rouge' })]) : reponse([texte('C\'est notre robe pagne rouge, 8 000 F !')]));
   const cI = {};
