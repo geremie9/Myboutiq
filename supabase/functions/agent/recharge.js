@@ -23,6 +23,18 @@ export const REGLAGES_DEFAUT = Object.freeze({
   offertes_mois: 1000,       // réponses offertes chaque mois quand c'est payant
   plafond_jour: 300,         // anti-abus, même gratuit : réponses par boutique et par jour
   images_jour: 60,           // images lues par boutique et par jour
+  // L'ESSAI POUR TOUTE BOUTIQUE (le patron, 06/12/2026 : « n'importe qui
+  // arrive à tester ») : « Essayer mon vendeur » avec SES prix, même hors
+  // pilote. 30 réponses par jour pendant 7 jours, à partir du premier usage.
+  // Les vrais clients sur WhatsApp restent réservés aux boutiques allumées.
+  essai_jour: 30,
+  essai_jours: 7,
+  // LE LIEN PUBLIC (myboutiq.online/vendeur, le patron : « 10 messages par
+  // jour et 2000 tous ») : par téléphone, par adresse (large : les
+  // opérateurs mettent des milliers d'abonnés derrière une adresse), tous.
+  demo_appareil: 10,
+  demo_adresse: 60,
+  demo_jour: 2000,
   message: 'MyVendeur est gratuit pendant le lancement. On te prévient un mois avant tout changement.',
 });
 
@@ -34,6 +46,11 @@ export function lireReglages(r) {
     offertes_mois: entierPositif(x.offertes_mois, REGLAGES_DEFAUT.offertes_mois),
     plafond_jour: entierPositif(x.plafond_jour, REGLAGES_DEFAUT.plafond_jour),
     images_jour: entierPositif(x.images_jour, REGLAGES_DEFAUT.images_jour),
+    essai_jour: entierPositif(x.essai_jour, REGLAGES_DEFAUT.essai_jour),
+    essai_jours: entierPositif(x.essai_jours, REGLAGES_DEFAUT.essai_jours),
+    demo_appareil: entierPositif(x.demo_appareil, REGLAGES_DEFAUT.demo_appareil),
+    demo_adresse: entierPositif(x.demo_adresse, REGLAGES_DEFAUT.demo_adresse),
+    demo_jour: entierPositif(x.demo_jour, REGLAGES_DEFAUT.demo_jour),
     message: String(x.message || REGLAGES_DEFAUT.message).slice(0, 300),
   };
 }
@@ -61,6 +78,23 @@ export function politique(reglages, boutique, usage, maintenant = Date.now()) {
   const resteMois = Math.max(0, R.offertes_mois - (Number(m.reponses) || 0)) + Math.max(0, Math.floor(Number(boutique.recharge) || 0));
   const credit = Math.min(resteJour, resteMois);
   return { ok: credit > 0, payant: true, credit, imagesOk, motif: credit > 0 ? null : (resteMois <= 0 ? 'recharge' : 'plafond_jour'), message: R.message };
+}
+
+// L'essai d'une boutique hors pilote : seulement dans l'app (essai, offres),
+// jamais pour de vrais clients. `premier` : son premier jour d'usage
+// (agent_autoriser, 'AAAA-MM-JJ'), null s'il n'a jamais servi.
+export function politiqueEssai(reglages, usage, premier, maintenant = Date.now()) {
+  const R = lireReglages(reglages);
+  const j = (usage && usage.jour) || {};
+  const auj = jourDouala(maintenant);
+  const debut = /^\d{4}-\d{2}-\d{2}$/.test(String(premier || '')) ? String(premier) : auj;
+  const passes = Math.max(0, Math.round((Date.parse(auj) - Date.parse(debut)) / 864e5));
+  const restent = R.essai_jours - passes;
+  if (restent <= 0) return { ok: false, essai: true, payant: false, credit: 0, imagesOk: false, motif: 'essai_fini', joursRestants: 0,
+    message: 'Ton essai de ' + R.essai_jours + ' jours est fini. MyVendeur arrive bientôt sur WhatsApp : on te prévient.' };
+  const reste = Math.max(0, R.essai_jour - (Number(j.reponses) || 0));
+  return { ok: reste > 0, essai: true, payant: false, credit: reste, imagesOk: (Number(j.images) || 0) < 10, motif: reste > 0 ? null : 'plafond_jour', joursRestants: restent,
+    message: 'Essai gratuit : ' + R.essai_jour + ' réponses par jour, encore ' + restent + (restent > 1 ? ' jours' : ' jour') + '. Sur WhatsApp, ton vendeur arrive bientôt.' };
 }
 
 // Le coût estimé d'une réponse, d'après les jetons (prix publics de

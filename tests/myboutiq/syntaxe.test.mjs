@@ -52,7 +52,7 @@ for (const f of ['conseils/commun/guides.js']) {
     t(ok, path.relative(RACINE, f) + ' : TypeScript lisible' + (err ? ' : ' + err : ''));
   }
 }
-for (const f of ['sw.js', 'supabase/functions/notifier/webpush.js', 'supabase/functions/voix/fournisseurs.js', 'supabase/functions/agent/cerveau.js', 'supabase/functions/agent/offres.js', 'supabase/functions/agent/patron.js', 'supabase/functions/agent/recharge.js']) {
+for (const f of ['sw.js', 'supabase/functions/notifier/webpush.js', 'supabase/functions/voix/fournisseurs.js', 'supabase/functions/agent/cerveau.js', 'supabase/functions/agent/offres.js', 'supabase/functions/agent/patron.js', 'supabase/functions/agent/recharge.js', 'supabase/functions/agent/whatsapp.js', 'supabase/functions/agent/transcrire.js', 'supabase/functions/agent/demo.js']) {
   const r = spawnSync(process.execPath, ['--check', path.join(RACINE, f)], { encoding: 'utf8' });
   t(r.status === 0, f + (r.status ? ' : ' + (r.stderr || '').split('\n').slice(0, 4).join(' ') : ''));
 }

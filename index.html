@@ -31988,15 +31988,17 @@ async function agentEtat(force){
 function _agtMotif(r){
   var fr=(lang==='fr'),m=r&&r.j&&r.j.motif;
   if(!r||r.s===0)return fr?'📶 Pas de réseau : réessaie avec internet.':'📶 No network: try again online.';
-  if(m==='ferme'||m==='non_active')return fr?'MyVendeur n\'est pas encore ouvert pour ta boutique.':'MyVendeur is not open for your shop yet.';
+  if(m==='ferme'||m==='non_active')return fr?'MyVendeur n\'est pas encore ouvert pour ta boutique.':'MySeller is not open for your shop yet.';
   if(m==='plafond_jour'||m==='images_jour'||m==='recharge')return (r.j.message?escH(r.j.message)+' ':'')+(fr?'Limite du jour atteinte : réessaie demain.':'Daily limit reached: try again tomorrow.');
   if(m==='bloque')return fr?'Trop d\'essais de PIN : patiente un peu.':'Too many PIN attempts: wait a little.';
-  return fr?'⚠️ MyVendeur n\'a pas pu répondre. Réessaie.':'⚠️ MyVendeur could not answer. Try again.';
+  // 24.96 — l'essai pour toute boutique (7 jours) : le serveur dit pourquoi.
+  if(m==='essai_fini')return r.j.message?escH(r.j.message):(fr?'Ton essai est fini.':'Your trial is over.');
+  return fr?'⚠️ MyVendeur n\'a pas pu répondre. Réessaie.':'⚠️ MySeller could not answer. Try again.';
 }
 
 // ── APPRENDRE MES PRIX ──
 function ouvrirApprendrePrix(){
-  if(!agentAllume()){showToast(lang==='fr'?'MyVendeur n\'est pas encore ouvert pour ta boutique.':'MyVendeur is not open for your shop yet.');return;}
+  if(!agentAllume()){showToast(lang==='fr'?'MyVendeur n\'est pas encore ouvert pour ta boutique.':'MySeller is not open for your shop yet.');return;}
   var fr=(lang==='fr');
   var t=document.getElementById('agp-txt');if(t)t.value='';
   var e=document.getElementById('agp-etat');if(e){e.textContent='';e.style.display='none';}
@@ -32070,7 +32072,7 @@ function _agtVersModele(liste){
 
 // ── ESSAYER MON VENDEUR ──
 function ouvrirEssaiVendeur(){
-  if(!agentAllume()){showToast(lang==='fr'?'MyVendeur n\'est pas encore ouvert pour ta boutique.':'MyVendeur is not open for your shop yet.');return;}
+  if(!agentAllume()){showToast(lang==='fr'?'MyVendeur n\'est pas encore ouvert pour ta boutique.':'MySeller is not open for your shop yet.');return;}
   var fil=document.getElementById('age-fil');
   if(fil&&!fil.children.length)_agtBulle('vendeur',lang==='fr'?'Bonjour ! Fais comme un client : demande un prix, marchande, commande. Je réponds avec TES prix.':'Hello! Act like a customer: ask a price, bargain, order.');
   var m=document.getElementById('age-msg');if(m)m.textContent=_agt.message||'';
@@ -32235,7 +32237,7 @@ function agtBilan(jours){
 function _agtBilanHtml(){
   var fr=(lang==='fr'),b=agtBilan(7);
   if(!b.n)return '';
-  return '<div class="agc-bil">🤖 '+(fr?'Cette semaine, MyVendeur t\'a fait vendre ':'This week, MyVendeur sold for you ')+'<b>'+fmt(b.total)+'</b>'
+  return '<div class="agc-bil">🤖 '+(fr?'Cette semaine, MyVendeur t\'a fait vendre ':'This week, MySeller sold for you ')+'<b>'+fmt(b.total)+'</b>'
     +' <span style="font-weight:700">('+b.n+' '+(fr?(b.n>1?'commandes':'commande'):(b.n>1?'orders':'order'))+')</span></div>';
 }
 
@@ -32262,7 +32264,7 @@ function _agrLire(){
     missions:mis.length?mis:['repondre','commandes','bilan']};
 }
 function ouvrirReglagesVendeur(){
-  if(!agentAllume()){showToast(lang==='fr'?'MyVendeur n\'est pas encore ouvert pour ta boutique.':'MyVendeur is not open for your shop yet.');return;}
+  if(!agentAllume()){showToast(lang==='fr'?'MyVendeur n\'est pas encore ouvert pour ta boutique.':'MySeller is not open for your shop yet.');return;}
   var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
   _agr=_agrLire();
   document.getElementById('agr-prenom').value=String(a.prenom||'');
@@ -36102,7 +36104,7 @@ function renderRpt(){
       _livCarteRpt='<div class="rcd rpt-liv"><div class="rctit">'+(_fr?'Boutique et livraisons':'Shop and deliveries')+'</div>'
         +'<div class="rrow"><span class="rlbl">🏪 '+(_fr?'Vendu au comptoir':'Sold at the counter')+'</span><span class="rval">'+fmt(_vBout)+'</span></div>'
         +'<div class="rrow"><span class="rlbl">🛵 '+(_fr?'Vendu en livraison':'Sold for delivery')+'</span><span class="rval">'+fmt(_vLiv)+'</span></div>'
-        +(_vAgt>0?('<div class="rrow rpt-agt"><span class="rlbl">🤖 '+(_fr?'Dont vendu par MyVendeur (WhatsApp)':'Of which sold by MyVendeur (WhatsApp)')+'</span><span class="rval" style="color:#15803D">'+fmt(_vAgt)+'</span></div>'):'')
+        +(_vAgt>0?('<div class="rrow rpt-agt"><span class="rlbl">🤖 '+(_fr?'Dont vendu par MyVendeur (WhatsApp)':'Of which sold by MySeller (WhatsApp)')+'</span><span class="rval" style="color:#15803D">'+fmt(_vAgt)+'</span></div>'):'')
         +'<div class="rrow" onclick="ouvrirLivraisons()" style="cursor:pointer"><span class="rlbl">💰 '+(_fr?'Argent encore chez les livreurs':'Money still with couriers')+'</span><span class="rval" style="color:'+(_RL.chezLivreurs>0?'var(--O)':'inherit')+'">'+fmt(_RL.chezLivreurs)+'</span></div>'
         +(_RL.aEncaisser>_RL.chezLivreurs?('<div class="rrow" onclick="ouvrirLivraisons()" style="cursor:pointer"><span class="rlbl">🛵 '+(_fr?'À encaisser sur les commandes en cours':'To collect on open orders')+'</span><span class="rval">'+fmt(_RL.aEncaisser-_RL.chezLivreurs)+'</span></div>'):'')
         +'</div>';

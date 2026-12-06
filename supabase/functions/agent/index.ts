@@ -34,10 +34,11 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';
 import { repondre } from './cerveau.js';
 import { apprendreOffres } from './offres.js';
-import { politique, coutUSD } from './recharge.js';
+import { politique, politiqueEssai, lireReglages, coutUSD } from './recharge.js';
 import { signatureValide, verifierAbonnement, lireWebhook, traiter } from './whatsapp.js';
 import { repondrePatron } from './patron.js';
 import { transcrireGroq } from './transcrire.js';
+import { DEMO_CODE, boutiqueDemo, nomVendeur, CONSIGNE_DEMO, rappel, messageRefus } from './demo.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   { auth: { persistSession: false, autoRefreshToken: false } });
@@ -133,6 +134,10 @@ const servicesWhatsApp = (cleA: string) => ({
     const { data } = await db.from('boutiques').select('data').eq('code', code).eq('actif', true).maybeSingle();
     return data && data.data ? data.data : null;
   },
+  boutiquesDuPatron: async (tel: string) => {
+    const { data } = await db.rpc('agent_boutiques_du_patron', { p_tel: tel });
+    return Array.isArray(data) ? data.map((b: { code: string; nom: string; data: unknown }) => ({ code: b.code, nom: b.nom, db: b.data })) : [];
+  },
   boutiqueDuPatron: async (tel: string) => {
     const { data } = await db.rpc('agent_boutique_du_patron', { p_tel: tel });
     const b = Array.isArray(data) ? data[0] : null;
@@ -202,6 +207,49 @@ async function porteWhatsApp(req: Request): Promise<Response> {
   return new Response('ok', { status: 200 });
 }
 
+// ═══════════════════════════════════════════════════════════════════
+//  LE LIEN PUBLIC (06/12/2026, le patron : « à travers juste un lien,
+//  n'importe qui arrive à tester » ; « 10 messages par jour et 2000 tous »).
+//  Sans compte : la boutique d'exemple de demo.js, Haiku seulement, rien
+//  n'arrive à aucune caisse. Compté AVANT l'appel payant (agent_demo_compter)
+//  par téléphone, par adresse et pour tout le monde. On ne garde jamais
+//  l'adresse ni l'identifiant du téléphone : seulement leur empreinte.
+// ═══════════════════════════════════════════════════════════════════
+async function empreinte(x: string): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('myvendeur-demo|' + x));
+  return Array.from(new Uint8Array(h)).slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function demo(req: Request, c: Record<string, unknown>): Promise<Response> {
+  const langue = String(c.langue || 'fr').slice(0, 12);
+  const appareil = String(c.appareil || '');
+  const texte = String(c.texte || '').slice(0, 500).trim();
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(appareil) || !texte) return rep({ ok: false, motif: 'requete' }, 400);
+  const k = await cleAnthropic();
+  if (!k) return rep({ ok: false, motif: 'ferme', nom: nomVendeur(langue) }, 503);
+  const { data: reg } = await db.from('agent_reglages').select('*').eq('id', 1).maybeSingle();
+  const R = lireReglages(reg);
+  const ip = (req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || '').split(',')[0].trim();
+  const ea = await empreinte('a:' + appareil);
+  const cles = ['a:' + ea]; if (ip) cles.push('i:' + await empreinte('i:' + ip));
+  const { data: ok, error } = await db.rpc('agent_demo_compter', { p_cles: cles, p_max: R.demo_appareil, p_max_ip: R.demo_adresse, p_global: R.demo_jour });
+  if (error || !ok) return rep({ ok: false, motif: 'serveur' }, 500);
+  if (!ok.ok) return rep({ ok: false, motif: ok.motif, message: messageRefus(ok.motif, langue), nom: nomVendeur(langue) }, 429);
+  const tel = 'demo:' + ea;
+  const { data: ligne } = await db.from('agent_conversations').select('data').eq('code', DEMO_CODE).eq('tel', tel).eq('canal', 'demo').maybeSingle();
+  const conv = ligne && ligne.data && typeof ligne.data === 'object' ? ligne.data : { messages: [] };
+  const premier = !Array.isArray(conv.messages) || !conv.messages.length;
+  conv.demoN = (Number(conv.demoN) || 0) + 1;
+  const r = await repondre({ client: clientClaude(k), db: boutiqueDemo(langue), conv, tel: 'demo', texte, credit: null, rapideSeulement: true,
+    consignes: premier ? [CONSIGNE_DEMO] : [] });
+  // Rien n'est proposé à aucune caisse : r.actions est ignoré exprès.
+  await db.from('agent_conversations').upsert({ code: DEMO_CODE, tel, canal: 'demo', data: conv, maj_le: new Date().toISOString() });
+  const p = Promise.resolve(db.rpc('agent_demo_cout', { p_cout: coutUSD(r.modele || 'claude-haiku-5-5', r.usage) }));
+  const ER = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (p: unknown) => void } }).EdgeRuntime;
+  if (ER && typeof ER.waitUntil === 'function') ER.waitUntil(p); else await p;
+  const reste = Number(ok.reste);
+  return rep({ ok: true, texte: (r.texte || '') + rappel(conv.demoN, reste, langue), recus: r.recus || [], reste, nom: nomVendeur(langue) });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // ── WhatsApp : vérification de l'abonnement, puis les messages signés ──
@@ -214,14 +262,19 @@ Deno.serve(async (req: Request) => {
   if (Number(req.headers.get('content-length') || 0) > CORPS_MAX) return rep({ ok: false, motif: 'trop-gros' }, 413);
   try {
     const c = await req.json().catch(() => ({}));
+    if (c.action === 'demo') return await demo(req, c);
     const code = String(c.code || ''), pin = String(c.pin || '');
     const a = await autoriser(req, code, pin);
     if (!a.ok) return rep({ ok: false, motif: a.motif, attente: a.attente }, a.motif === 'serveur' ? 500 : 403);
-    const pol = politique(a.reglages, a.boutique, a.usage);
+    // ⭐ 06/12/2026 — une boutique hors pilote a son ESSAI dans l'app (30
+    // réponses par jour, 7 jours) ; les vrais clients sur WhatsApp restent
+    // réservés aux boutiques allumées (politiqueServeur ne change pas).
+    const pol = a.boutique ? politique(a.reglages, a.boutique, a.usage) : politiqueEssai(a.reglages, a.usage, (a as { premier?: string }).premier);
 
     if (c.action === 'etat') {
       const k = await cleAnthropic();
-      return rep({ ok: true, allume: !!k && pol.motif !== 'non_active', payant: pol.payant, reste_jour: pol.credit, motif: k ? pol.motif : 'ferme', message: pol.message });
+      return rep({ ok: true, allume: !!k && pol.motif !== 'non_active' && pol.motif !== 'essai_fini', essai: !!(pol as { essai?: boolean }).essai,
+        payant: pol.payant, reste_jour: pol.credit, motif: k ? pol.motif : 'ferme', message: pol.message });
     }
     // Tout le reste est réservé au patron : jouer au client, apprendre des
     // articles, traiter ce que MyVendeur propose à la caisse.
@@ -241,7 +294,7 @@ Deno.serve(async (req: Request) => {
 
     const k = await cleAnthropic();
     if (!k) return rep({ ok: false, motif: 'ferme' }, 503);
-    if (pol.motif === 'non_active') return rep({ ok: false, motif: 'non_active', message: pol.message }, 402);
+    if (pol.motif === 'non_active' || pol.motif === 'essai_fini') return rep({ ok: false, motif: pol.motif, message: pol.message }, 402);
     const images = Array.isArray(c.images) ? c.images.slice(0, 3) : [];
     if (images.length && !pol.imagesOk) return rep({ ok: false, motif: 'images_jour', message: pol.message }, 429);
 
@@ -255,6 +308,8 @@ Deno.serve(async (req: Request) => {
     }
 
     if (c.action === 'essai') {
+      // Plafond du jour atteint : on le dit au patron, au lieu de jouer « je préviens le commerçant ».
+      if (!pol.ok) return rep({ ok: false, motif: pol.motif, message: pol.message }, 429);
       const { data: b } = await db.from('boutiques').select('data').eq('code', code).eq('actif', true).maybeSingle();
       if (!b || !b.data) return rep({ ok: false, motif: 'boutique' }, 404);
       const tel = 'essai:' + (c.recommencer ? Date.now() : 'patron');

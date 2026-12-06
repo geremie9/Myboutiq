@@ -29,6 +29,11 @@ await p.evaluate(() => { role = 'patron'; nomVendeur = ''; });
 // Une dépense payée avec l'argent du tiroir, par le vrai formulaire.
 await p.evaluate(() => { document.getElementById('dep-nm').value = 'Transport'; document.getElementById('dep-amt').value = '500'; saveDep(); });
 
+// ⚠️ 07/12/2026 — test instable (1 fois sur 4) depuis la 24.95 : la vente
+// part d'abord, la copie complète du téléphone (persistDB) suit un peu
+// après. On attend que la copie gardée soit celle de la mémoire, au lieu de
+// comparer au milieu.
+await p.waitForFunction(() => { try { const x = JSON.parse(localStorage.getItem('myboutiq_v6')).resume; return !!x && !!DB.resume && x.ts === DB.resume.ts; } catch (e) { return false; } }, null, { timeout: 5000 }).catch(() => {});
 const app = await p.evaluate(() => ({ resume: DB.resume, caisse: caisseAttendue(), nb: getTodaySales().length,
   total: getTodaySales().reduce((s, v) => s + v.total, 0), modes: paiementBreakdown(getTodaySales()), dep: totalDepJour(),
   stocke: JSON.parse(localStorage.getItem('myboutiq_v6')).resume, db: JSON.parse(JSON.stringify(DB)) }));

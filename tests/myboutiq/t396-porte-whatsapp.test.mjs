@@ -100,8 +100,8 @@ W = monde({ script: (c, i) => i === 0 ? reponse([outil('creer_commande', { ligne
 await traiter(premier(textMsg('237677111111', 'Je prends 2 crèmes karité, livrez à Akwa')), W.S);
 t(W.props.length === 1 && W.props[0].type === 'commande' && W.props[0].data.total === 5000 && W.props[0].data.nomWhatsApp === 'Awa' && W.props[0].code === 'CHIC0001', 'la commande est PROPOSÉE à la caisse de la boutique (5 000 F, nom WhatsApp)');
 t(W.envois.length === 2 && /Reçu MyBoutiQ/.test(W.envois[1].body), 'le client reçoit la réponse puis le reçu signé, en deux messages');
-t(W.alertes.length === 1 && W.alertes[0].code === 'CHIC0001' && W.alertes[0].type === 'agt-commande' && W.alertes[0].titre === '🛒 Commande WhatsApp · 5 000 F' && /^Awa : 2 articles\./.test(W.alertes[0].message) && W.alertes[0].ref === W.props[0].data.id,
-  'le téléphone du patron sonne : « 🛒 Commande WhatsApp · 5 000 F — Awa : 2 articles » ' + J(W.alertes[0]));
+t(W.alertes.length === 1 && W.alertes[0].code === 'CHIC0001' && W.alertes[0].type === 'agt-commande' && W.alertes[0].titre === '🛒 Commande WhatsApp · 5 000 F' && /^Chic Akwa — Awa : 2 articles\./.test(W.alertes[0].message) && W.alertes[0].ref === W.props[0].data.id,
+  'le téléphone du patron sonne : « 🛒 Commande WhatsApp · 5 000 F — Chic Akwa — Awa : 2 articles » (la boutique d\'abord) ' + J(W.alertes[0]));
 W = monde({ script: (c, i) => i === 0 ? reponse([outil('creer_commande', { lignes: [{ article_id: '2', sorte_id: null, qte: 1, prix_unitaire: 2500 }], nom_client: 'Awa', livraison: null })]) : reponse([texte('Noté !')]) });
 W.pushEnPanne = true;
 await traiter(premier(textMsg('237677111111', 'Je prends une crème')), W.S);
@@ -111,7 +111,7 @@ t(W.props.length === 1 && W.envois.length === 2, '⚠️ push en panne : la comm
 W = monde({ script: (c, i) => i === 0 ? reponse([outil('passer_la_main', { raison: 'reclamation', resume: 'Robe déchirée' })]) : reponse([texte('Je préviens la patronne.')]) });
 await traiter(premier(textMsg('237677111111', 'La robe est déchirée, je veux être remboursée')), W.S);
 t(W.props.length === 1 && W.props[0].type === 'main' && W.props[0].data.raison === 'reclamation' && W.props[0].data.tel === '237677111111', 'passer la main : la caisse reçoit une alerte « ce client veut le patron »');
-t(W.alertes.length === 1 && W.alertes[0].type === 'agt-main' && W.alertes[0].titre === '🙋 Awa veut te parler' && W.alertes[0].message === 'Robe déchirée', 'et son téléphone sonne : « 🙋 Awa veut te parler — Robe déchirée »');
+t(W.alertes.length === 1 && W.alertes[0].type === 'agt-main' && W.alertes[0].titre === '🙋 Awa veut te parler' && W.alertes[0].message === 'Chic Akwa — Robe déchirée', 'et son téléphone sonne : « 🙋 Awa veut te parler — Chic Akwa — Robe déchirée »');
 const piege = alerte('main', { nom: '<img src=x onerror=alert(1)>' + 'x'.repeat(60), resume: 'a\u0000b<script>' }, 'fr');
 t(!/[<>]/.test(piege.titre + piege.message) && piege.titre.length < 50, '⚠️ un nom WhatsApp piégé : sans chevrons, coupé court ' + J(piege));
 t(alerte('commande', { total: 12000, lignes: [{ qte: 1 }] }, 'en').titre === '🛒 WhatsApp order · 12 000 F', 'en anglais pour une boutique anglaise');
@@ -167,5 +167,39 @@ t(r.fait === 'patron' && W.envois[0].numeroId === NUM_MYBOUTIQ && W.envois[0].je
 W = monde({ patron: false });
 r = await traiter(premier(mb('237655000111', 'combien j\'ai vendu ?')), W.S);
 t(r.fait === 'pas-de-boutique' && W.fc.appels.length === 0 && /aucune boutique/.test(W.envois[0].body), '⚠️ un numéro inconnu au numéro de MyBoutiQ : aucun chiffre, aucun appel payant, un message pour se relier');
+// ── 9. Un patron, plusieurs boutiques (06/12/2026) ──
+{
+  const dbA = boutiqueEnLigne(); dbA.cfg.tel = '+237 699 88 77 66'; dbA.cfg.nom = 'Chic Bonamoussadi';
+  dbA.resume = { v: 1, jour: new Intl.DateTimeFormat('fr-CA', { timeZone: 'Africa/Douala' }).format(new Date()), ts: Date.now(), ventes: { n: 2, total: 64500 }, caisse: 30000, modes: {}, depenses: 0, vendeurs: [], bas: [], nbBas: 0, dettes: { total: 0, n: 0, top: [] } };
+  const dbB = boutiqueEnLigne(); dbB.cfg.tel = '699887766'; dbB.cfg.nom = 'Chic Akwa';
+  dbB.resume = { ...dbA.resume, ventes: { n: 1, total: 47500 }, caisse: 20000 };
+  let appelsOutil = [];
+  W = monde({ script: (c, i) => {
+    const sys = c.system.map(x => x.text).join(' ');
+    if (i % 2 === 0) return reponse([outil('ventes_du_jour', {})]);
+    const res = JSON.parse(c.messages[c.messages.length - 1].content[0].content); appelsOutil.push({ sys, res });
+    return reponse([texte('ok')]);
+  } });
+  // Rangées par nom : 1 = Chic Akwa (code B), 2 = Chic Bonamoussadi (code A), quel que soit l'ordre reçu.
+  W.S.boutiquesDuPatron = async (tel) => String(tel).endsWith('699887766') ? [{ code: 'BONA0002', nom: 'Chic Bonamoussadi', db: dbA }, { code: 'AKWA0001', nom: 'Chic Akwa', db: dbB }] : [];
+  r = await traiter(premier(mb('237699887766', 'Combien j\'ai vendu ?')), W.S);
+  t(r.fait === 'quelle-boutique' && W.fc.appels.length === 0 && /2 boutiques : 1️⃣ Chic Akwa · 2️⃣ Chic Bonamoussadi/.test(W.envois[0].body), 'deux boutiques : « Laquelle ? 1️⃣ Chic Akwa · 2️⃣ Chic Bonamoussadi » — sans appel payant, rangées par nom');
+  r = await traiter(premier(mb('237699887766', '2')), W.S);
+  t(r.fait === 'patron' && appelsOutil.length === 1 && appelsOutil[0].res.total === '64 500 F' && /Chic Bonamoussadi/.test(appelsOutil[0].sys),
+    'il répond « 2 » : sa question gardée (« combien j\'ai vendu ? ») reçoit les chiffres de Chic Bonamoussadi, et seulement elle');
+  r = await traiter(premier(mb('237699887766', 'et aujourd\'hui la caisse ?')), W.S);
+  t(appelsOutil.length === 2 && appelsOutil[1].res.total === '64 500 F', 'le choix est retenu pour la suite de la conversation');
+  r = await traiter(premier(mb('237699887766', 'toutes : combien j\'ai vendu ?')), W.S);
+  const tt = appelsOutil[2] && appelsOutil[2].res;
+  t(tt && tt.toutes && tt.total === '112 000 F' && tt.par_boutique.map(x => x.boutique + '=' + x.total).join('|') === 'Chic Akwa=47 500 F|Chic Bonamoussadi=64 500 F',
+    '« toutes » : le total (112 000 F) puis chaque boutique ' + J(tt && tt.par_boutique.map(x => x.total)));
+  r = await traiter(premier(mb('237699887766', 'boutique 1')), W.S);
+  t(r.fait === 'choix' && /✅ Chic Akwa/.test(W.envois[W.envois.length - 1].body), '« boutique 1 » : on change, il le confirme sans appel payant');
+  const convP = JSON.parse(W.convs['AKWA0001|237699887766|patron']);
+  t(convP.choix === 'AKWA0001' && convP.messages.some(m => m.role === 'system' && /Chic Akwa/.test(m.content)), 'une seule conversation (sous la première boutique), le choix gardé par son code, le modèle prévenu du changement');
+  W.S.boutiquesDuPatron = async () => [{ code: 'AKWA0001', nom: 'Chic Akwa', db: dbB }];
+  r = await traiter(premier(mb('237699887766', 'combien ?')), W.S);
+  t(r.fait === 'patron' && appelsOutil[appelsOutil.length - 1].res.total === '47 500 F', 'une seule boutique : aucune question, il répond');
+}
 t(J(messageTexte('237677111111', 'x')) === J({ messaging_product: 'whatsapp', recipient_type: 'individual', to: '237677111111', type: 'text', text: { body: 'x', preview_url: false } }), 'le message envoyé a la forme de l\'API Cloud');
 fin();
