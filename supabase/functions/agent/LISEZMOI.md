@@ -64,6 +64,20 @@ Le patron : « si le patron a plusieurs boutiques, comment l'agent peut se compo
 - **Le lien public** `myboutiq.online/vendeur` (`vendeur.html`, action `demo`) : sans compte, sur la boutique d'exemple de `demo.js`, avec Haiku seulement. Rien n'arrive à aucune caisse. `agent_demo_compter` compte AVANT tout appel payant : 10 par téléphone, 60 par adresse (les opérateurs mobiles mettent des milliers d'abonnés derrière une même adresse), 2 000 pour tout le monde. Il ne garde que des empreintes. Les rappels « crée TA boutique » (au 5e message, puis au dernier) sont écrits par le code. Le coût est noté dans `agent_demo.cout_usd` (ligne `*`). Les conversations sont effacées chaque nuit, les compteurs après 2 jours. Pour changer les plafonds : colonnes `demo_appareil`, `demo_adresse`, `demo_jour` dans agent_reglages (à créer ; sans elles, les valeurs par défaut de recharge.js).
 - **Le nom** : « My » + le mot « vendeur » de la langue du téléphone (`NOMS`, 21 langues : MyVendeur, MySeller, My店员…), le même tableau dans `demo.js` et `vendeur.html` (banc t401). Dans l'app (français ou anglais) : MyVendeur / MySeller. Face aux clients, le vendeur parle au nom de la boutique, sous le prénom choisi par le commerçant.
 
+## Pour tous les commerces (07/12/2026, après l'auto-évaluation)
+
+Le patron : « évalue-toi toi-même… quelles insuffisances, en prenant en compte la complexité de tout type de commerce en Afrique et dans le monde ? », puis « go pour tous les blocs de correction ». Banc : t402 (cerveau, 36), t403 (caisse, 8), t392 (serveur).
+- **Stock jamais compté** : la même règle que la caisse (`_stockJamaisCompte`). Le stock est `null`, voir_stock répond « stock non compté », jamais « épuisé », et la commande passe.
+- **Devise et heure du pays** : `argent()` écrit comme `fmt()` de la caisse (`cfg.s`, ₦ devant), `fuseauDe()` donne l'heure d'après `cfg.pays.cc`. Pays et devise sont dans le bloc de la boutique ; la consigne ne dit plus « au Cameroun ».
+- **Carton, prix de gros, kilo** : `gros` (umSac / pxGros / paGros, comme `_grosDe`) et `en_gros` dans negocier et creer_commande ; le plancher du carton vient du prix de gros. Au kg ou au L : des décimales ; à la pièce : un nombre entier. Les consignes de bouteilles sont au catalogue. Dans la caisse, `agtPreparer` pose le carton par `_ajouterLot` et le kilo comme le pavé.
+- **Photos** : `montrer_photo`, avec seulement nos adresses (`photoSure` : notre stockage, /photos-off/). Sur WhatsApp, un message image avec sa légende. Dans l'essai, l'image passe par `srcSure`.
+- **Suivi de commande** : `suivre_commande` lit DB.livraisons par le numéro qui écrit ; le reste à payer suit `livReste`. Changer une commande : la refaire, puis passer la main avec la raison `modification_commande`.
+- **Métier** : `profilDe` (cfg.agent.metier choisi dans « Régler mon vendeur », sinon cfg.rayon ou cfg.secteur). Chaque métier a ses règles (`PROFILS`) : pharmacie (jamais de diagnostic ni de dose, l'ordonnance), restaurant (accompagnements, heure), boissons (casiers, consigne, pas d'alcool aux mineurs), téléphonie et quincaillerie (ne jamais deviner une compatibilité), services (rendez-vous passé au commerçant).
+- **Plafond de tous les essais** : `agent_plafond('essai', 2000)` par jour, en plus des 30 par boutique.
+- **Vocaux** : la transcription reçoit le pays et la devise de la boutique, sans langue imposée.
+- **Banc des vraies questions** : 55 cas, dont épicerie, dépôt, pharmacie, restaurant, Nigeria (naira, pidgin), services, suivi, photos (`boutiqueDe`). Il est payant : il attend la clé.
+- **Pas encore fait (décision du patron)** : la réponse vocale (choisir un service de synthèse vocale) et le lien de paiement (CamPay ou CinetPay).
+
 ## Reste à faire (décisions du patron d'abord)
 
 1. `index.ts` : l'authentification (compte du patron ou PIN), le quota par boutique, une table de conversations (RLS fermée, accès seulement par RPC, puis `revoke … from anon, authenticated`).

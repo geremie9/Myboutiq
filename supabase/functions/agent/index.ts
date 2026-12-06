@@ -177,7 +177,7 @@ const servicesWhatsApp = (cleA: string) => ({
     if (o.length > 16 * 1024 * 1024) return null;
     return { mime: String(meta.mime_type || '').split(';')[0], base64: enBase64(o), octets: o.length };
   },
-  transcrire: async (b64: string, mime: string, mots: string[]) => transcrireGroq(await cleGroq(), b64, mime, mots),
+  transcrire: async (b64: string, mime: string, mots: string[], lieu: { pays?: string; devise?: string } = {}) => transcrireGroq(await cleGroq(), b64, mime, mots, { pays: lieu.pays || '', devise: lieu.devise || '' }),
   envoyer: async (numeroId: string, jeton: string, message: unknown) => {
     if (!jeton) return;
     await fetch(GRAPH + '/' + numeroId + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: JSON.stringify(message) });

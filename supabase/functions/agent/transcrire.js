@@ -9,12 +9,16 @@
 // ═══════════════════════════════════════════════════════════════════
 export const GROQ = { url: 'https://api.groq.com/openai/v1/audio/transcriptions', modele: 'whisper-large-v3-turbo' };
 const propre = (m) => String(m == null ? '' : m).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
-export function invite(mots) {
+// ⚠️ 07/12/2026 (auto-évaluation) : l'invite disait « Cameroun, francs CFA,
+// français » à toutes les boutiques — Whisper entendait du français même
+// dans un vocal en anglais de Lagos ou en swahili de Nairobi. Le pays et la
+// devise de LA boutique, et aucune langue imposée (Whisper la reconnaît seul).
+export function invite(mots, { pays = '', devise = '' } = {}) {
   const vus = new Set(), l = [];
   for (const m of Array.isArray(mots) ? mots : []) { const x = propre(m); if (x && !vus.has(x.toLowerCase())) { vus.add(x.toLowerCase()); l.push(x); } if (l.length >= 150) break; }
-  return ('Boutique au Cameroun, prix en francs CFA. Le client parle français, anglais, pidgin ou camfranglais. Articles : ' + l.join(', ') + '.').slice(0, 800);
+  return ('Boutique' + (propre(pays) ? ' (' + propre(pays) + ')' : '') + (propre(devise) ? ', prix en ' + propre(devise) : '') + '. Un client passe commande : articles, quantités, prix, quartier de livraison. Articles : ' + l.join(', ') + '.').slice(0, 800);
 }
-export async function transcrireGroq(cle, base64, mime, mots, { delai = 15000, fetchFn = fetch } = {}) {
+export async function transcrireGroq(cle, base64, mime, mots, { delai = 15000, fetchFn = fetch, pays = '', devise = '' } = {}) {
   if (!cle || !base64) return '';
   const octets = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
   if (octets.length > 16 * 1024 * 1024) return '';
@@ -22,7 +26,7 @@ export async function transcrireGroq(cle, base64, mime, mots, { delai = 15000, f
   const fd = new FormData();
   fd.append('file', new Blob([octets], { type: mime || 'audio/ogg' }), 'vocal.' + ext);
   fd.append('model', GROQ.modele);
-  fd.append('prompt', invite(mots));
+  fd.append('prompt', invite(mots, { pays, devise }));
   fd.append('response_format', 'json');
   fd.append('temperature', '0');
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), delai);

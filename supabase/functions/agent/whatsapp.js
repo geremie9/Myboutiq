@@ -115,7 +115,7 @@ const MSG = {
 //    proposer(code, type, data)    → la caisse verra une commande, une alerte…
 //    alerter(code, {type,ref,titre,message}) → le téléphone du patron sonne (facultatif)
 //    telecharger(mediaId, jeton)   → { mime, base64, octets } | null
-//    transcrire(base64, mime, mots)→ texte | ''
+//    transcrire(base64, mime, mots, {pays, devise}) → texte | ''
 //    envoyer(numeroId, jeton, message)
 //    repondre(args)                → cerveau.repondre
 //    repondrePatron(args)          → patron.repondrePatron
@@ -188,7 +188,8 @@ export async function traiter(ev, S) {
     vocal = true;
     const f = await S.telecharger(ev.media.id, n.jeton);
     const mots = (db && Array.isArray(db.articles) ? db.articles : []).map(a => a && a.nm).filter(Boolean);
-    texte = f && f.base64 ? String(await S.transcrire(f.base64, f.mime || ev.media.mime, mots) || '') : '';
+    const lieu = { pays: (db && db.cfg && db.cfg.pays && (db.cfg.pays.n || db.cfg.pays.nm)) || '', devise: (db && db.cfg && (db.cfg.s || (db.cfg.pays && db.cfg.pays.s))) || '' };
+    texte = f && f.base64 ? String(await S.transcrire(f.base64, f.mime || ev.media.mime, mots, lieu) || '') : '';
     if (!texte) { await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, MSG.vocal)); await S.ecrireConv(code, ev.de, canal, conv); return { fait: 'vocal-illisible' }; }
   } else if (ev.inconnu) {
     await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, MSG.inconnu)); await S.ecrireConv(code, ev.de, canal, conv); return { fait: 'type-inconnu' };

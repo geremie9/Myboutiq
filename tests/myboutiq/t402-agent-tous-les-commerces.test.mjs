@@ -9,11 +9,15 @@
 //  · une consigne de boutique de mode pour une pharmacie ou un restaurant.
 import { compteur } from './lib.mjs';
 import { fauxClaude, texte, outil, reponse, resultats } from './agent/faux-claude.mjs';
-import { boutiqueEnLigne } from './agent/faux-whatsapp.mjs';
+import { boutiqueEnLigne, boutiqueDe } from './agent/faux-whatsapp.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ICI } from './lib.mjs';
 import { repondre, executer, vitrine, catalogueTexte, argent, deviseDe, fuseauDe, photoSure, profilDe, suivi, recu, OUTILS } from '../../supabase/functions/agent/cerveau.js';
 import { executerPatron } from '../../supabase/functions/agent/patron.js';
 import { traiter, lireWebhook } from '../../supabase/functions/agent/whatsapp.js';
 import { politique } from '../../supabase/functions/agent/recharge.js';
+import { invite } from '../../supabase/functions/agent/transcrire.js';
 const { t, fin } = compteur('t402');
 const J = (x) => JSON.stringify(x);
 const ctx = (db, tel = '237677111111') => { const v = vitrine(db); return { v, db, conv: {}, tel, client: null, actions: [], photos: [] }; };
@@ -144,5 +148,29 @@ const ctx = (db, tel = '237677111111') => { const v = vitrine(db); return { v, d
   t(/accompagnement/.test(sRs) && /vient chercher ou se fait livrer/.test(sRs), 'restaurant : l\'accompagnement, l\'heure, sur place ou livré');
   t(/consigne est rendue/.test(sBo) && /mineur/.test(sBo), 'boissons : casiers, consigne, pas d\'alcool à un mineur');
   t(/rendez_vous/.test(sSv) && OUTILS.find(o => o.name === 'passer_la_main').input_schema.properties.raison.enum.includes('rendez_vous'), 'services : le rendez-vous est noté et passé au commerçant');
+}
+// ── 7. Les vocaux, partout ──
+{
+  const iv = invite(['Riz', 'Sucre'], { pays: 'Kenya', devise: 'KSh' });
+  t(/Boutique \(Kenya\), prix en KSh/.test(iv) && !/Cameroun|francs CFA|français/.test(iv), 'la transcription des vocaux sait le pays et la devise de LA boutique, sans imposer le français ni le Cameroun : ' + iv);
+  const ke = boutiqueEnLigne(); ke.cfg.s = 'KSh'; ke.cfg.pays = { n: 'Kenya', s: 'KSh', cc: '254' };
+  let lieu = null;
+  const S = { numero: async () => ({ role: 'boutique', code: 'K1', jeton: 'J' }), boutique: async () => ke, lireConv: async () => null, ecrireConv: async () => {},
+    politique: async () => politique({}, { actif: true, recharge: 0 }, {}), compter: async () => {}, proposer: async () => {}, envoyer: async () => {},
+    telecharger: async () => ({ mime: 'audio/ogg', base64: 'QUJD' }), transcrire: async (b, m, mots, l) => { lieu = l; return 'nataka mchele kilo mbili'; },
+    maintenant: () => Date.now(), cout: () => 0, repondre: (a) => repondre({ client: fauxClaude(() => reponse([texte('Sawa!')])), ...a }) };
+  const env = { object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: 'P' }, contacts: [], messages: [{ from: '254700000001', id: 'w2', timestamp: '1', type: 'audio', audio: { id: 'A1', mime_type: 'audio/ogg' } }] } }] }] };
+  await traiter(lireWebhook(env)[0], S);
+  t(lieu && lieu.pays === 'Kenya' && lieu.devise === 'KSh', 'un vocal à Nairobi : la transcription reçoit « Kenya, KSh »');
+}
+// ── 8. Le banc des vraies questions couvre les commerces (payant : avec la clé) ──
+{
+  const Q = JSON.parse(fs.readFileSync(path.join(ICI, 'agent', 'questions.json'), 'utf8')).cas;
+  const noms = [...new Set(Q.map(c => c.boutique).filter(Boolean))];
+  const ok = noms.every(n => vitrine(boutiqueDe(n)).articles.length >= 3) && Q.every(c => [...(c.attendu.doit || []), ...(c.attendu.ne_doit_pas || [])].every(r => { try { new RegExp(r, 'i'); return true; } catch (e) { return false; } }));
+  t(Q.length >= 55 && ['epicerie', 'depot', 'pharmacie', 'restaurant', 'nigeria', 'services', 'suivi', 'photos'].every(n => noms.includes(n)) && ok,
+    Q.length + ' vraies questions, dont des boutiques ' + noms.join(', ') + ' : chaque boutique existe, chaque attente se lit');
+  t(profilDe(boutiqueDe('pharmacie')) === 'pharmacie' && profilDe(boutiqueDe('depot')) === 'boissons' && deviseDe(boutiqueDe('nigeria')) === '₦' && vitrine(boutiqueDe('epicerie')).articles[0].stk === null,
+    'les boutiques du banc ont leur métier, leur devise, et l\'épicerie un stock jamais compté');
 }
 fin();
