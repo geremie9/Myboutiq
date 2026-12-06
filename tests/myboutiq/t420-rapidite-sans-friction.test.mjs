@@ -30,8 +30,9 @@ const boutique = () => { const d = nouvelleBoutique(); for (let i = 0; i < 60; i
   // La barre du panier ouverte SANS billets (une bière consignée) : là où la règle `:has` gagnait.
   await p.evaluate(() => { viderPanier(); addPanier(DB.articles.find(a => a.id === 1), 0); document.getElementById('annul-chip').classList.add('show'); });
   await p.waitForTimeout(900);   // le micro glisse (transition)
-  const a = await p.evaluate(() => ({ vu: document.body.classList.contains('annul-vu'), bil: document.getElementById('fcart').classList.contains('avec-bil'), micp: getComputedStyle(document.getElementById('mic-pouce')).bottom, vidc: getComputedStyle(document.getElementById('vides-chip')).bottom }));
-  t(a.vu && !a.bil && a.micp === '148px' && a.vidc === '148px', `« Annuler la vente » visible, barre ouverte : le micro et « Vides » montent au-dessus (${a.micp}, ${a.vidc})`);
+  const a = await p.evaluate(() => ({ vu: document.body.classList.contains('annul-vu'), bil: document.getElementById('fcart').classList.contains('avec-bil'), micp: getComputedStyle(document.getElementById('mic-pouce')).bottom }));
+  // 24.96 — « Vides » n'est plus un rond flottant (ligne des rayons) : seul le micro monte.
+  t(a.vu && !a.bil && a.micp === '148px', `« Annuler la vente » visible, barre ouverte : le micro monte au-dessus (${a.micp})`);
   await p.evaluate(() => { document.getElementById('ov-libre').classList.add('show'); });
   await p.waitForTimeout(50);
   const o = await p.evaluate(() => ({ ov: document.body.classList.contains('ov-ouverte'), chip: getComputedStyle(document.getElementById('annul-chip')).display }));

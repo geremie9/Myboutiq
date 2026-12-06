@@ -21,9 +21,9 @@ const nb = await p.evaluate(() => {
 t(JSON.stringify(nb) === JSON.stringify(['3 000', '17 000', '999', '-1 500', '1 234 567', '0']), `sans données de langue : ${nb.join(' · ')} (espace fine insécable)`);
 t(await p.evaluate(() => fmt(2000)) === '2 000 FCFA', `fmt(2000) ne se coupe jamais entre 2 et 000`);
 
-// « Vides » : un rond comme « Parle », plus une longue pilule
-const vid = await p.evaluate(() => { const e = document.getElementById('vides-chip'), r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), vu: getComputedStyle(e).display !== 'none' }; });
-t(vid.vu && vid.w === vid.h && vid.w <= 66, `« Vides » est un rond de ${vid.w}×${vid.h} (la pilule faisait ~110 de large)`);
+// « Vides » : était un rond flottant ; 24.96 (« l'écran est encombré ») : une puce de la ligne des rayons
+const vid = await p.evaluate(() => { const e = document.getElementById('vides-chip'), r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), vu: getComputedStyle(e).display !== 'none', pos: getComputedStyle(e).position, ligne: !!e.closest('.tabs-ligne') }; });
+t(vid.vu && vid.ligne && vid.pos !== 'fixed' && vid.w <= 90 && vid.h <= 40, `« Vides » est une puce de ${vid.w}×${vid.h} dans la ligne des rayons, plus un rond sur les articles`);
 
 // 24.43 — la caisse gagne de la place : le premier article plus haut, « Montant libre » plus étroit
 const place = await p.evaluate(() => { const c = document.querySelector('#pgrid .pcard'), ml = document.getElementById('btn-libre'); return { haut: Math.round(c.getBoundingClientRect().top), libre: Math.round(ml.getBoundingClientRect().width), txt: ml.textContent.trim() }; });

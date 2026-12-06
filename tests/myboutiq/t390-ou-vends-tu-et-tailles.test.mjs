@@ -160,8 +160,9 @@ const navClients = p => p.evaluate(() => ({ h: document.getElementById('h-client
   await p.evaluate(() => { etagereRayon('mode'); }); await p.waitForTimeout(300);
   await p.evaluate(() => { const art = _creerArticleRapide('Robe', 5000, { etagere: true, e: '👗', cat: _rayonCat('Robe') }); renderProd(DB.articles); _etagereApresAjout(art, 'Robe', 5000, null); });
   await p.waitForTimeout(300);
-  const pa = await p.evaluate(() => { majCote(); const bar = document.getElementById('cote-bar'); return { vu: !bar.hidden, seule: bar.classList.contains('seule'), txt: bar.textContent.trim() }; });
-  t(pa.vu && pa.seule && /🛵\s*0/.test(pa.txt), `un premier article, et la pastille 🛵 est là même sans commande (« ${pa.txt} »), seule, sans barre blanche sur les articles`);
+  // 24.96 — « l'écran est encombré » : sans commande, pas de « 🛵 0 » sur l'étagère.
+  const pa = await p.evaluate(() => { majCote(); const bar = document.getElementById('cote-bar'); return { vu: !bar.hidden, txt: bar.textContent.trim() }; });
+  t(!pa.vu, `un premier article, sans commande : aucune pastille 🛵 par-dessus les articles${pa.vu ? ' (« ' + pa.txt + ' »)' : ''}`);
   const sn = await p.evaluate(() => { const b2 = document.getElementById('etg-snack-b2'); return b2 && !b2.hidden ? b2.textContent : ''; });
   t(/Tailles/.test(sn), `après la robe : « ${sn} » à côté de « Changer le prix »`);
   await p.click('#etg-snack-b2'); await p.waitForTimeout(250);

@@ -11,7 +11,8 @@ const b = await chromium.launch();
 const d = nouvelleBoutique();               // article 1 : Bière 65 cl, consigne 100
 const { p, errs } = await ouvrirCaisse(b, port, d);
 
-const vu = () => p.evaluate(() => getComputedStyle(document.getElementById('vides-chip')).display !== 'none');
+// 24.96 — « Vides » vit dans la ligne des rayons : effacé = invisible (sa place reste, rien ne glisse).
+const vu = () => p.evaluate(() => { const c = getComputedStyle(document.getElementById('vides-chip')); return c.display !== 'none' && c.visibility !== 'hidden'; });
 t(await vu(), `boutique avec consignes : le bouton « Vides » est sur la caisse`);
 
 await vendre(p, { lignes: [[1, 12]], consigne: { prises: 12 } });     // 12 bières, 12 bouteilles emportées
