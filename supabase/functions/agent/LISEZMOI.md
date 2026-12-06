@@ -76,6 +76,7 @@ Le patron : « évalue-toi toi-même… quelles insuffisances, en prenant en com
 - **Plafond de tous les essais** : `agent_plafond('essai', 2000)` par jour, en plus des 30 par boutique.
 - **Vocaux** : la transcription reçoit le pays et la devise de la boutique, sans langue imposée.
 - **Banc des vraies questions** : 55 cas, dont épicerie, dépôt, pharmacie, restaurant, Nigeria (naira, pidgin), services, suivi, photos (`boutiqueDe`). Il est payant : il attend la clé.
+- Publié en 24.97 (07/12/2026), banc complet ×2 : 3 630 ✅.
 - **Pas encore fait (décision du patron)** : la réponse vocale (choisir un service de synthèse vocale) et le lien de paiement (CamPay ou CinetPay).
 
 ## Reste à faire (décisions du patron d'abord)
