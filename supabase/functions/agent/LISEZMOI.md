@@ -119,6 +119,16 @@ Ce qu'on a fait en réponse (24.99) :
 - **L'essai compté à part** (`agent_usage.essai_reponses`, `agent_compter(…, p_essai)`) : le prix se fixera sur l'usage des vrais clients.
 - SQL : `base-de-donnees/2026-12-08-agent-ecritures-whatsapp.sql`, joué sur MyBoutiQ-essai avec un banc SQL, puis en production.
 
+## 25.01 : un vendeur qui connaît ses clients, la voix, le paiement, la vente à crédit
+
+- **« Comme la dernière fois »** : `derniere_commande` reprend `conv.historique` (les commandes WhatsApp, gardées au-delà des 24 h) et les achats de la caisse faits par ce client, retrouvé par son numéro. `noter_preference` garde sa taille, sa couleur ou son quartier (`conv.profil`). Banc t428.
+- **Les signaux d'arnaque** (`signauxArnaque`) : 3 « preuves » de paiement en 10 min, ou un montant sur la capture (`montant_vu`) différent de la commande. Le patron est prévenu (raison `arnaque`) et le journal le note.
+- **La relance du jour** (`relancesDuJour`, dans l'action `relances` de chaque heure) : elle part seulement si la boutique a coché « Relancer les clients ». Le client a regardé un article (`conv.interet`) il y a 3 à 20 h sans commander, l'article est toujours en stock : une seule relance, écrite par le code, dans la fenêtre de 24 h, donc gratuite.
+- **Le mélange de langues** : une ligne de consigne, et 3 cas ajoutés au banc des vraies questions (59 cas).
+- **La vente à crédit depuis WhatsApp** (`preparer_vente_credit`) : après ✅ et le code, elle attend dans « Commandes WhatsApp ». `agtPreparerCredit` remplit le panier et choisit le client et le crédit ; le patron touche Encaisser. C'est la vraie vente, et l'échéance va sur la fiche du client. Banc t429.
+- **La voix** (`voix.js`, Azure) : le vendeur répond en vocal seulement si le client a envoyé un vocal. Le fichier OGG/Opus est déposé chez Meta, puis envoyé. **Fermé** sans les Secrets `VOIX_CLE_AZURE` et `VOIX_REGION_AZURE` (voix changeables par `VOIX_AZURE_FR` et `VOIX_AZURE_EN`).
+- **Le lien de paiement** (`campay.js`) : le lien est créé par le code et lié à la commande de la caisse. Le webhook est signé (JWT HS256, `?campay=1`), et la commande est marquée `paye` par l'opérateur, jamais sur une capture. **Fermé** tant que `PAIEMENT_LIEN_ACTIF` ne vaut pas `oui` et que les Secrets `CAMPAY_UTILISATEUR`, `CAMPAY_MOT_DE_PASSE` et `CAMPAY_CLE_WEBHOOK` ne sont pas posés. Il faut aussi que la boutique coche `cfg.agent.paiementLien`. ⚠️ **Décision du patron d'abord : à qui arrive l'argent ?** Soit sur le compte CamPay de chaque commerçant, soit sur celui de MyBoutiQ, qui reverse. Les adresses de l'API sont à revérifier à l'ouverture du compte.
+
 ## Reste à faire (décisions du patron d'abord)
 
 1. `index.ts` : l'authentification (compte du patron ou PIN), le quota par boutique, une table de conversations (RLS fermée, accès seulement par RPC, puis `revoke … from anon, authenticated`).

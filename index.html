@@ -32182,9 +32182,11 @@ function agtRendreCommandes(){
     var lignes=(Array.isArray(d.lignes)?d.lignes:[]).slice(0,20);
     return '<div class="agc-c"><div class="agc-t">🛍️ '+(qui||(fr?'Client WhatsApp':'WhatsApp customer'))+' <b style="float:right">'+fmt(Number(d.total)||0)+'</b></div>'
       +(d.confirmee?'<div class="agc-s" style="color:#15803D;font-weight:800">✅ '+(fr?'Confirmée au client par WhatsApp':'Confirmed to the customer on WhatsApp')+'</div>':'')
+      +(d.paye&&Number(d.paye.montant)>0?'<div class="agc-s" style="color:#15803D;font-weight:900">💰 '+(fr?'Payé ':'Paid ')+fmt(Number(d.paye.montant)||0)+(d.paye.operateur?' ('+escH(String(d.paye.operateur).slice(0,20))+')':'')+(fr?' — confirmé par l\'opérateur':' — confirmed by the operator')+'</div>':'')
+      +(d.credit?'<div class="agc-s" style="color:#B45309;font-weight:800">🧾 '+(fr?'Vente à crédit préparée par toi sur WhatsApp':'Credit sale you prepared on WhatsApp')+(d.credit.echeance&&/^\d{4}-\d{2}-\d{2}$/.test(String(d.credit.echeance))?(fr?' · à payer avant le ':' · due ')+escH(String(d.credit.echeance).split('-').reverse().join('/')):'')+'</div>':'')
       +'<div class="agc-s">'+lignes.map(_agtLigneTxt).join('<br>')+'</div>'
       +(d.livraison?'<div class="agc-s">📍 '+escH(String(d.livraison))+'</div>':'')
-      +'<div class="agc-b"><button class="bnxt" onclick="agtPreparer(\''+id+'\')">✅ '+(fr?'Préparer la livraison':'Prepare delivery')+'</button>'
+      +'<div class="agc-b">'+(d.credit?'<button class="bnxt" onclick="agtPreparerCredit(\''+id+'\')">🧾 '+(fr?'Enregistrer la vente à crédit':'Record the credit sale')+'</button>':'<button class="bnxt" onclick="agtPreparer(\''+id+'\')">✅ '+(fr?'Préparer la livraison':'Prepare delivery')+'</button>')
       +'<button class="eg-btn2" onclick="agtTraiter(\''+id+'\',\'refusee\')">✕ '+(fr?'Refuser':'Decline')+'</button></div></div>';
   }).join('');
 }
@@ -32201,8 +32203,54 @@ function agtRepondreClient(id){
 // La commande → le panier (au prix négocié) → la feuille « À livrer » remplie.
 function agtPreparer(id){
   var fr=(lang==='fr'),p=_agtProps.find(function(x){return x.id===id;});if(!p)return;
-  var d=p.data||{},manque=[];
+  var d=p.data||{};
   if(!panierVide()){showToast('🛒 '+(fr?'Termine ou mets de côté le panier en cours d\'abord':'Finish or put aside the current basket first'));return;}
+  if(!_agtRemplirPanier(d))return;
+  closeSheet('ov-agt-cmds');
+  ouvrirLivraisonNouvelle();
+  var nm=document.getElementById('liv-nm'),tel=document.getElementById('liv-tel'),adr=document.getElementById('liv-adr');
+  if(nm&&!nm.value)nm.value=String(d.nom||d.nomWhatsApp||'').slice(0,40);
+  if(tel&&!tel.value)tel.value=String(d.tel||'').replace(/[^\d+ ]/g,'').slice(0,20);
+  if(adr&&!adr.value)adr.value=String(d.livraison||'').slice(0,160);
+  _agtPropEnCours=id;
+  var ok=document.getElementById('liv-ok');if(ok)ok.setAttribute('onclick','agtValiderLivraison()');
+}
+// ⭐ 25.01 — LA VENTE À CRÉDIT PRÉPARÉE SUR WHATSAPP (« Mama Ngo a pris 3
+// pagnes à crédit, avant vendredi »). Une vente passe par la VRAIE caisse :
+// le panier se remplit, le client et le crédit sont choisis, et le patron
+// n'a qu'à toucher Encaisser — reçu, stock, dette, rapports comme au comptoir.
+var _agtCredit=null;
+function agtPreparerCredit(id){
+  var fr=(lang==='fr'),p=_agtProps.find(function(x){return x.id===id;});if(!p)return;
+  var d=p.data||{},cr=d.credit||{};
+  var c=(DB.clients||[]).find(function(x){return x&&String(x.id)===String(cr.clientId);});
+  if(!c){showToast('👤 '+(fr?'Ce client n\'existe plus dans la caisse':'This customer is no longer in the till'));return;}
+  if(!panierVide()){showToast('🛒 '+(fr?'Termine ou mets de côté le panier en cours d\'abord':'Finish or put aside the current basket first'));return;}
+  if(!_agtRemplirPanier(d))return;
+  closeSheet('ov-agt-cmds');
+  clientVente=c;
+  procederPmt();selPmntVente('credit');
+  var av=document.getElementById('cred-avance');if(av){av.value=0;try{calcCreditVente();}catch(e){}}
+  _agtCredit={id:id,n:(DB.ventes||[]).length,clientId:c.id,echeance:/^\d{4}-\d{2}-\d{2}$/.test(String(cr.echeance||''))?String(cr.echeance):null,ts:Date.now()};
+  showToast('🧾 '+(fr?'Vérifie, puis touche Encaisser':'Check, then tap Charge'));
+}
+// La vente encaissée : la commande est marquée faite, l'échéance va sur la
+// fiche du client (là où Clients la montre déjà).
+setInterval(function(){
+  try{
+    var w=_agtCredit;if(!w)return;
+    if(Date.now()-w.ts>15*60e3){_agtCredit=null;return;}
+    var L=DB.ventes||[];if(L.length<=w.n)return;
+    var v=L[L.length-1];if(!v||!v.paiement||v.paiement.mode!=='credit'||String(v.clientId)!==String(w.clientId))return;
+    _agtCredit=null;
+    if(w.echeance){var c=(DB.clients||[]).find(function(x){return x&&String(x.id)===String(w.clientId);});if(c){c.date=w.echeance;c.maj=Date.now();save();}}
+    agtTraiter(w.id,'appliquee');
+  }catch(e){}
+},1000);
+// Les lignes d'une commande WhatsApp → le panier, au prix accordé. Rend false
+// (et vide le panier) si un article manque.
+function _agtRemplirPanier(d){
+  var fr=(lang==='fr'),manque=[];
   (Array.isArray(d.lignes)?d.lignes:[]).slice(0,20).forEach(function(l){
     var a=(DB.articles||[]).find(function(x){return String(x.id)===String(l.id);});
     var v=(a&&l.vid!=null)?(a.vr||[]).find(function(x){return String(x.id)===String(l.vid);}):null;
@@ -32235,16 +32283,9 @@ function agtPreparer(id){
   if(manque.length){
     try{viderPanier();}catch(e){}
     showToast('⚠️ '+(fr?('Pas possible : '+manque.slice(0,3).join(', ')+' (article absent ou plus assez de stock)'):('Not possible: '+manque.slice(0,3).join(', '))));
-    return;
+    return false;
   }
-  closeSheet('ov-agt-cmds');
-  ouvrirLivraisonNouvelle();
-  var nm=document.getElementById('liv-nm'),tel=document.getElementById('liv-tel'),adr=document.getElementById('liv-adr');
-  if(nm&&!nm.value)nm.value=String(d.nom||d.nomWhatsApp||'').slice(0,40);
-  if(tel&&!tel.value)tel.value=String(d.tel||'').replace(/[^\d+ ]/g,'').slice(0,20);
-  if(adr&&!adr.value)adr.value=String(d.livraison||'').slice(0,160);
-  _agtPropEnCours=id;
-  var ok=document.getElementById('liv-ok');if(ok)ok.setAttribute('onclick','agtValiderLivraison()');
+  return true;
 }
 async function agtValiderLivraison(){
   var c=await validerLivraison();
@@ -32293,7 +32334,7 @@ function _agtBilanHtml(){
 var AGT_PAIEMENTS=[['especes','💵','Espèces','Cash'],['orange','🟠','Orange Money','Orange Money'],['mtn','🟡','MTN MoMo','MTN MoMo'],['moov','🔵','Moov Money','Moov Money'],['livraison','🛵','À la livraison','On delivery']];
 // Ce que chaque mission coûte en réponses de recharge (cerveau.js, COUT).
 var AGT_MISSIONS=[['repondre','💬','Répondre aux clients','Answer customers','1',true],['commandes','🛒','Prendre les commandes','Take orders','1',true],['bilan','📊','Le bilan du soir','Evening report','0',true],
-  ['rdv','📅','Rendez-vous','Appointments','1',false],['relances','🔁','Relancer les clients','Follow-ups','1',false],['promos','📣','Promos','Promotions','5',false]];
+  ['rdv','📅','Rendez-vous','Appointments','1',false],['relances','🔁','Relancer les clients','Follow-ups','1',true],['promos','📣','Promos','Promotions','5',false]];
 // 24.97 — LE MÉTIER : une pharmacie, un restaurant ou un salon ne se vendent
 // pas comme une boutique de mode (cerveau.js, profilDe / PROFILS).
 var AGT_METIERS=[['boutique','🛒','Alimentation, ménage','Grocery'],['boissons','🍺','Boissons, dépôt, bar','Drinks, bar'],['mode','👗','Mode, chaussures','Fashion'],['beaute','💄','Beauté','Beauty'],
@@ -32441,7 +32482,7 @@ try{setInterval(function(){try{if(document.visibilityState!=='hidden')agtAppliqu
   window.addEventListener('online',function(){try{agtAppliquerOps(true);}catch(e){}});}catch(e){}
 
 // ⭐ 25.00 — LE JOURNAL DE MYVENDEUR : ce qu'il a accordé, refusé, passé.
-var AGT_JRN_ICONES={remise:'🏷️',contre:'🤝',refus:'⛔',commande:'🛍️',main:'🙋',op:'📲'};
+var AGT_JRN_ICONES={remise:'🏷️',contre:'🤝',refus:'⛔',commande:'🛍️',main:'🙋',op:'📲',alerte:'⚠️'};
 async function ouvrirJournalVendeur(){
   var fr=(lang==='fr'),z=document.getElementById('agj-liste');if(!z)return;
   z.innerHTML='<div style="padding:18px;text-align:center;color:var(--M)">…</div>';

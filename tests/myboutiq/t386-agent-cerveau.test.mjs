@@ -22,8 +22,8 @@ const J = (x) => JSON.stringify(x);
 const res = (b) => { try { return JSON.parse(b.content); } catch { return b.content; } };
 
 // ── 1. Les outils : stricts, schémas fermés, aucun numéro pour la dette ──
-t(OUTILS.length === 8 && OUTILS.every(o => o.strict === true && o.input_schema.additionalProperties === false
-  && J(o.input_schema.required.slice().sort()) === J(Object.keys(o.input_schema.properties).sort())), 'huit outils stricts (07/12 : + montrer_photo, suivre_commande), schémas fermés, tous les champs requis');
+t(OUTILS.length === 11 && OUTILS.every(o => o.strict === true && o.input_schema.additionalProperties === false
+  && J(o.input_schema.required.slice().sort()) === J(Object.keys(o.input_schema.properties).sort())), 'onze outils stricts (07/12 : + montrer_photo, suivre_commande ; 25.01 : + derniere_commande, noter_preference, lien_paiement), schémas fermés, tous les champs requis');
 t(J(OUTILS.find(o => o.name === 'voir_credit_client').input_schema.properties) === '{}', '⚠️ voir_credit_client ne prend AUCUN numéro : personne ne lit la dette d\'un autre');
 t(!/minimum|maximum|multipleOf/.test(J(OUTILS)), 'pas de bornes numériques dans les schémas (refusées en strict) : bornes vérifiées dans le code');
 
@@ -218,7 +218,8 @@ t(err === 'image-format', 'apprendreOffres : seulement JPEG/PNG/WebP/GIF');
   t(rI.unites === 4, 'recharge : 1 réponse + 3 images = 4 (' + rI.unites + ')');
   // La capture de paiement : aucun outil ne peut dire « payé ».
   t(/n'est JAMAIS une preuve de paiement/.test(CONSIGNE) && OUTILS.find(o => o.name === 'passer_la_main').input_schema.properties.raison.enum.includes('paiement_a_verifier')
-    && J(OUTILS.map(o => o.name)) === '["chercher_article","voir_stock","negocier","creer_commande","voir_credit_client","passer_la_main","montrer_photo","suivre_commande"]',
+    && J(OUTILS.map(o => o.name)) === '["chercher_article","voir_stock","negocier","creer_commande","voir_credit_client","passer_la_main","montrer_photo","suivre_commande","derniere_commande","noter_preference","lien_paiement"]'
+    && !OUTILS.some(o => /paye|payer|marquer|confirmer/.test(o.name)),   // lien_paiement ENVOIE un lien ; seul l'opérateur dit « payé » (webhook signé)
     '⚠️ capture de paiement : la consigne l\'interdit, la raison « paiement_a_verifier » existe, et AUCUN outil ne peut marquer une commande payée');
 }
 

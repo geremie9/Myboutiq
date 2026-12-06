@@ -69,7 +69,7 @@ t(!o.ok && /existe déjà/.test(o.contenu), 'un article qui existe déjà : refu
 o = preparerOperation('confirmer_commande', { client: null }, { db, commandes: [{ id: 'a', data: { nom: 'Awa', total: 8000, tel: '237677111111', lignes: [] } }, { id: 'b', data: { nom: 'Bertin', total: 2500, tel: '237699222222', lignes: [] } }] });
 t(!o.ok && /Plusieurs commandes en attente/.test(o.contenu), 'deux commandes en attente et pas de nom : il demande laquelle');
 t(executerToutes('preparer_depense', {}, { boutiques: [] }).ok === false, 'sur « toutes mes boutiques » : aucune écriture, il demande UNE boutique');
-t(OUTILS_PATRON.filter(x => /^preparer_|confirmer_commande|annuler_operation/.test(x.name)).length === 7 && !OUTILS_PATRON.some(x => /suppr|effac|clotur|mot_de_passe|code_wa/.test(x.name)), '7 outils d\'écriture ; rien pour supprimer, effacer, clôturer ou changer un code');
+t(OUTILS_PATRON.filter(x => /^preparer_|confirmer_commande|annuler_operation/.test(x.name)).length === 8 && !OUTILS_PATRON.some(x => /suppr|effac|clotur|mot_de_passe|code_wa/.test(x.name)), '8 outils d\'écriture (25.01 : + vente à crédit) ; rien pour supprimer, effacer, clôturer ou changer un code');
 t(codeWaValide('1234') && codeWaValide('000000') && codeWaValide('48291', '48291') && codeWaValide('12a4') && codeWaValide('482917', '123456') === null, 'code WhatsApp : 4 à 6 chiffres, ni 1234 ni 0000, différent du code de la caisse');
 t(await hacherCodeWa('4829', 'sel1') === await hacherCodeWa('4829', 'sel1') && await hacherCodeWa('4829', 'sel1') !== await hacherCodeWa('4829', 'sel2'), 'le code est haché avec un sel par boutique');
 

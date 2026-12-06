@@ -75,6 +75,8 @@ export const OUTILS_PATRON = [
   { name: 'preparer_remboursement', strict: true, description: 'Prépare le remboursement d\'une dette par un client (« Awa a payé 5 000 »).', input_schema: objet({ client: { type: 'string' }, montant: { type: 'integer' }, mode: { type: 'string', enum: ['especes', 'orange', 'mtn', 'moov'] } }) },
   { name: 'preparer_prix', strict: true, description: 'Prépare un nouveau prix de vente pour un article (ou une sorte).', input_schema: objet({ article: { type: 'string' }, sorte: NUL({ type: 'string' }), nouveau_prix: { type: 'integer' } }) },
   { name: 'preparer_article', strict: true, description: 'Prépare la création d\'un nouvel article.', input_schema: objet({ nom: { type: 'string' }, prix: { type: 'integer' }, prix_achat: NUL({ type: 'integer' }), stock: NUL({ type: 'number' }) }) },
+  // 25.01 — la vente à crédit (« Mama Ngo a pris 3 pagnes à crédit, avant vendredi »).
+  { name: 'preparer_vente_credit', strict: true, description: 'Prépare une vente à crédit pour un client de la boutique : les articles, et la date à laquelle il doit payer s\'il la dit.', input_schema: objet({ client: { type: 'string' }, articles: { type: 'array', items: objet({ article: { type: 'string' }, sorte: NUL({ type: 'string' }), quantite: { type: 'number' } }) }, echeance: NUL({ type: 'string', description: 'La date de paiement promise, au format AAAA-MM-JJ, si le patron la dit.' }) }) },
   { name: 'confirmer_commande', strict: true, description: 'Prépare la confirmation d\'une commande WhatsApp en attente : le client reçoit « ta commande est confirmée ».', input_schema: objet({ client: NUL({ type: 'string', description: 'Nom ou numéro du client ; null s\'il n\'y a qu\'une commande en attente.' }) }) },
   { name: 'annuler_operation', strict: true, description: 'Annule l\'opération préparée et pas encore confirmée, ou la dernière opération envoyée si la caisse ne l\'a pas encore appliquée.', input_schema: objet({}) },
   { name: 'rappel_dette', strict: true, description: 'Prépare un rappel poli pour un client qui doit de l\'argent : le montant exact de la caisse et un lien qui ouvre WhatsApp avec le message prêt. Le patron n\'a qu\'à appuyer sur Envoyer.', input_schema: objet({ nom: { type: 'string' } }) },
@@ -107,7 +109,7 @@ export function texteRappel(nomClient, montant, boutique, en) {
 //  réunir. Chaque opération a un identifiant : appliquée deux fois (deux
 //  téléphones), elle ne compte qu'une fois.
 // ═══════════════════════════════════════════════════════════════════
-export const ECRITURES = ['preparer_arrivage', 'preparer_depense', 'preparer_remboursement', 'preparer_prix', 'preparer_article', 'confirmer_commande', 'annuler_operation'];
+export const ECRITURES = ['preparer_arrivage', 'preparer_depense', 'preparer_remboursement', 'preparer_prix', 'preparer_article', 'preparer_vente_credit', 'confirmer_commande', 'annuler_operation'];
 const OP_DUREE = 10 * 60e3;   // un récapitulatif non confirmé expire après 10 min
 export const opExpiree = (op, maintenant = Date.now()) => !op || !(maintenant - Number(op.ts || 0) < OP_DUREE);
 function trouverArticle(v, nom, sorte) {
@@ -177,6 +179,28 @@ export function preparerOperation(nom, e, { db, commandes = [], maintenant = Dat
     if ((Array.isArray(db.articles) ? db.articles : []).some(a => a && !a.supprime && sansAccent(a.nm) === sansAccent(n))) return { ok: false, contenu: '« ' + n + ' » existe déjà : change son prix ou fais un arrivage.' };
     return fin('article', { nm: n, px, pa: pa > 0 ? pa : 0, stk: st > 0 ? st : 0 },
       '🆕 Nouvel article : ' + n + '\nPrix : ' + F(px) + (pa > 0 ? ' · achat ' + F(pa) : '') + (st > 0 ? '\nStock de départ : ' + st : ''));
+  }
+  if (nom === 'preparer_vente_credit') {
+    // Une VENTE : elle passera par la vraie caisse (encaisser), pas par le
+    // serveur. Elle arrive dans « Commandes WhatsApp » panier rempli, client et
+    // crédit déjà choisis ; un appui sur Encaisser et c'est fait (index.html,
+    // agtPreparerCredit) — reçu, stock, dette et rapports comme au comptoir.
+    const k = sansAccent(e.client), cl = (Array.isArray(db.clients) ? db.clients : []).filter(c => c && k && sansAccent(c.nm).includes(k));
+    if (!cl.length) return { ok: false, contenu: 'Aucun client nommé « ' + propre(e.client, 40) + ' » : crée-le d\'abord dans l\'app (Clients), avec son numéro.' };
+    if (cl.length > 1) return { ok: false, contenu: 'Plusieurs clients : ' + cl.slice(0, 5).map(c => propre(c.nm, 30)).join(', ') + '. Lequel ?' };
+    const lignes = [];
+    for (const x of (Array.isArray(e.articles) ? e.articles : []).slice(0, 15)) {
+      const t = trouverArticle(v, x && x.article, x && x.sorte); if (t.err) return { ok: false, contenu: t.err };
+      const q = Math.round((Number(x.quantite) || 0) * 100) / 100, src = t.s || t.a;
+      if (!(t.a.um ? q > 0 && q <= 500 : Number.isInteger(q) && q >= 1 && q <= 500)) return { ok: false, contenu: 'Quantité impossible pour ' + nomAS(t) + '.' };
+      if (src.stk != null && q > src.stk) return { ok: false, contenu: 'Pas assez de stock pour ' + nomAS(t) + ' : ' + Math.max(0, src.stk) + ' en stock.' };
+      lignes.push({ id: t.a.id, vid: t.s ? t.s.id : null, nm: nomAS(t), qte: q, px: src.px, pxAffiche: src.px, ...(t.a.um ? { um: t.a.um } : {}) });
+    }
+    if (!lignes.length) return { ok: false, contenu: 'Quels articles ?' };
+    const total = Math.round(lignes.reduce((a, l) => a + l.qte * l.px, 0)), c = cl[0];
+    const ech = /^\d{4}-\d{2}-\d{2}$/.test(String(e.echeance || '')) ? String(e.echeance) : null;
+    return fin('vente_credit', { clientId: c.id, nom: propre(c.nm, 40), lignes, total, echeance: ech },
+      '🧾 Vente à crédit pour ' + propre(c.nm, 40) + '\n' + lignes.map(l => l.qte + ' × ' + l.nm + ' : ' + F(l.qte * l.px)).join('\n') + '\nTotal : ' + F(total) + '\nDette : ' + F(Math.max(0, Number(c.credit) || 0)) + ' → ' + F(Math.max(0, Number(c.credit) || 0) + total) + (ech ? '\nÀ payer avant le ' + ech.split('-').reverse().join('/') : ''));
   }
   if (nom === 'confirmer_commande') {
     const L = (Array.isArray(commandes) ? commandes : []).filter(p => p && p.data && !p.data.confirmee);
