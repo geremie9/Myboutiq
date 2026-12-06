@@ -52,8 +52,10 @@ const f0 = await p.evaluate(() => ({ ouvert: document.getElementById('ov-agt-reg
   mis: [...document.querySelectorAll('#agr-mis button')].map(x => x.textContent.split(/\d| gratuit| bientôt/)[0].trim() + (x.classList.contains('on') ? '*' : '') + (x.disabled ? '!' : '')) }));
 t(f0.ouvert && f0.remise.join('|') === 'Pas de remise|5 %|10 %*|15 %|20 %', 'la feuille s\'ouvre ; remise 10 % par défaut (comme le serveur) : ' + f0.remise.join(' '));
 t(/→ jamais moins de/.test(f0.ex) && /\d/.test(f0.ex), 'la remise se montre sur un VRAI article de la boutique : « ' + f0.ex + ' »');
-t(f0.mis[0].endsWith('*!') && f0.mis[1].endsWith('*') && f0.mis[2].endsWith('*') && f0.mis.slice(3).every(m => m.endsWith('!')),
-  'missions : répondre (toujours), commandes et bilan cochés ; rendez-vous, relances, promos « bientôt » ' + f0.mis.join(' '));
+// 25.01 : la relance du jour est ouverte (cochable, pas cochée) ; rendez-vous et promos restent « bientôt ».
+const relance = f0.mis.find(m => /Relancer/.test(m)) || '';
+t(f0.mis[0].endsWith('*!') && f0.mis[1].endsWith('*') && f0.mis[2].endsWith('*') && !/[*!]$/.test(relance) && f0.mis.slice(3).filter(m => m !== relance).every(m => m.endsWith('!')),
+  'missions : répondre (toujours), commandes et bilan cochés ; relances ouvertes mais pas cochées ; rendez-vous, promos « bientôt » ' + f0.mis.join(' '));
 // Le patron règle : 20 %, livraison dictée/tapée (piégée), Orange + à la livraison, plus de commandes.
 await p.evaluate(() => {
   document.querySelectorAll('#agr-remise button')[4].click();
