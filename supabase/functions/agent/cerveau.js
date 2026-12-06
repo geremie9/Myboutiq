@@ -396,7 +396,8 @@ export function recu(c, nomBoutique, code) {
 const MSG_MAIN = 'Merci, je préviens le commerçant : il te répond lui-même très vite.';
 // images : [{ type: 'image/jpeg', base64 }] (photo d'article, capture, liste écrite…)
 // credit : réponses qui restent sur la recharge (null = pas de compteur).
-export async function repondre({ client, db, conv, tel, texte, images = [], credit = null, consignes = [], delai = 20000 }) {
+// rapideSeulement : Haiku même pour marchander (le lien public : le coût d'abord).
+export async function repondre({ client, db, conv, tel, texte, images = [], credit = null, consignes = [], delai = 20000, rapideSeulement = false }) {
   conv.messages = Array.isArray(conv.messages) ? conv.messages : [];
   const actions = [], usage = { entree: 0, sortie: 0, cache_lu: 0, cache_ecrit: 0, appels: 0 };
   const dit = propre(texte, 1500);
@@ -412,7 +413,7 @@ export async function repondre({ client, db, conv, tel, texte, images = [], cred
     actions.push({ type: 'main', raison: 'recharge', resume: 'Recharge épuisée : « ' + dit.slice(0, 120) + ' »' });
     return { texte: MSG_MAIN, recus: [], actions, modele: null, usage, arret: 'recharge', unites: 0 };
   }
-  const modele = choisirModele(conv, dit);
+  const modele = rapideSeulement ? MODELE_RAPIDE : choisirModele(conv, dit);
   conv.modele = modele;
   // Avec des images : les images d'abord, puis le texte (même vide).
   conv.messages.push({ role: 'user', content: imgs.length ? [...imgs, { type: 'text', text: dit || '(image envoyée sans texte)' }] : (dit || '…') });

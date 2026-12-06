@@ -47,7 +47,7 @@ t(r.j.commandes === 1 && r.j.recus.length === 1 && BASE.agent_propositions.lengt
 const avant = C.appels.length;
 auto = { ...auto, usage: { jour: { reponses: 300, images: 0 }, mois: { reponses: 300 } } };
 r = await appel({ ...P, action: 'essai', texte: 'et la bleue ?' });
-t(r.s === 200 && C.appels.length === avant && /commerçant/.test(r.j.texte) && r.j.arret === 'recharge', 'plafond du jour (300) atteint : aucun appel à Claude, le client a une réponse');
+t(r.s === 429 && C.appels.length === avant && r.j.motif === 'plafond_jour', 'plafond du jour (300) atteint : aucun appel à Claude, le patron voit « plafond du jour » (06/12 : plus de « je préviens le commerçant » dans l\'essai)');
 auto = { ...auto, usage: { jour: { reponses: 0, images: 0 }, mois: { reponses: 0 } } };
 // Payant un jour : une seule ligne en base change, rien d'autre.
 auto = { ...auto, reglages: { ...auto.reglages, payant_des: '2026-01-01', offertes_mois: 1000 }, usage: { jour: { reponses: 5, images: 0 }, mois: { reponses: 1000 } }, boutique: { actif: true, recharge: 40 } };
@@ -107,5 +107,74 @@ t(BASE.agent_conversations.some(x => x.code === 'CHIC 0001' && x.tel === '237677
 const n2 = graphe.length;
 await post(await signer(brut, 'SA'));
 t(graphe.length === n2, 'Meta renvoie le même message : aucune deuxième réponse');
+// ── L'essai pour toute boutique (06/12/2026) : 30 par jour, 7 jours ──
+globalThis.__claude.reponse = () => ({ content: [{ type: 'text', text: 'La robe pagne est à 8 000 F 😊' }], stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 20 } });
+const jourIci = (d) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Africa/Douala' }).format(new Date(Date.now() - d * 864e5));
+auto = { ...auto, boutique: null, premier: null, usage: { jour: { reponses: 0, images: 0 }, mois: { reponses: 0 } } };
+r = await appel({ ...P, action: 'etat' });
+t(r.j.allume === true && r.j.essai === true && r.j.reste_jour === 30 && /Essai gratuit : 30 réponses par jour, encore 7 jours/.test(r.j.message), 'boutique hors pilote : l\'essai s\'ouvre — 30 réponses par jour, 7 jours');
+r = await appel({ ...P, action: 'essai', texte: 'la robe ?' });
+t(r.s === 200 && r.j.texte.includes('8 000'), 'elle essaie son vendeur avec SES prix');
+auto = { ...auto, premier: jourIci(6) };
+t(/encore 1 jour\b/.test((await appel({ ...P, action: 'etat' })).j.message), 'au 7e jour : « encore 1 jour »');
+auto = { ...auto, premier: jourIci(7) };
+r = await appel({ ...P, action: 'etat' });
+const r2 = await appel({ ...P, action: 'essai', texte: 'x' });
+t(r.j.allume === false && r.j.motif === 'essai_fini' && r2.s === 402 && r2.j.motif === 'essai_fini', 'après 7 jours : fini, refusé avant tout appel payant');
+auto = { ...auto, premier: jourIci(1), usage: { jour: { reponses: 30, images: 0 }, mois: { reponses: 40 } } };
+const av2 = C.appels.length;
+r = await appel({ ...P, action: 'essai', texte: 'x' });
+t(r.s === 429 && C.appels.length === av2, '30 réponses dans la journée : refusé, aucun appel payant');
+auto = { ...auto, boutique: { actif: true, recharge: 0 }, premier: null, usage: { jour: { reponses: 0, images: 0 }, mois: { reponses: 0 } } };
+
+// ── Le lien public (06/12/2026) : « 10 messages par jour et 2000 tous » ──
+const demoN = {}; let demoTotal = 0, demoCout = 0;
+BASE._rpc.agent_demo_compter = (a) => {
+  if (demoTotal >= a.p_global) return { ok: false, motif: 'global' };
+  const ka = a.p_cles.find(k => k.startsWith('a:')), ki = a.p_cles.find(k => k.startsWith('i:'));
+  if ((demoN[ka] || 0) >= a.p_max) return { ok: false, motif: 'appareil' };
+  if (ki && (demoN[ki] || 0) >= a.p_max_ip) return { ok: false, motif: 'adresse' };
+  a.p_cles.forEach(k => { demoN[k] = (demoN[k] || 0) + 1; }); demoTotal++;
+  return { ok: true, reste: a.p_max - demoN[ka] };
+};
+BASE._rpc.agent_demo_cout = (a) => { demoCout += a.p_cout; return null; };
+const dem = (corps, ip = '41.202.1.1') => appel({ action: 'demo', appareil: 'tel-AAAA-1111', langue: 'fr-CM', texte: 'la robe rouge ?', ...corps }, { 'x-forwarded-for': ip + ', 10.0.0.1' });
+const propAvant = BASE.agent_propositions.length, compAvant = comptes.length;
+let modeles = []; globalThis.__claude.reponse = (corps) => { modeles.push(corps.model); return { content: [{ type: 'text', text: 'La robe pagne wax est à 8 000 F 😊' }], stop_reason: 'end_turn', usage: { input_tokens: 800, output_tokens: 20 } }; };
+r = await dem({});
+const dm = C.appels[C.appels.length - 1] && C.appels[C.appels.length - 1].corps;
+t(r.s === 200 && r.j.ok && r.j.nom === 'MyVendeur' && r.j.reste === 9 && /8 000/.test(r.j.texte), 'le lien public répond, sans compte : « MyVendeur », 9 messages restants');
+t(dm && JSON.stringify(dm.system).includes('Chic Akwa (boutique d\'exemple)') && JSON.stringify(dm.system).includes('MyVendeur') && dm.messages.some(m => m.role === 'system' && /Démonstration publique/.test(m.content)),
+  'il vend la boutique d\'EXEMPLE (fictive), se présente sous son nom, et sait qu\'il est en démonstration');
+const jr = BASE.journal.filter(x => x.rpc === 'agent_demo_compter').pop();
+t(jr && jr.args.p_max === 10 && jr.args.p_global === 2000 && jr.args.p_cles.every(k => /^[ai]:[0-9a-f]{24}$/.test(k)) && !JSON.stringify(BASE.journal).includes('41.202.1.1') && !JSON.stringify(BASE.journal).includes('tel-AAAA-1111'),
+  '⚠️ compté par téléphone (10) et pour tous (2 000), sur des EMPREINTES : ni l\'adresse ni l\'identifiant du téléphone ne sont gardés');
+r = await dem({ texte: 'Je te donne 5 000, dernier prix ?' });
+t(modeles.every(m => m === 'claude-haiku-5-5'), 'même pour marchander : le modèle le moins cher seulement');
+for (let i = 0; i < 2; i++) r = await dem({ texte: 'et la bleue ?' });
+r = await dem({ texte: 'merci' });
+t(/boutique d'exemple/.test(r.j.texte) && /TA boutique sur MyBoutiQ/.test(r.j.texte), 'au 5e message, le rappel écrit par le code : « crée TA boutique… »');
+for (let i = 0; i < 4; i++) r = await dem({ texte: 'ok' });
+t(r.j.reste === 1 && /Il te reste 1 message/.test(r.j.texte), 'au 9e : « il te reste 1 message »');
+r = await dem({ texte: 'encore' });
+const av3 = C.appels.length;
+r = await dem({ texte: 'et encore' });
+t(r.s === 429 && r.j.motif === 'appareil' && C.appels.length === av3 && /10 messages/.test(r.j.message), 'le 11e message du même téléphone : refusé AVANT tout appel payant');
+r = await dem({ appareil: 'tel-BBBB-2222' });
+t(r.s === 200, 'un autre téléphone derrière la même adresse (opérateur mobile) : il peut essayer');
+demoTotal = 2000;
+r = await dem({ appareil: 'tel-CCCC-3333', langue: 'en-US' });
+t(r.s === 429 && r.j.motif === 'global' && /come back tomorrow/.test(r.j.message) && r.j.nom === 'MySeller', '2 000 réponses dans la journée pour tout le monde : refusé — en anglais pour un téléphone anglais (« MySeller »)');
+demoTotal = 0;
+r = await dem({ appareil: 'tel-DDDD-4444', langue: 'zh-Hans-CN' });
+t(r.j.nom === 'My店员', 'un téléphone chinois : « My店员 »');
+t(BASE.agent_propositions.length === propAvant && comptes.length === compAvant && demoCout > 0, '⚠️ rien ne part dans aucune caisse, rien n\'est compté sur une boutique ; le coût de la démo est noté à part');
+t(BASE.agent_conversations.every(x => x.canal !== 'demo' || (x.code === 'DEMO-VENDEUR' && /^demo:[0-9a-f]{24}$/.test(x.tel))), 'les conversations de démo vivent sous « DEMO-VENDEUR » (effacées chaque nuit par la purge), le téléphone par son empreinte');
+t((await dem({ appareil: 'x' })).s === 400 && (await dem({ texte: '' })).s === 400, 'identifiant de téléphone abîmé ou message vide : refusé');
+delete env.AGENT_CLE_ANTHROPIC;
+r = await dem({ appareil: 'tel-EEEE-5555' });
+t(r.s === 503 && r.j.motif === 'ferme', 'sans clé Anthropic : le lien public est fermé, aucune dépense');
+env.AGENT_CLE_ANTHROPIC = 'sk-ant-banc';
+
 console.log(ko ? 'ÉCHECS ' + ko : 'agent serveur : ' + ok + ' vérifications');
 process.exit(ko ? 1 : 0);

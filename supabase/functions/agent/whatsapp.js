@@ -23,6 +23,8 @@
 //  client pendant 2 h (puis reprend, si le patron ne répond plus).
 // ═══════════════════════════════════════════════════════════════════
 
+import { lireChoix, listeBoutiques } from './patron.js';
+
 export const SILENCE_PATRON_MS = 2 * 3600e3;
 const VUS_MAX = 60;                 // identifiants de messages gardés pour l'anti-doublon
 const fin9 = (s) => String(s || '').replace(/\D/g, '').slice(-9);
@@ -98,7 +100,8 @@ const MSG = {
 //  services = {
 //    numero(numeroId)              → { role: 'boutique'|'myboutiq', code, jeton } | null
 //    boutique(code)                → le DB de la boutique (data) | null
-//    boutiqueDuPatron(tel)         → { code, db } | null   (numéro du patron = cfg.tel)
+//    boutiquesDuPatron(tel)        → [{ code, nom, db }]   (numéro du patron = cfg.tel ; 06/12)
+//    boutiqueDuPatron(tel)         → { code, db } | null   (l'ancien, une seule)
 //    lireConv(code, tel, canal)    → conv | null
 //    ecrireConv(code, tel, canal, conv)
 //    politique(code)               → { ok, credit, motif } (recharge.js)
@@ -131,11 +134,19 @@ export async function traiter(ev, S) {
   if (ev.type !== 'message') return { fait: 'ignore' };
 
   const canal = n.role === 'myboutiq' ? 'patron' : 'client';
-  let code = n.code, db = null;
+  let code = n.code, db = null, liste = null;
   if (n.role === 'myboutiq') {
-    const b = await S.boutiqueDuPatron(ev.de);
-    if (!b) { await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, MSG.pasDeBoutique)); return { fait: 'pas-de-boutique' }; }
-    code = b.code; db = b.db;
+    // ⭐ 06/12/2026 — TOUTES ses boutiques, pas la plus récente. Rangées par
+    // nom (puis code) : « boutique 2 » doit toujours désigner la même, même
+    // si une autre a été modifiée entre-temps. La conversation vit sous la
+    // première (une seule conversation par patron, quel que soit son choix).
+    if (S.boutiquesDuPatron) liste = await S.boutiquesDuPatron(ev.de);
+    else { const b = await S.boutiqueDuPatron(ev.de); liste = b ? [{ code: b.code, nom: b.db && b.db.cfg && b.db.cfg.nom, db: b.db }] : []; }
+    liste = (Array.isArray(liste) ? liste : []).filter(b => b && b.code && b.db).slice(0, 10)
+      .map(b => ({ ...b, nom: court(b.nom || (b.db.cfg && b.db.cfg.nom) || b.code, 40) }))
+      .sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || (a.code < b.code ? -1 : 1));
+    if (!liste.length) { await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, MSG.pasDeBoutique)); return { fait: 'pas-de-boutique' }; }
+    code = liste[0].code; db = liste[0].db;
   } else {
     db = await S.boutique(code);
     if (!db) return { fait: 'boutique-absente' };
@@ -179,7 +190,34 @@ export async function traiter(ev, S) {
 
   // ── Le patron qui écrit au numéro de MyBoutiQ ──
   if (canal === 'patron') {
-    const r = await S.repondrePatron({ db, conv, tel: ev.de, texte });
+    let question = texte;
+    if (liste.length > 1) {
+      // Un chiffre, « boutique 2 … » ou « toutes … » : le choix, sans appel payant.
+      const c = lireChoix(texte, liste.length);
+      if (c) {
+        conv.choix = c.choix === 'toutes' ? 'toutes' : liste[c.choix].code;
+        const nomC = conv.choix === 'toutes' ? 'toutes tes boutiques' : liste[c.choix].nom;
+        conv.messages = Array.isArray(conv.messages) ? conv.messages : [];
+        conv.messages.push({ role: 'system', content: 'Le patron parle maintenant de : ' + nomC + '.' });
+        question = c.reste || conv.enAttente || '';
+        conv.enAttente = null;
+        if (!question) {
+          await S.ecrireConv(code, ev.de, canal, conv);
+          await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, '✅ ' + nomC + '. Pose ta question : ventes, caisse, stock, dettes…'));
+          return { fait: 'choix' };
+        }
+      }
+      // Pas encore de choix (ou la boutique choisie n'existe plus) : on demande,
+      // et on garde la question pour y répondre juste après.
+      if (!(conv.choix === 'toutes' || liste.some(b => b.code === conv.choix))) {
+        conv.enAttente = court(texte, 500) || null;
+        await S.ecrireConv(code, ev.de, canal, conv);
+        await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, listeBoutiques(liste)));
+        return { fait: 'quelle-boutique' };
+      }
+    }
+    const choisies = liste.length === 1 || conv.choix === 'toutes' ? liste : liste.filter(b => b.code === conv.choix);
+    const r = await S.repondrePatron({ db: choisies[0].db, boutiques: choisies, conv, tel: ev.de, texte: question });
     await S.ecrireConv(code, ev.de, canal, conv);
     if (r.usage && r.usage.appels) await S.compter(code, 1, 0, r.usage.appels, S.cout ? S.cout('claude-haiku-5-5', r.usage) : 0);
     if (r.texte) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, r.texte));
@@ -201,7 +239,7 @@ export async function traiter(ev, S) {
     // Le téléphone du patron sonne (Web Push) : une commande qui attend la
     // nuit dans un tiroir, c'est un client perdu. Une alerte ratée ne bloque
     // jamais la réponse au client.
-    if (S.alerter) { try { await S.alerter(code, alerte(p.type, p.data, db && db.cfg && db.cfg.lang)); } catch (_e) { /* push indisponible */ } }
+    if (S.alerter) { try { await S.alerter(code, alerte(p.type, p.data, db && db.cfg && db.cfg.lang, db && db.cfg && db.cfg.nom)); } catch (_e) { /* push indisponible */ } }
   }
   if (r.texte) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, r.texte));
   for (const x of r.recus || []) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, x));
@@ -215,24 +253,27 @@ export async function traiter(ev, S) {
 // relit notif_envois.
 const court = (s, n) => String(s == null ? '' : s).replace(/[<>"\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const enF = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' F';
-export function alerte(type, d, langue) {
+// nomBoutique (06/12/2026) : le patron qui a plusieurs boutiques sait tout de
+// suite laquelle sonne (« Chic Akwa — Awa : 2 articles »).
+export function alerte(type, d, langue, nomBoutique) {
   const en = langue === 'en';
   d = d || {};
+  const chez = court(nomBoutique, 30) ? court(nomBoutique, 30) + ' — ' : '';
   const qui = court(d.nom || d.nomWhatsApp, 30) || (en ? 'A customer' : 'Un client');
   if (type === 'commande') {
     const n = Array.isArray(d.lignes) ? d.lignes.reduce((k, l) => k + (Number(l && l.qte) || 0), 0) : 0;
     return {
       type: 'agt-commande', ref: court(d.id, 40) || null,
       titre: en ? '🛒 WhatsApp order · ' + enF(d.total) : '🛒 Commande WhatsApp · ' + enF(d.total),
-      message: en ? qui + ': ' + n + ' item' + (n > 1 ? 's' : '') + '. Open MyBoutiQ to prepare it.'
-                  : qui + ' : ' + n + ' article' + (n > 1 ? 's' : '') + '. Ouvre MyBoutiQ pour la préparer.',
+      message: chez + (en ? qui + ': ' + n + ' item' + (n > 1 ? 's' : '') + '. Open MyBoutiQ to prepare it.'
+                  : qui + ' : ' + n + ' article' + (n > 1 ? 's' : '') + '. Ouvre MyBoutiQ pour la préparer.'),
     };
   }
   const pourquoi = court(d.resume, 90);
   return {
     type: 'agt-main', ref: null,
     titre: en ? '🙋 ' + qui + ' wants to talk to you' : '🙋 ' + qui + ' veut te parler',
-    message: pourquoi || (en ? 'Answer in WhatsApp: MyVendeur waits.' : 'Réponds dans WhatsApp : MyVendeur attend.'),
+    message: chez + (pourquoi || (en ? 'Answer in WhatsApp: MySeller waits.' : 'Réponds dans WhatsApp : MyVendeur attend.')),
   };
 }
 

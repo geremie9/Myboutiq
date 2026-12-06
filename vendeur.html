@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Essaie le vendeur WhatsApp — MyBoutiQ</title>
+<meta name="description" content="Parle au vendeur WhatsApp de MyBoutiQ : il répond aux clients, marchande dans tes limites et prend les commandes. Essai gratuit, sans compte.">
+<meta name="theme-color" content="#075E54">
+<link rel="icon" href="/icon-192.png">
+<link rel="canonical" href="https://myboutiq.online/vendeur">
+<meta property="og:title" content="Essaie le vendeur WhatsApp de MyBoutiQ">
+<meta property="og:description" content="Il répond, marchande dans tes limites et prend les commandes, même la nuit.">
+<meta property="og:image" content="https://myboutiq.online/partage.jpg">
+<!--
+  ⭐ 06/12/2026 — LE LIEN PUBLIC. Le patron : « à travers juste un lien,
+  n'importe qui arrive à tester ; mais l'agent te prévient : pour des
+  réponses fluides, crée ta boutique sur MyBoutiQ avec tes données » — puis
+  « 10 messages par jour et 2000 tous, go ».
+  · La boutique est un EXEMPLE (supabase/functions/agent/demo.js) ; le
+    serveur compte 10 messages par téléphone et 2 000 pour tous, AVANT tout
+    appel payant, sur des empreintes (ni adresse ni identifiant gardés).
+  · Le nom du vendeur suit la langue du téléphone (MyVendeur, MySeller,
+    My店员…) — même tableau que demo.js (banc t401).
+  · ⚠️ Rien de ce qui revient du serveur ne passe par innerHTML : textContent.
+-->
+<style>
+:root{--vert:#075E54;--vert2:#128C7E;--clair:#DCF8C6;--fond:#ECE5DD;--txt:#111;--gris:#667781;--bouton:#00A884}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:var(--txt);display:flex;flex-direction:column}
+header{background:var(--vert);color:#fff;padding:10px 14px calc(10px) 14px;display:flex;align-items:center;gap:10px;padding-top:max(10px,env(safe-area-inset-top))}
+.av{width:40px;height:40px;border-radius:50%;background:#25D366;display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
+.tt{flex:1;min-width:0}.tt b{display:block;font-size:16px}.tt small{opacity:.85;font-size:12.5px}
+.cpt{font-size:12px;background:rgba(255,255,255,.18);border-radius:999px;padding:4px 9px;white-space:nowrap}
+#fil{flex:1;overflow-y:auto;padding:12px 10px 6px;display:flex;flex-direction:column;gap:6px}
+.b{max-width:84%;padding:7px 10px 8px;border-radius:9px;font-size:15px;line-height:1.38;white-space:pre-wrap;word-wrap:break-word;box-shadow:0 1px .5px rgba(0,0,0,.13)}
+.moi{align-self:flex-end;background:var(--clair)}
+.lui{align-self:flex-start;background:#fff}
+.recu{align-self:flex-start;background:#FFFBEB;border:1px dashed #F59E0B;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.info{align-self:center;background:#FFF3C4;color:#54656F;font-size:12.5px;text-align:center;max-width:92%;border-radius:8px;padding:6px 10px}
+.att{opacity:.55}
+#idees{display:flex;gap:7px;overflow-x:auto;padding:4px 10px 6px;scrollbar-width:none}
+#idees button{flex:none;border:1px solid #c9d3d6;background:#fff;color:var(--vert);border-radius:999px;padding:8px 12px;font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit}
+form{display:flex;gap:8px;padding:6px 10px max(10px,env(safe-area-inset-bottom));background:var(--fond)}
+#txt{flex:1;min-width:0;border:none;border-radius:22px;padding:12px 16px;font-size:16px;font-family:inherit;outline:none}
+#env{width:48px;height:48px;border-radius:50%;border:none;background:var(--bouton);color:#fff;font-size:20px;cursor:pointer;flex:none}
+#env:disabled{opacity:.5}
+#cta{display:block;margin:0 10px 8px;text-align:center;background:#fff;border:2px solid var(--bouton);color:var(--vert);font-weight:800;border-radius:12px;padding:11px;text-decoration:none;font-size:15px}
+@media(min-width:700px){body{max-width:560px;margin:0 auto;box-shadow:0 0 30px rgba(0,0,0,.12)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="av" aria-hidden="true">🤖</div>
+  <div class="tt"><b id="nom">MyVendeur</b><small id="sous">Chic Akwa · boutique d'exemple</small></div>
+  <span class="cpt" id="cpt" hidden></span>
+</header>
+<div id="fil" role="log" aria-live="polite"></div>
+<div id="idees"></div>
+<a id="cta" href="/index.html">🏪 Créer ma boutique — gratuit</a>
+<form id="f" autocomplete="off">
+  <input id="txt" maxlength="500" placeholder="Écris comme un client…" aria-label="Ton message">
+  <button id="env" type="submit" aria-label="Envoyer">➤</button>
+</form>
+<script>
+(function(){
+  'use strict';
+  var URL_AGENT='https://bbncilovxzkcvlxvoqtg.supabase.co/functions/v1/agent';
+  var CLE_PUBLIQUE='sb_publishable_ioKcc8BWl0W5jXm4sJM1DA_KEi2ySXQ';
+  // Le même tableau que supabase/functions/agent/demo.js (t401 le vérifie).
+  var NOMS={fr:'MyVendeur',en:'MySeller',es:'MyVendedor',pt:'MyVendedor',it:'MyVenditore',de:'MyVerkäufer',nl:'MyVerkoper',tr:'MySatıcı',ru:'MyПродавец',ar:'My بائع',zh:'My店员',ja:'My店員',ko:'My판매원',hi:'Myविक्रेता',sw:'MyMuuzaji',ha:'MyƊanKasuwa',ln:'MyMoteki',wo:'MyJaaykat',yo:'MyOníṣòwò',ig:'MyOnyeAhịa',am:'Myሻጭ'};
+  var langue=String((navigator.languages&&navigator.languages[0])||navigator.language||'fr');
+  var k=langue.toLowerCase().replace(/[^a-z]/g,' ').trim().split(' ')[0].slice(0,3);
+  var nom=NOMS[k]||NOMS[k.slice(0,2)]||NOMS.fr;
+  var FR=(k==='fr'||k==='wo'||k==='ln'||!k);
+  var T=FR?{
+    sous:'Chic Akwa · boutique d\'exemple',ph:'Écris comme un client…',cta:'🏪 Créer ma boutique — gratuit',
+    bonjour:'Bonjour 👋 Je suis '+nom+', le vendeur WhatsApp de MyBoutiQ. Ici, je vends pour une boutique d\'EXEMPLE (robes, pagnes, sacs, sandales, beauté). Fais comme un client : demande un prix, marchande, commande.',
+    info:'Essai gratuit : 10 messages par jour. Pour que je réponde avec TES articles et TES prix, crée ta boutique sur MyBoutiQ.',
+    idees:['C\'est combien la robe rouge ?','Tu livres à Bonamoussadi ?','Je te donne 6 000 pour la robe','Je veux 2 crèmes karité','Tu es un robot ?'],
+    reste:function(n){return n+(n>1?' messages':' message');},reseau:'📶 Pas de réseau : réessaie.',ferme:'Le vendeur se repose pour l\'instant : reviens bientôt.',erreur:'⚠️ Je n\'ai pas pu répondre. Réessaie.'
+  }:{
+    sous:'Chic Akwa · sample shop',ph:'Write like a customer…',cta:'🏪 Create my shop — free',
+    bonjour:'Hello 👋 I am '+nom+', the WhatsApp seller from MyBoutiQ. Here I sell for a SAMPLE shop (dresses, wax fabric, bags, sandals, beauty). Act like a customer: ask a price, bargain, order.',
+    info:'Free trial: 10 messages a day. To answer with YOUR items and YOUR prices, create your shop on MyBoutiQ.',
+    idees:['How much is the red dress?','Do you deliver to Bonamoussadi?','I give you 6000 for the dress','I want 2 shea butter creams','Are you a robot?'],
+    reste:function(n){return n+(n>1?' messages':' message');},reseau:'📶 No network: try again.',ferme:'The seller is resting for now: come back soon.',erreur:'⚠️ I could not answer. Try again.'
+  };
+  if(!FR)document.documentElement.lang='en';
+  var $=function(i){return document.getElementById(i);};
+  $('nom').textContent=nom; $('sous').textContent=T.sous; $('txt').placeholder=T.ph; $('cta').textContent=T.cta;
+  var fil=$('fil');
+  function bulle(cl,texte){var d=document.createElement('div');d.className='b '+cl;d.textContent=String(texte||'');fil.appendChild(d);fil.scrollTop=fil.scrollHeight;return d;}
+  function info(texte){var d=document.createElement('div');d.className='info';d.textContent=texte;fil.appendChild(d);fil.scrollTop=fil.scrollHeight;}
+  // L'identifiant du téléphone : tiré au hasard ici, jamais lié à une personne.
+  var id='';
+  try{id=localStorage.getItem('mb_demo_id')||'';}catch(e){}
+  if(!/^[A-Za-z0-9_-]{8,64}$/.test(id)){
+    var a=new Uint8Array(12);try{crypto.getRandomValues(a);}catch(e){for(var i=0;i<12;i++)a[i]=Math.floor(Math.random()*256);}
+    id='d'+Array.prototype.map.call(a,function(x){return ('0'+x.toString(16)).slice(-2);}).join('');
+    try{localStorage.setItem('mb_demo_id',id);}catch(e){}
+  }
+  bulle('lui',T.bonjour); info(T.info);
+  var idees=$('idees');
+  T.idees.forEach(function(q){var b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=function(){envoyer(q);};idees.appendChild(b);});
+  var occupe=false;
+  function compteur(n){var c=$('cpt');if(n==null||!(n>=0)){c.hidden=true;return;}c.hidden=false;c.textContent=T.reste(n);}
+  function envoyer(q){
+    q=String(q||'').trim().slice(0,500);
+    if(!q||occupe)return;
+    occupe=true;$('env').disabled=true;$('txt').value='';
+    bulle('moi',q);
+    var att=bulle('lui att','…');
+    var ctl=null,minut=null;
+    try{ctl=new AbortController();minut=setTimeout(function(){try{ctl.abort();}catch(e){}},45000);}catch(e){}
+    fetch(URL_AGENT,{method:'POST',headers:{'Content-Type':'application/json','apikey':CLE_PUBLIQUE},
+      body:JSON.stringify({action:'demo',appareil:id,langue:langue,texte:q}),signal:ctl?ctl.signal:undefined})
+    .then(function(r){return r.json().catch(function(){return {};}).then(function(j){return {s:r.status,j:j||{}};});})
+    .then(function(r){
+      att.remove();
+      if(r.s===200&&r.j.ok){
+        bulle('lui',r.j.texte||'…');
+        (Array.isArray(r.j.recus)?r.j.recus:[]).forEach(function(x){bulle('recu',x);});
+        compteur(Number(r.j.reste));
+      }else if(r.s===429){info(r.j.message||T.erreur);compteur(0);}
+      else if(r.j.motif==='ferme'){info(T.ferme);}
+      else info(T.erreur);
+    })
+    .catch(function(){att.remove();info(T.reseau);})
+    .then(function(){if(minut)clearTimeout(minut);occupe=false;$('env').disabled=false;});
+  }
+  $('f').addEventListener('submit',function(e){e.preventDefault();envoyer($('txt').value);});
+})();
+</script>
+</body>
+</html>
