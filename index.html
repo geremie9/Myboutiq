@@ -7457,6 +7457,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
   <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
     <div class="shhdr"><div class="shtit">⚙️ <span id="agr-tit">Régler mon vendeur</span></div><button class="bcl" onclick="closeSheet('ov-agt-regl')">✕</button></div>
     <div class="pstps" style="overflow-y:auto;max-height:80vh">
+      <div class="pig"><label class="pl" id="agr-l-metier">Ton commerce</label><div class="agr-ch" id="agr-metier"></div></div>
       <div class="pig"><label class="pl" id="agr-l-prenom">Son prénom (facultatif)</label><input class="pi sm" type="text" id="agr-prenom" maxlength="20" placeholder="ex : Grâce"></div>
       <div class="pig"><label class="pl" id="agr-l-ton">Il parle aux clients</label><div class="agr-ch" id="agr-ton"></div></div>
       <div class="pig"><label class="pl" id="agr-l-remise">Il peut baisser le prix jusqu'à</label><div class="agr-ch" id="agr-remise"></div><div class="agr-ex" id="agr-remise-ex"></div></div>
@@ -31986,6 +31987,7 @@ function _agtMotif(r){
   if(m==='bloque')return fr?'Trop d\'essais de PIN : patiente un peu.':'Too many PIN attempts: wait a little.';
   // 24.96 — l'essai pour toute boutique (7 jours) : le serveur dit pourquoi.
   if(m==='essai_fini')return r.j.message?escH(r.j.message):(fr?'Ton essai est fini.':'Your trial is over.');
+  if(m==='essai_global')return fr?'Beaucoup de boutiques essaient leur vendeur aujourd\'hui : réessaie demain.':'Many shops are trying their seller today: try again tomorrow.';
   return fr?'⚠️ MyVendeur n\'a pas pu répondre. Réessaie.':'⚠️ MySeller could not answer. Try again.';
 }
 
@@ -32093,6 +32095,9 @@ async function agtEssaiEnvoyer(){
     try{att.remove();}catch(e){}
     if(!(r.s===200&&r.j&&r.j.ok)){_agtBulle('vendeur',_agtMotif(r).replace(/<[^>]*>/g,''));return;}
     _agtBulle('vendeur',r.j.texte||'…');
+    // 24.97 — les photos que le vendeur envoie (montrer_photo), comme sur WhatsApp.
+    (Array.isArray(r.j.photos)?r.j.photos:[]).slice(0,3).forEach(function(ph){var u=srcSure(ph&&ph.url);if(!u)return;var fil=document.getElementById('age-fil');if(!fil)return;
+      var d=document.createElement('div');d.className='age-b age-vd';d.innerHTML='<img src="'+u+'" alt="" style="max-width:100%;border-radius:8px;display:block"><div style="font-size:12px;margin-top:4px">'+escH(String(ph.legende||''))+'</div>';fil.appendChild(d);fil.scrollTop=fil.scrollHeight;});
     (r.j.recus||[]).forEach(function(x){_agtBulle('recu',x);});
     if(r.j.commandes)_agtBulle('vendeur',lang==='fr'?'🧪 (Essai : cette commande ne va pas dans ta caisse.)':'🧪 (Test: this order does not go to your till.)');
   }finally{_agtOccupe=false;}
@@ -32179,6 +32184,23 @@ function agtPreparer(id){
     var q=Math.max(0,Math.min(500,Math.round(Number(l.qte)||0)));
     if(!a||(l.vid!=null&&!v)||!q){manque.push(String(l.nm||'?'));return;}
     var key=v?a.id+'-'+v.id:a.id+'-0',avant=panier[key]||0;
+    // ⭐ 24.97 — LE CARTON ET LE KILO (auto-évaluation de l'agent, 07/12).
+    // Un casier se pose comme le pavé de la caisse le pose (_ajouterLot, même
+    // prix de gros, même reçu) ; 2,5 kg s'ajoutent tels quels, comme le pavé.
+    if(Number(l.gros)>1){
+      var n=Number(l.gros),cartons=Math.max(1,Math.min(100,Math.round(Number(l.qte)||0)));
+      try{if(v)_ajouterLotVariante(a,v,n,l.mot||null,true,cartons);else _ajouterLot(a,n,l.mot||null,true,cartons);}catch(e){}
+      if((panier[key]||0)-avant<cartons*n-1e-9){manque.push(String(l.nm||'?'));}
+      return;
+    }
+    if(l.um&&!v){
+      var kg=Math.round(Math.max(0,Math.min(500,Number(l.qte)||0))*100)/100;
+      if(!(kg>0)){manque.push(String(l.nm||'?'));return;}
+      panier[key]=Math.round(((panier[key]||0)+kg)*100)/100;try{updatePUI(a.id);}catch(e){}
+      var puK=Number(l.px)||0,pxK=Number(a.px)||0;
+      if(puK>0&&puK<pxK)_negoLigne[key]={px:Math.round(puK*panier[key]*100)/100,qty:panier[key]};
+      return;
+    }
     for(var i=0;i<q;i++)addPanier(a,v||0);
     if((panier[key]||0)-avant<q){manque.push(String(l.nm||'?'));return;}
     // Le prix accordé par MyVendeur (jamais au-dessus du prix affiché).
@@ -32247,12 +32269,21 @@ var AGT_PAIEMENTS=[['especes','💵','Espèces','Cash'],['orange','🟠','Orange
 // Ce que chaque mission coûte en réponses de recharge (cerveau.js, COUT).
 var AGT_MISSIONS=[['repondre','💬','Répondre aux clients','Answer customers','1',true],['commandes','🛒','Prendre les commandes','Take orders','1',true],['bilan','📊','Le bilan du soir','Evening report','0',true],
   ['rdv','📅','Rendez-vous','Appointments','1',false],['relances','🔁','Relancer les clients','Follow-ups','1',false],['promos','📣','Promos','Promotions','5',false]];
+// 24.97 — LE MÉTIER : une pharmacie, un restaurant ou un salon ne se vendent
+// pas comme une boutique de mode (cerveau.js, profilDe / PROFILS).
+var AGT_METIERS=[['boutique','🛒','Alimentation, ménage','Grocery'],['boissons','🍺','Boissons, dépôt, bar','Drinks, bar'],['mode','👗','Mode, chaussures','Fashion'],['beaute','💄','Beauté','Beauty'],
+  ['tel','📱','Téléphonie','Phones'],['quincaillerie','🔧','Quincaillerie','Hardware'],['pharmacie','💊','Pharmacie','Pharmacy'],['restaurant','🍽️','Restaurant, traiteur','Restaurant'],['services','✂️','Services (coiffure, couture…)','Services']];
+function _agrMetierDefaut(){
+  var c=(DB&&DB.cfg)||{};
+  var r={boissons:'boissons',beaute:'beaute',tel:'tel',menage:'boutique',mode:'mode',boutique:'boutique'}[c.rayon];
+  return r||({maquis:'restaurant',pharmacie:'pharmacie',bar:'boissons',menage:'quincaillerie',mode:'mode'}[c.secteur])||'boutique';
+}
 var _agr=null;
 function _agrLire(){
   var a=(DB&&DB.cfg&&DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
   var r=Number(a.remiseMax);
   var mis=Array.isArray(a.missions)?a.missions.filter(function(x){return AGT_MISSIONS.some(function(m){return m[0]===x;});}):[];
-  return {ton:(a.ton==='tu'||a.ton==='vous')?a.ton:'',remiseMax:(isFinite(r)&&r>=0&&r<=50)?r:10,
+  return {metier:AGT_METIERS.some(function(x){return x[0]===a.metier;})?a.metier:_agrMetierDefaut(),ton:(a.ton==='tu'||a.ton==='vous')?a.ton:'',remiseMax:(isFinite(r)&&r>=0&&r<=50)?r:10,
     paiement:Array.isArray(a.paiement)?a.paiement.filter(function(k){return AGT_PAIEMENTS.some(function(p){return p[0]===k;});}):[],
     missions:mis.length?mis:['repondre','commandes','bilan']};
 }
@@ -32270,6 +32301,8 @@ function ouvrirReglagesVendeur(){
 function _agrBtn(on,attr,html,off){return '<button type="button" class="'+(on?'on':'')+'"'+(off?' disabled':'')+' onclick="'+attr+'">'+html+'</button>';}
 function _agrRendre(){
   var fr=(lang==='fr'),g=_agr;if(!g)return;
+  var zm=document.getElementById('agr-metier');
+  if(zm)zm.innerHTML=AGT_METIERS.map(function(x){return _agrBtn(g.metier===x[0],"_agr.metier='"+x[0]+"';_agrRendre()",x[1]+' '+(fr?x[2]:x[3]));}).join('');
   document.getElementById('agr-ton').innerHTML=[['',fr?'Comme le client':'Like the customer'],['tu',fr?'Il tutoie':'Casual'],['vous',fr?'Il vouvoie':'Formal']]
     .map(function(x){return _agrBtn(g.ton===x[0],"_agr.ton='"+x[0]+"';_agrRendre()",x[1]);}).join('');
   document.getElementById('agr-remise').innerHTML=[0,5,10,15,20].map(function(n){return _agrBtn(g.remiseMax===n,'_agr.remiseMax='+n+';_agrRendre()',n?(n+' %'):(fr?'Pas de remise':'No discount'));}).join('');
@@ -32299,6 +32332,7 @@ function agtReglagesEnregistrer(essayer){
   var fr=(lang==='fr');
   function champ(id,n){return String((document.getElementById(id)||{}).value||'').replace(/[<>]/g,' ').replace(/\s+/g,' ').trim().slice(0,n);}
   var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
+  a.metier=_agr.metier;
   a.prenom=champ('agr-prenom',20);
   a.ton=_agr.ton||null;
   a.remiseMax=_agr.remiseMax;

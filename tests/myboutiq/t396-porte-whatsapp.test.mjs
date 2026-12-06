@@ -68,7 +68,7 @@ function monde({ script, actif = true, patron = null } = {}) {
     alerter: async (code, a) => { W.alertes.push({ code, ...a }); if (W.pushEnPanne) throw new Error('push en panne'); },
     telecharger: async (id, jeton) => { W.telecharges.push([id, jeton]); return id === 'VIDE' ? null : { mime: id.startsWith('A') ? 'audio/ogg' : 'image/jpeg', base64: 'QUJD' }; },
     transcrire: async (b64, mime, mots) => { W.transcrits.push([mime, mots.length]); return W.transcription == null ? 'la robe rouge c\'est combien' : W.transcription; },
-    envoyer: async (numeroId, jeton, m) => { W.envois.push({ numeroId, jeton, to: m.to, body: m.text.body }); },
+    envoyer: async (numeroId, jeton, m) => { W.envois.push({ numeroId, jeton, to: m.to, body: m.text ? m.text.body : '', image: m.image || null }); },
     repondre: (a) => repondre({ client: fc, ...a }),
     repondrePatron: (a) => repondrePatron({ client: fc, maintenant: Date.now(), ...a }),
     cout: () => 0.0001,
@@ -185,13 +185,13 @@ t(r.fait === 'pas-de-boutique' && W.fc.appels.length === 0 && /aucune boutique/.
   r = await traiter(premier(mb('237699887766', 'Combien j\'ai vendu ?')), W.S);
   t(r.fait === 'quelle-boutique' && W.fc.appels.length === 0 && /2 boutiques : 1️⃣ Chic Akwa · 2️⃣ Chic Bonamoussadi/.test(W.envois[0].body), 'deux boutiques : « Laquelle ? 1️⃣ Chic Akwa · 2️⃣ Chic Bonamoussadi » — sans appel payant, rangées par nom');
   r = await traiter(premier(mb('237699887766', '2')), W.S);
-  t(r.fait === 'patron' && appelsOutil.length === 1 && appelsOutil[0].res.total === '64 500 F' && /Chic Bonamoussadi/.test(appelsOutil[0].sys),
+  t(r.fait === 'patron' && appelsOutil.length === 1 && appelsOutil[0].res.total === '64 500 FCFA' && /Chic Bonamoussadi/.test(appelsOutil[0].sys),
     'il répond « 2 » : sa question gardée (« combien j\'ai vendu ? ») reçoit les chiffres de Chic Bonamoussadi, et seulement elle');
   r = await traiter(premier(mb('237699887766', 'et aujourd\'hui la caisse ?')), W.S);
-  t(appelsOutil.length === 2 && appelsOutil[1].res.total === '64 500 F', 'le choix est retenu pour la suite de la conversation');
+  t(appelsOutil.length === 2 && appelsOutil[1].res.total === '64 500 FCFA', 'le choix est retenu pour la suite de la conversation');
   r = await traiter(premier(mb('237699887766', 'toutes : combien j\'ai vendu ?')), W.S);
   const tt = appelsOutil[2] && appelsOutil[2].res;
-  t(tt && tt.toutes && tt.total === '112 000 F' && tt.par_boutique.map(x => x.boutique + '=' + x.total).join('|') === 'Chic Akwa=47 500 F|Chic Bonamoussadi=64 500 F',
+  t(tt && tt.toutes && tt.total === '112 000 FCFA' && tt.par_boutique.map(x => x.boutique + '=' + x.total).join('|') === 'Chic Akwa=47 500 FCFA|Chic Bonamoussadi=64 500 FCFA',
     '« toutes » : le total (112 000 F) puis chaque boutique ' + J(tt && tt.par_boutique.map(x => x.total)));
   r = await traiter(premier(mb('237699887766', 'boutique 1')), W.S);
   t(r.fait === 'choix' && /✅ Chic Akwa/.test(W.envois[W.envois.length - 1].body), '« boutique 1 » : on change, il le confirme sans appel payant');
@@ -199,7 +199,7 @@ t(r.fait === 'pas-de-boutique' && W.fc.appels.length === 0 && /aucune boutique/.
   t(convP.choix === 'AKWA0001' && convP.messages.some(m => m.role === 'system' && /Chic Akwa/.test(m.content)), 'une seule conversation (sous la première boutique), le choix gardé par son code, le modèle prévenu du changement');
   W.S.boutiquesDuPatron = async () => [{ code: 'AKWA0001', nom: 'Chic Akwa', db: dbB }];
   r = await traiter(premier(mb('237699887766', 'combien ?')), W.S);
-  t(r.fait === 'patron' && appelsOutil[appelsOutil.length - 1].res.total === '47 500 F', 'une seule boutique : aucune question, il répond');
+  t(r.fait === 'patron' && appelsOutil[appelsOutil.length - 1].res.total === '47 500 FCFA', 'une seule boutique : aucune question, il répond');
 }
 t(J(messageTexte('237677111111', 'x')) === J({ messaging_product: 'whatsapp', recipient_type: 'individual', to: '237677111111', type: 'text', text: { body: 'x', preview_url: false } }), 'le message envoyé a la forme de l\'API Cloud');
 fin();
