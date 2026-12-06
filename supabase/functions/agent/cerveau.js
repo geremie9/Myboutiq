@@ -159,22 +159,42 @@ function grosDe(src) {
 }
 // Le prix d'un article ou d'une sorte se « dit » : « 1 200 F le kg ».
 const umDe = (p) => (p && (p.um === 'kg' || p.um === 'L')) ? p.um : '';
-export function vitrine(db) {
+// ⭐ 06/12/2026 (le patron : « et si son téléphone est éteint ? ») — LE STOCK
+// RÉSERVÉ. Une commande WhatsApp pas encore confirmée n'enlève rien de la
+// caisse : il restait 1 robe, Awa la commandait à 22 h, Bertin à 23 h, et le
+// vendeur disait oui aux deux. `reserve` = { 'id' ou 'id/sorte' : quantité }
+// des commandes en attente (reservationsDe) ; le stock montré les retire.
+export function reservationsDe(propositions) {
+  const r = {};
+  for (const p of Array.isArray(propositions) ? propositions : []) {
+    const d = p && (p.data || p);
+    for (const l of (d && Array.isArray(d.lignes) ? d.lignes : []).slice(0, 20)) {
+      if (!l || l.id == null) continue;
+      const k = String(l.id) + (l.vid != null ? '/' + String(l.vid) : '');
+      const q = (Number(l.qte) || 0) * (Number(l.gros) > 1 ? Number(l.gros) : 1);
+      if (q > 0) r[k] = Math.round(((r[k] || 0) + q) * 100) / 100;
+    }
+  }
+  return r;
+}
+export function vitrine(db, reserve = null) {
   const cfg = reglages(db);
   const out = [], appros = db && db.appros;
+  const res = (k) => (reserve && Number(reserve[k])) || 0;
   for (const p of (db && Array.isArray(db.articles) ? db.articles : [])) {
     if (!p || p.id == null || !p.nm || p.supprime || p.archive) continue;
     const id = idSur(p.id); if (!id) continue;
     const inconnu = jamaisCompte(p, appros);
     const vr = (Array.isArray(p.vr) ? p.vr : []).filter(v => v && v.id != null && idSur(v.id)).slice(0, 30).map(v => {
       const px = entier(v.px) > 0 ? entier(v.px) : entier(p.px);
+      const rv = res(p.id + '/' + v.id);
       return { id: String(v.id), nm: propre(v.nm, 30) || propre(p.nm, 40), px, pa: entier(v.pa) || entier(p.pa) || 0, pxMin: entier(v.pxMin) || entier(p.pxMin) || 0,
-        stk: inconnu ? null : (Number(v.stk) || 0), gros: grosDe(v), photo: photoSure(v.img) };
+        stk: inconnu ? null : Math.round(((Number(v.stk) || 0) - rv) * 100) / 100, reserve: rv, gros: grosDe(v), photo: photoSure(v.img) };
     });
     const px = entier(p.px);
     if (!(px > 0) && !vr.some(v => v.px > 0)) continue;     // pas de prix : rien à vendre
     out.push({ id, nm: propre(p.nm, 40), cat: propre(p.cat, 24), px: px > 0 ? px : 0, pa: entier(p.pa) || 0, pxMin: entier(p.pxMin) || 0,
-      stk: inconnu ? null : (Number(p.stk != null ? p.stk : p.stk0) || 0), vr, um: umDe(p), gros: grosDe(p),
+      stk: inconnu ? null : Math.round(((Number(p.stk != null ? p.stk : p.stk0) || 0) - res(String(p.id))) * 100) / 100, reserve: res(String(p.id)), vr, um: umDe(p), gros: grosDe(p),
       consigne: entier(p.consigne) > 0 ? entier(p.consigne) : 0, photo: photoSure(p.img) });
     if (out.length >= ARTICLES_MAX) break;
   }
@@ -376,6 +396,15 @@ export function chercher(v, texte) {
     .map(({ a }) => ({ article_id: a.id, nom: a.nm, prix: a.px || null, sortes: a.vr.map(s => ({ sorte_id: s.id, nom: s.nm, prix: s.px })) }));
 }
 
+// ⭐ 06/12/2026 — LE JOURNAL DE MYVENDEUR (« un agent qui explique ses
+// décisions est un agent qu'on garde ») : ce qu'il a accordé, refusé, passé
+// au commerçant. Gardé dans la conversation (40 au plus) ; l'app le lit
+// (action « journal ») et le montre au patron. Écrit par le CODE.
+export function noter(conv, type, txt, quand = Date.now()) {
+  conv.journal = Array.isArray(conv.journal) ? conv.journal : [];
+  conv.journal.push({ ts: quand, t: String(type).slice(0, 12), txt: propre(txt, 160) });
+  if (conv.journal.length > 40) conv.journal = conv.journal.slice(-40);
+}
 export function executer(nom, entree, ctx) {
   const { v, conv, tel } = ctx;
   const e = entree && typeof entree === 'object' ? entree : {};
@@ -388,7 +417,9 @@ export function executer(nom, entree, ctx) {
     const q = stockDe(t.a, t.s);
     if (q == null) return { ok: true, contenu: { article: nomDe(t.a, t.s), disponible: 'stock non compté', note: 'Le commerçant ne compte pas le stock de cet article : ne dis pas « épuisé ». Dis que c\'est disponible sous réserve et prends la commande ; il confirme.' } };
     const g = (t.s && t.s.gros) || (!t.s && t.a.gros);
-    return { ok: true, contenu: { article: nomDe(t.a, t.s), disponible: q > 0 ? Math.floor(q * 100) / 100 : 0, epuise: !(q > 0), ...(t.a.um ? { unite: t.a.um } : {}), ...(g ? { cartons_complets: Math.floor(Math.max(0, q) / g.n) } : {}) } };
+    const rsv = (t.s ? t.s.reserve : t.a.reserve) || 0;
+    return { ok: true, contenu: { article: nomDe(t.a, t.s), disponible: q > 0 ? Math.floor(q * 100) / 100 : 0, epuise: !(q > 0), ...(t.a.um ? { unite: t.a.um } : {}), ...(g ? { cartons_complets: Math.floor(Math.max(0, q) / g.n) } : {}),
+      ...(rsv > 0 ? { reserve_par_commandes_en_attente: rsv, note: q > 0 ? 'Une partie est déjà réservée par des commandes pas encore confirmées : ce qui est disponible tient compte de ces réservations.' : 'Le reste est réservé par une commande pas encore confirmée : dis « la dernière vient d\'être réservée, je vérifie au magasin s\'il en reste », et passe la main avec la raison hors_catalogue si le client la veut.' } : {}) } };
   }
   if (nom === 'montrer_photo') {
     const t = trouver(v, e.article_id, e.sorte_id); if (t.err) return { ok: false, contenu: t.err };
@@ -416,6 +447,7 @@ export function executer(nom, entree, ctx) {
     if (prop >= affiche) return { ok: true, contenu: { accepte: true, prix: affiche, note: 'C\'est déjà le prix affiché.' } };
     if (prop >= plancher) {
       conv.accords[cle] = Math.min(conv.accords[cle] || Infinity, prop);
+      noter(conv, 'remise', 'Remise accordée : ' + nomDe(t.a, t.s) + (e.en_gros ? ' (' + o.mot + ')' : '') + ' à ' + argent(prop, v.sym || 'F') + ' au lieu de ' + argent(affiche, v.sym || 'F') + ' (−' + Math.round((affiche - prop) / affiche * 100) + ' %)');
       return { ok: true, contenu: { accepte: true, prix: prop } };
     }
     // Contre-offre : la moitié du chemin entre ce qu'il propose et le prix
@@ -428,6 +460,7 @@ export function executer(nom, entree, ctx) {
     conv.contre = conv.contre || {}; conv.contre[cle] = contre;
     // La contre-offre est elle-même acceptable : si le client dit oui, la commande passe.
     conv.accords[cle] = Math.min(conv.accords[cle] || Infinity, contre);
+    noter(conv, 'contre', 'Prix refusé : ' + nomDe(t.a, t.s) + ' demandé à ' + argent(prop, v.sym || 'F') + ', contre-offre ' + argent(contre, v.sym || 'F') + ' (ta limite)');
     return { ok: true, contenu: { accepte: false, contre_offre: contre, dernier_mot: contre === plancher } };
   }
   if (nom === 'creer_commande') {
@@ -444,6 +477,7 @@ export function executer(nom, entree, ctx) {
       if (!(auPoids ? q >= 0.1 && q <= 500 : Number.isInteger(q) && q >= 1 && q <= 500)) return { ok: false, contenu: 'Quantité impossible pour ' + nomDe(t.a, t.s) + (t.a.um ? '' : ' (à la pièce : un nombre entier)') + '.' };
       const st = stockDe(t.a, t.s);
       // Stock non compté (null) : la caisse le laisse vendre, nous aussi.
+      if (!v.cfg.sansStock && st != null && q * o.n > st) noter(conv, 'refus', 'Commande refusée : ' + nomDe(t.a, t.s) + ', demandé ' + (q * o.n) + ', disponible ' + Math.max(0, Math.floor(st * 100) / 100));
       if (!v.cfg.sansStock && st != null && q * o.n > st) return { ok: false, contenu: 'Pas assez de stock pour ' + nomDe(t.a, t.s) + ' : ' + Math.max(0, Math.floor(st * 100) / 100) + (t.a.um ? ' ' + t.a.um : '') + ' disponible(s)' + (gros ? ' (soit ' + Math.floor(Math.max(0, st) / o.n) + ' ' + o.mot + '(s) complet(s))' : '') + '.' };
       if (!(pu > 0)) return { ok: false, contenu: 'Prix illisible pour ' + nomDe(t.a, t.s) + '.' };
       // ⚠️ LE garde-fou : sous le prix affiché, seulement un prix accordé par
@@ -462,6 +496,7 @@ export function executer(nom, entree, ctx) {
       nom: propre(e.nom_client, 40) || null, livraison: propre(e.livraison, 120) || null, lignes, total };
     conv.commandes = conv.commandes || []; conv.commandes.push(c);
     ctx.actions.push({ type: 'commande', commande: c });
+    noter(conv, 'commande', 'Commande prise : ' + lignes.map(l => l.qte + ' × ' + l.nm).join(', ') + ' = ' + argent(total, v.sym || 'F'));
     return { ok: true, contenu: { commande: c.id, total: argent(total, v.sym || 'F'), statut: 'enregistrée, à confirmer par le commerçant' } };
   }
   if (nom === 'voir_credit_client') {
@@ -472,6 +507,7 @@ export function executer(nom, entree, ctx) {
   if (nom === 'passer_la_main') {
     conv.main = { raison: propre(e.raison, 20), resume: propre(e.resume, 200) };
     ctx.actions.push({ type: 'main', raison: conv.main.raison, resume: conv.main.resume });
+    noter(conv, 'main', 'Passé au commerçant (' + conv.main.raison + ') : ' + conv.main.resume);
     return { ok: true, contenu: 'Le commerçant est prévenu.' };
   }
   return { ok: false, contenu: 'Outil inconnu.' };
@@ -573,17 +609,51 @@ export function attente(texte, raison) {
     : /\b(stock|reste|dispo|disponible|vous avez|tu as|y a|il y a|combien|prix|available|price|how much|do you have|you get)\b/.test(t) ? 'stock' : 'defaut';
   return ATTENTES[k][anglais ? 1 : 0];
 }
+// ⭐ 06/12/2026 — CE QUI SE RÉPOND SANS L'IA (« un bonjour ne doit pas coûter
+// une réponse »). Un salut tout seul, ou le bouton « ✅ C'est bon » du reçu :
+// la réponse est écrite par le CODE, gratuite, instantanée. Tout le reste
+// part au modèle.
+const SALUT = /^(bonjour|bonsoir|bonne journee|salut|slt|bjr|bsr|cc|coucou|hello|hi|hey|allo|alo|yo|good morning|good afternoon|good evening|tu es la|vous etes la|on dit quoi|ca va|comment ca va|comment vous allez|how far|how you dey)( (madame|monsieur|mr|mme|mlle|patron|patronne|maman|mama|papa|tonton|tata|ma soeur|mon frere|ma cherie|boss|chef|la boutique|ca va|svp|s il vous plait|please|o|oh|ooh|dear))*$/;
+export function sansIA(texte, conv, v) {
+  const t = sansAccent(texte);
+  const vous = v && v.cfg && v.cfg.ton === 'vous';
+  const anglais = /^(hello|hi|hey|good |how far|how you dey)/.test(t);
+  if (t && SALUT.test(t)) {
+    const qui = (v.cfg.prenom ? v.cfg.prenom + (anglais ? ', from ' : ', de ') : '') + v.nom;
+    return anglais ? '👋 Hello! This is ' + qui + '. What are you looking for today? Tell me the item, I\'ll give you the price and stock.'
+      : '👋 Bonjour ! Ici ' + qui + '. ' + (vous ? 'Que cherchez-vous aujourd\'hui ? Dites-moi l\'article, je vous donne' : 'Que cherches-tu aujourd\'hui ? Dis-moi l\'article, je te donne') + ' le prix et le stock.';
+  }
+  // Le bouton du reçu (whatsapp.js, messageBoutons) : rien à comprendre.
+  if (/^c est bon$|^it s fine$/.test(t) && conv && Array.isArray(conv.commandes) && conv.commandes.length)
+    return anglais ? 'Thank you 🙏 Your order is noted. The shop confirms it very soon.' : 'Merci 🙏 Ta commande est bien notée. La boutique te la confirme très vite.';
+  return null;
+}
+// L'heure de LA boutique, dite au vendeur à chaque message (jamais dans le
+// préfixe en cache) : hors des horaires, il annonce quand la commande sera
+// confirmée au lieu d'un « à confirmer » sans fin (téléphone éteint, la nuit).
+export function heureBoutique(db, maintenant = Date.now()) {
+  const f = new Intl.DateTimeFormat('fr-FR', { timeZone: fuseauDe(db), weekday: 'long', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(maintenant));
+  const g = (k) => (f.find(x => x.type === k) || {}).value || '';
+  return g('weekday') + ' ' + g('hour') + ' h ' + g('minute');
+}
 // images : [{ type: 'image/jpeg', base64 }] (photo d'article, capture, liste écrite…)
 // credit : réponses qui restent sur la recharge (null = pas de compteur).
 // rapideSeulement : Haiku même pour marchander (le lien public : le coût d'abord).
-export async function repondre({ client, db, conv, tel, texte, images = [], credit = null, consignes = [], delai = 20000, rapideSeulement = false }) {
+export async function repondre({ client, db, conv, tel, texte, images = [], credit = null, consignes = [], delai = 20000, rapideSeulement = false, reserve = null, maintenant = Date.now() }) {
   conv.messages = Array.isArray(conv.messages) ? conv.messages : [];
   const actions = [], usage = { entree: 0, sortie: 0, cache_lu: 0, cache_ecrit: 0, appels: 0 };
   const dit = propre(texte, 1500);
   // Le patron a repris la main dans l'app : on garde le message, on se tait.
   if (conv.patron) { conv.messages.push({ role: 'user', content: dit || '…' }); return { texte: null, recus: [], actions, modele: null, usage, arret: 'patron' }; }
-  const v = vitrine(db);
+  const v = vitrine(db, reserve);
   const imgs = blocsImages(images);
+  // Sans l'IA : un salut tout seul, le bouton du reçu (gratuit, compté 0).
+  const simple = imgs.length ? null : sansIA(dit, conv, v);
+  if (simple) {
+    conv.messages.push({ role: 'user', content: dit });
+    conv.messages.push({ role: 'assistant', content: [{ type: 'text', text: simple }] });
+    return { texte: simple, recus: [], photos: [], actions, modele: null, usage, arret: 'sans_ia', unites: 0 };
+  }
   // Recharge vide : on n'appelle pas le modèle, mais le client n'est jamais
   // laissé sans réponse, et le commerçant est prévenu.
   if (credit != null && Number(credit) <= 0) {
@@ -601,6 +671,7 @@ export async function repondre({ client, db, conv, tel, texte, images = [], cred
   // Consignes de l'opérateur (épuisé, prix changé, patron revenu…) : en
   // message système APRÈS le message du client — le préfixe en cache ne
   // bouge pas, et c'est le canal sûr pour une consigne.
+  if (/Horaires :/.test(v.cfg.infos || '')) consignes = [...consignes, 'Il est ' + heureBoutique(db, maintenant) + ' (heure de la boutique). Si la boutique est fermée maintenant d\'après ses horaires, dis au client quand sa commande sera confirmée (à l\'ouverture), sans inventer.'];
   for (const c of consignes) if (propre(c, 400)) conv.messages.push({ role: 'system', content: propre(c, 400) });
   const ctx = { v, db, conv, tel, client: clientDuNumero(db, tel), actions, photos: [] };
   const corps = () => ({

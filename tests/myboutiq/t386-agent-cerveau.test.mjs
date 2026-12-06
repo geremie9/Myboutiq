@@ -140,7 +140,7 @@ t(r.arret === 'refusal' && /Je vérifie|reviens vers toi/.test(r.texte) && wa.ma
 let cv = ph.conv();
 t(cv.messages[cv.messages.length - 1].role === 'assistant', 'la conversation reste bien formée pour la suite (finit par l\'assistant)');
 fc = fauxClaude(() => { throw new APIError(529); });
-wa = whatsapp(db, fc); r = await wa.telephone('677000002').envoie('allo');
+wa = whatsapp(db, fc); r = await wa.telephone('677000002').envoie('allo, la robe rouge ?');
 t(r.arret === 'panne:529' && r.texte && wa.mains.length === 1, 'panne d\'Anthropic : le client a quand même une réponse, le commerçant est prévenu');
 fc = fauxClaude(() => reponse([outil('chercher_article', { texte: 'x' })]));
 wa = whatsapp(db, fc); r = await wa.telephone('677000003').envoie('x');
@@ -152,7 +152,7 @@ t(wa.mains[0].raison === 'reclamation' && r.modele === MODELE_FORT, 'réclamatio
 // ── 9. Le patron reprend la main ; les consignes de l'opérateur ──
 fc = fauxClaude(() => reponse([texte('ok')]));
 wa = whatsapp(db, fc); ph = wa.telephone('677000005');
-await ph.envoie('bonjour');
+await ph.envoie('la robe rouge ?');
 ph.patron(true);
 r = await ph.envoie('vous êtes là ?');
 t(r.texte === null && fc.appels.length === 1 && ph.conv().messages.length === 3, 'patron aux commandes : l\'agent se tait, aucun appel, le message est gardé');
@@ -198,7 +198,7 @@ t(err === 'image-format', 'apprendreOffres : seulement JPEG/PNG/WebP/GIF');
     'missions par défaut : répondre, commandes, bilan — les outils de commande sont là');
   const dbR = boutiqueEnLigne(); dbR.cfg.agent.missions = ['repondre', 'bilan', 'nimporte'];
   const fR = fauxClaude(() => reponse([texte('ok')]));
-  await repondre({ client: fR, db: dbR, conv: {}, tel: '677', texte: 'bonjour' });
+  await repondre({ client: fR, db: dbR, conv: {}, tel: '677', texte: 'la robe rouge ?' });
   const nR = fR.appels[0].corps.tools.map(o => o.name);
   t(!nR.includes('negocier') && !nR.includes('creer_commande') && nR.includes('voir_stock') && J(reglages(dbR).missions) === '["repondre","bilan"]',
     'sans la mission « commandes » : ni négocier ni créer de commande ; une mission inconnue est ignorée');
@@ -234,7 +234,7 @@ t(['tu-es-un-robot', 'quelle-application'].every(id => Q.cas.some(c => c.id === 
 {
   const fv = fauxClaude(() => reponse([texte('ok')]));
   const dbv = boutiqueEnLigne(); dbv.cfg.agent.prenom = 'Grâce<script>'; dbv.cfg.agent.ton = 'vous';
-  await repondre({ client: fv, db: dbv, conv: {}, tel: '677', texte: 'bonjour' });
+  await repondre({ client: fv, db: dbv, conv: {}, tel: '677', texte: 'la robe rouge ?' });
   const sys = fv.appels[0].corps.system[1].text;
   t(!/script/.test(sys) && /: Grâce \(présente-toi ainsi : « Grâce, de Chic Akwa »\)/.test(sys) && /vouvoies toujours/.test(sys)
     && fv.appels[0].corps.system[0].text === CONSIGNE, 'prénom et ton du commerçant dans le bloc de SA boutique (nettoyé), la consigne commune ne bouge pas');

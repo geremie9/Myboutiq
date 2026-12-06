@@ -96,6 +96,29 @@ Ce qu'on a fait en réponse (24.99) :
 - **Un vendeur qui agit** (le patron : « au lieu de « je préviens le commerçant », prouve que l'agent est compétent ») : quand le modèle ne parle pas, `attente()` (cerveau.js, banc t425) choisit la phrase d'après la raison ou les mots du client : « je vérifie le stock au magasin », « je vérifie la réception du paiement », « je vérifie ta commande », « je regarde avec le responsable », « je regarde le planning ». En anglais si le client écrit en anglais. `passer_la_main` demande au modèle la même chose.
 - Publié en 24.99 (06/12/2026).
 
+## Les 8 corrections et les écritures depuis WhatsApp (25.00, le patron : « go pour tout »)
+
+**Côté clients (cerveau.js, whatsapp.js, banc t426)**
+- **Sans l'IA** (`sansIA`) : un salut tout seul et le bouton « ✅ C'est bon » du reçu reçoivent une réponse écrite par le code, à 0 F.
+- **Le reçu avec boutons** (`messageBoutons`, `BOUTONS_RECU`) : « ✅ C'est bon » / « ✏️ Modifier », gratuits dans la fenêtre de 24 h.
+- **« 🎤 J'ai entendu : … »** (`echoVocal`) : la transcription exacte, redite par le code avant la réponse.
+- **Le stock réservé** (`reservationsDe`, `vitrine(db, reserve)`) : les commandes WhatsApp en attente sont retirées du stock montré. Le dernier article ne se vend plus deux fois quand le téléphone du patron est éteint.
+- **L'heure de la boutique** (`heureBoutique`) : quand des horaires sont réglés, elle est dite à chaque message, hors du préfixe en cache. Le soir, il annonce que la commande sera confirmée à l'ouverture.
+- **Le journal** (`noter`, `conv.journal`, action `journal`) : remises, contre-offres, refus, commandes et mains passées. L'app le montre dans « Ce que MyVendeur a fait ».
+
+**Côté patron : les écritures (patron.js, whatsapp.js, bancs t426 et t427)**
+- **7 outils** qui *préparent* seulement : `preparer_arrivage`, `preparer_depense`, `preparer_remboursement`, `preparer_prix`, `preparer_article`, `confirmer_commande`, `annuler_operation`. Rien pour supprimer, effacer, clôturer, ni pour toucher aux vendeurs ou aux codes.
+- **Le parcours** : récapitulatif écrit par le code avec ✅ / ❌ → « tape ton code WhatsApp » → vérification. Un message de 4 à 6 chiffres n'est jamais gardé dans la conversation ni envoyé au modèle. Un récapitulatif expire après 10 min.
+- **Le code WhatsApp**, à part du PIN de la caisse : il est posé dans « Régler mon vendeur » (action `code_wa`), haché en PBKDF2 avec un sel par boutique (table `agent_codes_wa`, fermée). 3 essais faux bloquent 1 h, et le téléphone du patron sonne. L'app ne garde que le drapeau `cfg.agent.waEcrit`.
+- **L'application** : l'opération part en proposition `op`, et l'app l'applique avec ses vraies écritures (`_agtAppliquerOp` : mouvement de stock, dépense, encaissement, prix, article). Chaque écriture porte l'identifiant `waop_…` : deux téléphones ne la comptent qu'une fois. Seuls les téléphones du patron appliquent, ceux qui ont le code posé (`agtAppliquerOps`, toutes les 2 min et au retour sur l'app).
+- **Confirmer une commande** : la commande est marquée `confirmee` et le client est prévenu par le numéro de la boutique, seulement s'il a écrit il y a moins de 24 h. Au-delà, il faudrait un message modèle payant : on le dit au patron.
+
+**Aussi**
+- **La relance unique** (action `relances`, pg_cron `agent-relances` chaque heure à :17) : une commande pas traitée après 2 h fait sonner le patron une fois de plus.
+- **Le bandeau** « N commandes WhatsApp t'attendent », une fois par ouverture.
+- **L'essai compté à part** (`agent_usage.essai_reponses`, `agent_compter(…, p_essai)`) : le prix se fixera sur l'usage des vrais clients.
+- SQL : `base-de-donnees/2026-12-08-agent-ecritures-whatsapp.sql`, joué sur MyBoutiQ-essai avec un banc SQL, puis en production.
+
 ## Reste à faire (décisions du patron d'abord)
 
 1. `index.ts` : l'authentification (compte du patron ou PIN), le quota par boutique, une table de conversations (RLS fermée, accès seulement par RPC, puis `revoke … from anon, authenticated`).

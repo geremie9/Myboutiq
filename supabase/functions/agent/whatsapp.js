@@ -23,8 +23,8 @@
 //  client pendant 2 h (puis reprend, si le patron ne répond plus).
 // ═══════════════════════════════════════════════════════════════════
 
-import { lireChoix, listeBoutiques } from './patron.js';
-import { attente } from './cerveau.js';
+import { lireChoix, listeBoutiques, opExpiree } from './patron.js';
+import { attente, noter } from './cerveau.js';
 
 export const SILENCE_PATRON_MS = 2 * 3600e3;
 const VUS_MAX = 60;                 // identifiants de messages gardés pour l'anti-doublon
@@ -94,6 +94,19 @@ export function messageTexte(vers, texte) {
 export function messageImage(vers, url, legende) {
   return { messaging_product: 'whatsapp', recipient_type: 'individual', to: String(vers), type: 'image', image: { link: String(url), caption: String(legende || '').slice(0, 1000) } };
 }
+
+// Des boutons (06/12/2026) : gratuits dans la fenêtre de 24 h, et la réponse
+// revient comme un texte (lireWebhook, button_reply) : « ✅ Confirmer ».
+export function messageBoutons(vers, texte, boutons) {
+  return { messaging_product: 'whatsapp', recipient_type: 'individual', to: String(vers), type: 'interactive',
+    interactive: { type: 'button', body: { text: String(texte).slice(0, 1024) },
+      action: { buttons: boutons.slice(0, 3).map(b => ({ type: 'reply', reply: { id: String(b.id).slice(0, 256), title: String(b.titre).slice(0, 20) } })) } } };
+}
+export const BOUTONS_RECU = [{ id: 'cmd_ok', titre: '✅ C\'est bon' }, { id: 'cmd_mod', titre: '✏️ Modifier' }];
+export const BOUTONS_OP = [{ id: 'op_ok', titre: '✅ Confirmer' }, { id: 'op_non', titre: '❌ Annuler' }];
+// Le vocal compris, redit au client (« 🎤 J'ai entendu : … ») : écrit par le
+// CODE avec la transcription exacte, jamais reformulé par le modèle.
+export const echoVocal = (t) => '🎤 J\'ai entendu : « ' + court(t, 200) + ' »\n\n';
 
 const MSG = {
   vocal: 'Je n\'arrive pas à écouter ce vocal pour l\'instant. Tu peux me l\'écrire, s\'il te plaît ? 🙏',
@@ -202,6 +215,10 @@ export async function traiter(ev, S, suivi = {}) {
 
   // ── Le patron qui écrit au numéro de MyBoutiQ ──
   if (canal === 'patron') {
+    // Les écritures : boutons et code WhatsApp, traités par le CODE. Le code
+    // n'est jamais gardé dans la conversation ni montré au modèle.
+    const ecr = await gererEcriture(ev, S, n, conv, code, texte, maintenant);
+    if (ecr) return ecr;
     let question = texte;
     if (liste.length > 1) {
       // Un chiffre, « boutique 2 … » ou « toutes … » : le choix, sans appel payant.
@@ -229,15 +246,25 @@ export async function traiter(ev, S, suivi = {}) {
       }
     }
     const choisies = liste.length === 1 || conv.choix === 'toutes' ? liste : liste.filter(b => b.code === conv.choix);
-    const r = await S.repondrePatron({ db: choisies[0].db, boutiques: choisies, conv, tel: ev.de, texte: question });
+    const commandes = choisies.length === 1 && S.commandesEnAttente ? await S.commandesEnAttente(choisies[0].code).catch(() => []) : [];
+    const r = await S.repondrePatron({ db: choisies[0].db, boutiques: choisies, conv, tel: ev.de, texte: question, commandes });
+    let sortie = r.texte ? messageTexte(ev.de, (vocal ? echoVocal(texte) : '') + r.texte) : null;
+    if (r.op && choisies.length === 1) {
+      // Le récapitulatif écrit par le CODE, avec ✅ / ❌ : rien n'est enregistré avant le code.
+      conv.op = { ...r.op, code: choisies[0].code, attendCode: false };
+      sortie = messageBoutons(ev.de, (vocal ? echoVocal(texte) : '') + r.op.resume + '\n\nOn enregistre ?', BOUTONS_OP);
+    } else if (r.annuler) {
+      sortie = messageTexte(ev.de, await annulerOperation(S, conv));
+    }
     await S.ecrireConv(code, ev.de, canal, conv);
     if (r.usage && r.usage.appels) await S.compter(code, 1, 0, r.usage.appels, S.cout ? S.cout('claude-haiku-5-5', r.usage) : 0);
-    if (r.texte) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, r.texte));
-    return { fait: 'patron', arret: r.arret };
+    if (sortie) await S.envoyer(ev.numeroId, n.jeton, sortie);
+    return { fait: r.op ? 'op-preparee' : 'patron', arret: r.arret };
   }
 
   // ── Un client qui écrit au numéro de la boutique : MyVendeur ──
-  const r = await S.repondre({ db, conv, tel: ev.de, texte, images, credit: pol.credit, consignes: vocal ? ['Le client a envoyé un vocal, transcrit automatiquement : un mot peut être mal entendu. En cas de doute sur un article, une quantité ou un prix, redemande.'] : [] });
+  const reserve = S.reservations ? await S.reservations(code).catch(() => null) : null;
+  const r = await S.repondre({ db, conv, tel: ev.de, texte, images, credit: pol.credit, reserve, consignes: vocal ? ['Le client a envoyé un vocal, transcrit automatiquement : un mot peut être mal entendu. En cas de doute sur un article, une quantité ou un prix, redemande.'] : [] });
   // Le nom WhatsApp du client aide le patron à le reconnaître dans la caisse.
   if (ev.nom && !conv.nom) conv.nom = ev.nom;
   await S.ecrireConv(code, ev.de, canal, conv);
@@ -254,11 +281,72 @@ export async function traiter(ev, S, suivi = {}) {
     // jamais la réponse au client.
     if (S.alerter) { try { await S.alerter(code, alerte(p.type, p.data, db && db.cfg && db.cfg.lang, db && db.cfg && db.cfg.nom)); } catch (_e) { /* push indisponible */ } }
   }
-  if (r.texte) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, r.texte));
-  // Les photos demandées (au plus 3), puis les reçus.
+  if (r.texte) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, (vocal ? echoVocal(texte) : '') + r.texte));
+  // Les photos demandées (au plus 3), puis les reçus — avec deux boutons :
+  // « ✅ C'est bon » (réponse gratuite, sans l'IA) et « ✏️ Modifier ».
   for (const ph of (r.photos || []).slice(0, 3)) await S.envoyer(ev.numeroId, n.jeton, messageImage(ev.de, ph.url, ph.legende));
-  for (const x of r.recus || []) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, x));
+  for (const x of r.recus || []) await S.envoyer(ev.numeroId, n.jeton, x.length <= 1000 ? messageBoutons(ev.de, x, BOUTONS_RECU) : messageTexte(ev.de, x));
   return { fait: r.texte == null ? 'silence-patron' : 'client', arret: r.arret };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  LES ÉCRITURES DU PATRON (06/12/2026, « tout enregistrer depuis mon
+//  WhatsApp, mais avec un mot de passe » — « go pour tout »).
+//  1. Le modèle PRÉPARE une opération (patron.js) → récapitulatif + ✅ / ❌.
+//  2. ✅ → « tape ton code WhatsApp ». 3. Le code est vérifié par le serveur
+//  (haché, 3 essais faux = 1 h de blocage, le téléphone du patron sonne).
+//  4. L'opération part à la caisse (proposition « op »), que l'APP applique
+//  avec ses vraies fonctions. Une confirmation de commande prévient le client.
+//  ⚠️ Un message de 4 à 6 chiffres n'est JAMAIS gardé ni envoyé au modèle.
+// ═══════════════════════════════════════════════════════════════════
+// ⚠️ \b ne marche pas après un émoji (« ✅ Confirmer » : pas de frontière de
+// mot entre ✅ et l'espace) : l'émoji se teste à part.
+const OUI_MOT = /^(oui|ok|okay|d accord|confirmer|confirme|je confirme|vas y|go|yes)\b/i;
+const NON_MOT = /^(non|annuler|annule|stop|no)\b/i;
+const OUI = { test: (x) => /^\s*✅/.test(x) || OUI_MOT.test(x) };
+const NON = { test: (x) => /^\s*❌/.test(x) || NON_MOT.test(x) };
+const sansAcc = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/'/g, ' ').trim();
+async function gererEcriture(ev, S, n, conv, code, texte, maintenant) {
+  const fini = async (msg, fait) => { await S.ecrireConv(code, ev.de, 'patron', conv); await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, msg)); return { fait }; };
+  if (conv.op && opExpiree(conv.op, maintenant)) conv.op = null;
+  const t = String(texte || '').trim(), u = sansAcc(t).replace(/^[^a-z0-9❌✅]+/, '');
+  const chiffres = (t.match(/(?:^|\D)(\d{4,6})(?:\D|$)/) || [])[1];
+  if (conv.op && conv.op.attendCode && chiffres) return verifierEtAppliquer(ev, S, n, conv, code, chiffres, maintenant, fini);
+  if (/^\d{4,6}$/.test(t)) return fini('Aucune opération à confirmer. Dis-moi d\'abord ce que tu veux enregistrer (arrivage, dépense, remboursement…).', 'code-sans-op');
+  if (conv.op && (OUI.test(t) || OUI.test(u))) { conv.op.attendCode = true; conv.op.ts = maintenant; return fini('🔒 Tape ton code WhatsApp (4 à 6 chiffres). Il n\'est jamais gardé.', 'demande-code'); }
+  if (conv.op && (NON.test(t) || NON.test(u))) { conv.op = null; return fini('❌ Annulé : rien n\'est enregistré.', 'op-annulee'); }
+  return null;
+}
+async function verifierEtAppliquer(ev, S, n, conv, code, saisi, maintenant, fini) {
+  const op = conv.op;
+  const v = S.verifierCodeWa ? await S.verifierCodeWa(op.code, saisi) : { ok: false, motif: 'absent' };
+  if (!v.ok) {
+    if (v.motif === 'absent') { conv.op = null; return fini('Tu n\'as pas encore choisi ton code WhatsApp : ouvre MyBoutiQ → Régler mon vendeur → « Code WhatsApp ». Rien n\'est enregistré.', 'code-absent'); }
+    if (v.vientDeBloquer && S.alerter) { try { await S.alerter(op.code, { type: 'agt-main', ref: 'code-' + maintenant, titre: '🔒 Code WhatsApp : 3 essais faux', message: 'Ton code WhatsApp est bloqué 1 h. Si ce n\'est pas toi, change-le dans MyBoutiQ.' }); } catch (_e) { /* push indisponible */ } }
+    if (v.motif === 'bloque') { conv.op = null; return fini('🔒 Trop d\'essais : le code WhatsApp est bloqué pendant 1 h. Rien n\'est enregistré.', 'code-bloque'); }
+    return fini('Code faux. ' + (v.reste > 0 ? 'Encore ' + v.reste + ' essai' + (v.reste > 1 ? 's' : '') + '.' : ''), 'code-faux');
+  }
+  let msg;
+  if (op.type === 'confirmer') {
+    const c = S.confirmerCommande ? await S.confirmerCommande(op.code, op.data) : { envoye: false };
+    msg = c.envoye ? '✅ Commande confirmée : ' + op.data.nom + ' a reçu le message.'
+      : '✅ Commande marquée confirmée.' + (c.motif === 'hors24h' ? ' ⚠️ Le client a écrit il y a plus de 24 h : WhatsApp ne permet pas de lui écrire gratuitement. Appelle-le, ou écris-lui depuis ton WhatsApp.' : '');
+  } else {
+    await S.proposer(op.code, 'op', { ...op.data, id: op.id, resume: op.resume, par: 'whatsapp' });
+    msg = '✅ Enregistré. La caisse l\'applique dès que MyBoutiQ s\'ouvre avec internet sur le téléphone du patron.';
+  }
+  noter(conv, 'op', 'Par WhatsApp : ' + op.resume.split('\n')[0], maintenant);
+  conv.dernierOp = { id: op.id, code: op.code, type: op.type, ts: maintenant };
+  conv.op = null;
+  return fini(msg, 'op-appliquee');
+}
+async function annulerOperation(S, conv) {
+  if (conv.op) { conv.op = null; return '❌ Annulé : rien n\'est enregistré.'; }
+  const d = conv.dernierOp;
+  if (!d || d.type === 'confirmer') return 'Rien à annuler depuis WhatsApp. Pour défaire une opération déjà appliquée, fais-le dans l\'app MyBoutiQ.';
+  const r = S.annulerOp ? await S.annulerOp(d.code, d.id) : 'introuvable';
+  conv.dernierOp = null;
+  return r === 'annulee' ? '❌ Dernière opération annulée avant que la caisse l\'applique.' : 'La caisse a déjà appliqué cette opération : défais-la dans l\'app MyBoutiQ (Stock, Dépenses ou Clients).';
 }
 
 // ═══════════════════════════════════════════════════════════════════

@@ -137,7 +137,7 @@ const ctx = (db, tel = '237677111111') => { const v = vitrine(db); return { v, d
 
 // ── 6. Le métier ──
 {
-  const sys = async (db) => { const fc = fauxClaude(() => reponse([texte('ok')])); await repondre({ client: fc, db, conv: { messages: [] }, tel: '237677111111', texte: 'bonjour' }); return fc.appels[0].corps.system.map(x => x.text).join('\n'); };
+  const sys = async (db) => { const fc = fauxClaude(() => reponse([texte('ok')])); await repondre({ client: fc, db, conv: { messages: [] }, tel: '237677111111', texte: 'la robe rouge ?' }); return fc.appels[0].corps.system.map(x => x.text).join('\n'); };
   const ph = boutiqueEnLigne(); ph.cfg.secteur = 'pharmacie';
   const rs = boutiqueEnLigne(); rs.cfg.agent.metier = 'restaurant';
   const bo = boutiqueEnLigne(); bo.cfg.rayon = 'boissons';

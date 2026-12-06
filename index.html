@@ -7445,7 +7445,15 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
   <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
     <div class="shhdr"><div class="shtit">💬 <span id="agc-tit">Commandes WhatsApp</span></div><button class="bcl" onclick="closeSheet('ov-agt-cmds')">✕</button></div>
     <div id="agc-bilan"></div>
+    <div style="padding:0 15px"><button class="eg-btn2" style="width:100%;margin:2px 0 6px" onclick="ouvrirJournalVendeur()">📜 <span id="agc-jrn">Ce que MyVendeur a fait</span></button></div>
     <div style="padding:6px 15px 18px;overflow-y:auto;max-height:72vh" id="agc-liste"></div>
+  </div>
+</div>
+<!-- ⭐ 25.00 — le journal de MyVendeur -->
+<div class="ov" id="ov-agt-jrn" onclick="closeOv(event,'ov-agt-jrn')">
+  <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
+    <div class="shhdr"><div class="shtit">📜 <span id="agj-tit">Ce que MyVendeur a fait</span></div><button class="bcl" onclick="closeSheet('ov-agt-jrn')">✕</button></div>
+    <div style="padding:6px 15px 18px;overflow-y:auto;max-height:78vh" id="agj-liste"></div>
   </div>
 </div>
 <style>
@@ -7457,6 +7465,9 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
 .agc-b{display:flex;gap:8px;align-items:center;margin-top:6px}
 .agc-b .bnxt{margin:0;flex:1}
 .agc-b .eg-btn2{flex:none;margin:0}
+.agt-bandeau{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:9000;background:#15803D;color:#fff;border-radius:14px;padding:11px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 18px rgba(0,0,0,.25);font-size:14.5px}
+.agt-bandeau span{flex:1;cursor:pointer}
+.agt-bandeau button{border:none;background:rgba(255,255,255,.2);color:#fff;border-radius:10px;width:34px;height:34px;font-size:15px;cursor:pointer}
 </style>
 <!-- ⭐ 24.94 — MYVENDEUR : régler son vendeur (prénom, remise, livraison, paiement, missions) -->
 <div class="ov" id="ov-agt-regl" onclick="closeOv(event,'ov-agt-regl')">
@@ -7472,6 +7483,10 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
       <div class="pig"><label class="pl" id="agr-l-hor">🕘 Horaires</label><input class="pi sm" type="text" id="agr-hor" maxlength="120" placeholder="ex : 8 h – 20 h, fermé le dimanche"></div>
       <div class="pig"><label class="pl" id="agr-l-mis">Son travail</label><div class="agr-ch agr-mis" id="agr-mis"></div><div class="agr-ex" id="agr-mis-ex"></div></div>
       <div class="pig"><label class="pl" id="agr-l-infos">Autre chose à savoir (facultatif)</label><textarea class="pi sm" id="agr-infos" maxlength="600" rows="2" placeholder="ex : retouches gratuites, échange sous 3 jours avec le ticket" style="resize:vertical"></textarea></div>
+      <div class="pig agr-cwa"><label class="pl" id="agr-l-cwa">🔒 Code WhatsApp</label>
+        <div class="agr-ex" id="agr-cwa-ex">Pour enregistrer depuis WhatsApp (arrivage, dépense, remboursement…). 4 à 6 chiffres, différent du code de la caisse.</div>
+        <div style="display:flex;gap:8px;align-items:center"><input class="pi sm" type="password" inputmode="numeric" autocomplete="off" id="agr-cwa" maxlength="6" placeholder="••••" style="flex:1;letter-spacing:4px"><button type="button" class="eg-btn2" style="margin:0" onclick="agtCodeWaPoser()" id="agr-cwa-ok">Poser</button></div>
+        <div class="agr-ex" id="agr-cwa-et"></div></div>
       <button class="bnxt" onclick="agtReglagesEnregistrer()">✅ <span id="agr-ok">Enregistrer</span></button>
       <button class="eg-btn2" style="margin-top:8px" onclick="agtReglagesEnregistrer(true)">🤖 <span id="agr-essai">Enregistrer et l'essayer</span></button>
     </div>
@@ -8585,7 +8600,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='24.99'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.00'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -31983,6 +31998,7 @@ async function agentEtat(force){
   }
   agentMajEntrees();
   if(agentAllume())try{agtChargerPropositions(true);}catch(e){}
+  try{agtAppliquerOps(true);}catch(e){}
   return agentAllume();
 }
 // Ce que dit l'app quand le serveur refuse, en une phrase.
@@ -32139,6 +32155,7 @@ async function agtChargerPropositions(force){
     _agtProps=r.j.propositions.filter(function(x){return x&&/^[0-9a-f-]{36}$/.test(String(x.id||''))&&(x.type==='commande'||x.type==='main');}).slice(0,50);
     try{majCote();}catch(e){}
     var o=document.getElementById('ov-agt-cmds');if(o&&o.classList.contains('show'))agtRendreCommandes();
+    _agtBandeau();
   }
 }
 function ouvrirCommandesWhatsApp(){
@@ -32164,6 +32181,7 @@ function agtRendreCommandes(){
       +'<button class="eg-btn2" onclick="agtTraiter(\''+id+'\',\'appliquee\')">✓ '+(fr?'Vu':'Seen')+'</button></div></div>';
     var lignes=(Array.isArray(d.lignes)?d.lignes:[]).slice(0,20);
     return '<div class="agc-c"><div class="agc-t">🛍️ '+(qui||(fr?'Client WhatsApp':'WhatsApp customer'))+' <b style="float:right">'+fmt(Number(d.total)||0)+'</b></div>'
+      +(d.confirmee?'<div class="agc-s" style="color:#15803D;font-weight:800">✅ '+(fr?'Confirmée au client par WhatsApp':'Confirmed to the customer on WhatsApp')+'</div>':'')
       +'<div class="agc-s">'+lignes.map(_agtLigneTxt).join('<br>')+'</div>'
       +(d.livraison?'<div class="agc-s">📍 '+escH(String(d.livraison))+'</div>':'')
       +'<div class="agc-b"><button class="bnxt" onclick="agtPreparer(\''+id+'\')">✅ '+(fr?'Préparer la livraison':'Prepare delivery')+'</button>'
@@ -32304,6 +32322,149 @@ function ouvrirReglagesVendeur(){
   document.getElementById('agr-infos').value=String(a.infos||'');
   _agrRendre();
   document.getElementById('ov-agt-regl').classList.add('show');
+  agtCodeWaEtat();
+}
+// ⭐ 25.00 — LE CODE WHATSAPP (le patron, 06/12/2026 : « tout enregistrer
+// depuis mon WhatsApp, mais avec un mot de passe »). À PART du code de la
+// caisse : le message passe par Meta et reste dans l'historique WhatsApp.
+// Le code part au serveur, qui le hache (PBKDF2) : il n'est gardé ni ici ni
+// dans la boutique synchronisée — seulement le drapeau `waEcrit`.
+async function agtCodeWaEtat(){
+  var fr=(lang==='fr'),z=document.getElementById('agr-cwa-et');if(!z)return;
+  var on=!!(DB.cfg.agent&&DB.cfg.agent.waEcrit);
+  z.textContent=on?(fr?'✅ Code posé. Tu peux enregistrer depuis WhatsApp.':'✅ Code set. You can record from WhatsApp.'):(fr?'Pas encore de code.':'No code yet.');
+  var r=await agentAppel({action:'code_wa'},12000);
+  if(r.s===200&&r.j&&r.j.ok&&!!r.j.pose!==on){var a=DB.cfg.agent||{};a.waEcrit=!!r.j.pose;DB.cfg.agent=a;save();agtCodeWaEtat();}
+}
+async function agtCodeWaPoser(){
+  var fr=(lang==='fr'),i=document.getElementById('agr-cwa'),c=String(i&&i.value||'').replace(/\D/g,'');
+  if(!/^\d{4,6}$/.test(c)){showToast(fr?'Le code WhatsApp fait 4 à 6 chiffres':'The WhatsApp code is 4 to 6 digits');return;}
+  var r=await agentAppel({action:'code_wa',nouveau:c},15000);
+  if(i)i.value='';
+  if(r.s===200&&r.j&&r.j.ok){var a=DB.cfg.agent||{};a.waEcrit=true;DB.cfg.agent=a;save();showToast('🔒 '+(fr?'Code WhatsApp posé':'WhatsApp code set'));agtCodeWaEtat();return;}
+  showToast(String((r.j&&r.j.message)||_agtMotif(r)).replace(/<[^>]*>/g,'').slice(0,160));
+}
+
+// ⭐ 25.00 — LES OPÉRATIONS VENUES DE WHATSAPP. Le patron a préparé sur
+// WhatsApp (« j'ai reçu 3 casiers de Castel »), appuyé sur ✅ et tapé son
+// code. Le serveur n'écrit JAMAIS dans la boutique : l'app applique ici, avec
+// les mêmes écritures que ses écrans (mouvement de stock, dépense,
+// encaissement), et chaque écriture porte l'identifiant de l'opération
+// (waop_…) : deux téléphones qui l'appliquent ne la comptent qu'une fois
+// (la fusion réunit par identifiant).
+var _agtOpsTs=0,_agtOpsEnCours=false;
+function _agtEcritActif(){try{return role==='patron'&&!estDemo()&&!!(DB&&DB.cfg&&DB.cfg.agent&&DB.cfg.agent.waEcrit===true);}catch(e){return false;}}
+// Rend true (appliquée), false (impossible : refusée) ; null = à réessayer.
+function _agtAppliquerOp(d){
+  d=d||{};var fr=(lang==='fr'),id=String(d.id||'').replace(/[^A-Za-z0-9]/g,'').slice(0,30);if(!id)return false;
+  var eid='waop_'+id,now=new Date(),iso=now.toISOString(),dt=now.toLocaleDateString('fr-FR'),wa=fr?' (WhatsApp)':' (WhatsApp)';
+  function art(pid){return (DB.articles||[]).find(function(x){return x&&String(x.id)===String(pid)&&!x.supprime;});}
+  if(d.op==='arrivage'){
+    if((DB.appros||[]).some(function(x){return x&&x.id===eid;}))return true;
+    var a=art(d.pid);if(!a)return false;
+    var parV=a.vr&&a.vr.length&&!utiliseStockBase(a),v=parV?(a.vr||[]).find(function(x){return String(x.id)===String(d.vid);}):null;
+    if(parV&&!v)return false;
+    var q=Math.round((Number(d.qty)||0)*100)/100;if(!(q>0&&q<=100000))return false;
+    var avant=v?(Number(v.stk)||0):getStk(a);
+    if(!Array.isArray(DB.appros))DB.appros=[];
+    DB.appros.push({id:eid,pid:a.id,vid:v?v.id:null,qty:q,dev:_deviceId,date:iso,wa:1});
+    var paU=Number(d.paU)||0;
+    if(paU>0&&!parV&&Math.abs((Number(a.pa)||0)-paU)>=0.01){journalAjouter('prix',a.nm+(fr?' (achat)':' (cost)')+wa,fmt(a.pa||0),fmt(paU));a.pa=paU;if(a.paRefuse)delete a.paRefuse;}
+    journalAjouter('stock',a.nm+(v?' — '+(v.nm||''):'')+wa,fmtQ(avant),fmtQ(avant+q));
+    try{toucheArticle(a.id);}catch(e){}
+    return true;
+  }
+  if(d.op==='depense'){
+    if((DB.depenses||[]).some(function(x){return x&&x.id===eid;}))return true;
+    var m=Math.round(Number(d.amt)||0),nm=String(d.nm||'').replace(/[<>"]/g,' ').trim().slice(0,40);if(!(m>0)||!nm)return false;
+    if(!Array.isArray(DB.depenses))DB.depenses=[];
+    DB.depenses.push({id:eid,nm:nm,amt:m,cat:'autre',date:dt,ts:iso,caisse:d.caisse!==false,vendeur:_nomOperateur(),wa:1});
+    journalAjouter('depense',nm+wa,'',fmt(m)+(d.caisse!==false?'':' ('+(fr?'hors caisse':'not from till')+')'));
+    return true;
+  }
+  if(d.op==='remboursement'){
+    if((DB.encaissements||[]).some(function(x){return x&&x.id===eid;}))return true;
+    var c=(DB.clients||[]).find(function(x){return x&&String(x.id)===String(d.clientId);});if(!c)return false;
+    var du=Number(c.credit)||0;if(du<=0)return false;
+    var recu=Math.min(Math.round(Number(d.amt)||0),du);if(!(recu>0))return false;
+    var mode=['especes','orange','mtn','moov'].indexOf(d.mode)>=0?d.mode:'especes';
+    var e={id:eid,ts:iso,date:dt,clientId:c.id,nm:c.nm,amt:recu,mode:mode,vendeur:_nomOperateur(),wa:1};
+    if(!Array.isArray(DB.encaissements))DB.encaissements=[];
+    DB.encaissements.push(e);
+    c.credit=Math.max(0,du-recu);if(!c.hist)c.hist=[];
+    c.hist.push({date:dt,ts:iso,type:'payment',amt:recu,mode:mode,vendeur:e.vendeur,enc:e.id});
+    c.maj=Date.now();
+    return true;
+  }
+  if(d.op==='prix'){
+    var a2=art(d.pid);if(!a2)return false;
+    var t=d.vid!=null?(a2.vr||[]).find(function(x){return String(x.id)===String(d.vid);}):a2;if(!t)return false;
+    var px=Math.round(Number(d.px)||0);if(!(px>0))return false;
+    if(Number(t.px)!==px){journalAjouter('prix',a2.nm+(t!==a2?' — '+(t.nm||''):'')+wa,fmt(t.px||0),fmt(px));t.px=px;try{toucheArticle(a2.id);}catch(e){}}
+    return true;
+  }
+  if(d.op==='article'){
+    var n=String(d.nm||'').replace(/[<>"]/g,' ').replace(/\s+/g,' ').trim().slice(0,40),p=Math.round(Number(d.px)||0);if(!n||!(p>0))return false;
+    if(_articleExistant(n))return true;
+    var na={id:_prochainIdArticle(),nm:n,e:'📦',img:null,cat:'Autre',px:p,pa:Math.max(0,Math.round(Number(d.pa)||0)),stk:0,stk0:0,al:5,vd:0,vr:[],rt:false,um:null,umSac:null,umCont:null,umNom:null,waop:eid};
+    DB.articles.push(na);
+    var st=Math.round((Number(d.stk)||0)*100)/100;if(st>0)definirStock(na,null,st);
+    journalAjouter('creation',n+wa,'',fmt(p));
+    try{toucheArticle(na.id);}catch(e){}
+    return true;
+  }
+  return false;
+}
+async function agtAppliquerOps(force){
+  if(!_agtEcritActif()||navigator.onLine===false||_agtOpsEnCours)return 0;
+  if(!force&&Date.now()-_agtOpsTs<120000)return 0;
+  _agtOpsTs=Date.now();_agtOpsEnCours=true;
+  var n=0,fr=(lang==='fr');
+  try{
+    var r=await agentAppel({action:'ops'},20000);
+    if(!(r.s===200&&r.j&&r.j.ok&&Array.isArray(r.j.ops)))return 0;
+    var faits=[];
+    r.j.ops.slice(0,50).forEach(function(p){
+      if(!p||!/^[0-9a-f-]{36}$/.test(String(p.id||'')))return;
+      var res=null;try{res=_agtAppliquerOp(p.data);}catch(e){res=null;}
+      if(res!==null)faits.push([p.id,res]);if(res)n++;
+    });
+    if(n){save();try{_apresMouvementStock();}catch(e){}try{renderProd(DB.articles);renderStock(DB.articles);}catch(e){}
+      showToast('📲 '+n+' '+(fr?(n>1?'opérations WhatsApp enregistrées':'opération WhatsApp enregistrée'):(n>1?'WhatsApp operations saved':'WhatsApp operation saved')));}
+    // Marquées APRÈS la sauvegarde : un téléphone coupé au milieu les retrouvera.
+    for(var i=0;i<faits.length;i++)await agentAppel({action:'traiter',id:faits[i][0],statut:faits[i][1]?'appliquee':'refusee'},15000);
+  }finally{_agtOpsEnCours=false;}
+  return n;
+}
+try{setInterval(function(){try{if(document.visibilityState!=='hidden')agtAppliquerOps();}catch(e){}},120000);
+  document.addEventListener('visibilitychange',function(){try{if(document.visibilityState==='visible')agtAppliquerOps();}catch(e){}});
+  window.addEventListener('online',function(){try{agtAppliquerOps(true);}catch(e){}});}catch(e){}
+
+// ⭐ 25.00 — LE JOURNAL DE MYVENDEUR : ce qu'il a accordé, refusé, passé.
+var AGT_JRN_ICONES={remise:'🏷️',contre:'🤝',refus:'⛔',commande:'🛍️',main:'🙋',op:'📲'};
+async function ouvrirJournalVendeur(){
+  var fr=(lang==='fr'),z=document.getElementById('agj-liste');if(!z)return;
+  z.innerHTML='<div style="padding:18px;text-align:center;color:var(--M)">…</div>';
+  document.getElementById('ov-agt-jrn').classList.add('show');
+  var r=await agentAppel({action:'journal'},15000);
+  if(!(r.s===200&&r.j&&r.j.ok&&Array.isArray(r.j.journal))){z.innerHTML='<div style="padding:18px;text-align:center;color:var(--M)">'+escH(_agtMotif(r).replace(/<[^>]*>/g,''))+'</div>';return;}
+  if(!r.j.journal.length){z.innerHTML='<div style="padding:18px;text-align:center;color:var(--M);font-weight:700">'+(fr?'Rien encore : le journal se remplit dès que ton vendeur répond.':'Nothing yet.')+'</div>';return;}
+  z.innerHTML=r.j.journal.slice(0,60).map(function(j){
+    var d=new Date(Number(j.ts)||0),h=isNaN(d)?'':(d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
+    return '<div class="agc-c"><div class="agc-s"><b>'+(AGT_JRN_ICONES[String(j.t)]||'•')+' '+escH(String(j.txt||''))+'</b></div><div class="agc-s" style="color:var(--M);font-size:12px">'+escH(h)+(j.qui?' · '+escH(String(j.qui)):'')+'</div></div>';
+  }).join('');
+}
+// ⭐ 25.00 — LE BANDEAU « N commandes WhatsApp t'attendent » (téléphone
+// rallumé après une nuit éteinte) : une fois par ouverture, touché = la liste.
+function _agtBandeau(){
+  try{
+    var n=_agtProps.filter(function(p){return p&&p.type==='commande';}).length,b=document.getElementById('agt-bandeau');
+    if(!n||sessionStorage.getItem('mb_agt_bandeau')){if(b)b.remove();return;}
+    var o=document.getElementById('ov-agt-cmds');if(o&&o.classList.contains('show'))return;
+    if(!b){b=document.createElement('div');b.id='agt-bandeau';b.className='agt-bandeau';document.body.appendChild(b);}
+    var fr=(lang==='fr');
+    b.innerHTML='<span onclick="sessionStorage.setItem(\'mb_agt_bandeau\',1);this.parentNode.remove();ouvrirCommandesWhatsApp()">🛒 <b>'+n+'</b> '+(fr?(n>1?'commandes WhatsApp t\'attendent':'commande WhatsApp t\'attend'):(n>1?'WhatsApp orders waiting':'WhatsApp order waiting'))+'</span><button aria-label="Fermer" onclick="sessionStorage.setItem(\'mb_agt_bandeau\',1);this.parentNode.remove()">✕</button>';
+  }catch(e){}
 }
 function _agrBtn(on,attr,html,off){return '<button type="button" class="'+(on?'on':'')+'"'+(off?' disabled':'')+' onclick="'+attr+'">'+html+'</button>';}
 function _agrRendre(){

@@ -32,11 +32,11 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 // Version fixée, la même que `voix` : une mise à jour du SDK ne doit pas
 // changer MyVendeur sans passer par le banc.
 import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';
-import { repondre } from './cerveau.js';
+import { repondre, reservationsDe } from './cerveau.js';
 import { apprendreOffres } from './offres.js';
 import { politique, politiqueEssai, lireReglages, coutUSD } from './recharge.js';
-import { signatureValide, verifierAbonnement, lireWebhook, traiterSur } from './whatsapp.js';
-import { repondrePatron } from './patron.js';
+import { signatureValide, verifierAbonnement, lireWebhook, traiterSur, messageTexte } from './whatsapp.js';
+import { repondrePatron, codeWaValide, hacherCodeWa } from './patron.js';
 import { transcrireGroq } from './transcrire.js';
 import { DEMO_CODE, boutiqueDemo, nomVendeur, CONSIGNE_DEMO, rappel, messageRefus } from './demo.js';
 
@@ -89,9 +89,11 @@ async function autoriser(req: Request, code: string, pin: string): Promise<Autor
   return data as Autorisation;
 }
 
-async function compter(code: string, reponses: number, images: number, appels: number, cout: number) {
+async function compter(code: string, reponses: number, images: number, appels: number, cout: number, essai = false) {
   // En arrière-plan quand c'est possible : la réponse n'attend pas le compteur.
-  const p = Promise.resolve(db.rpc('agent_compter', { p_code: code, p_reponses: reponses, p_images: images, p_appels: appels, p_cout: cout }));
+  // `essai` (06/12/2026) : l'essai dans l'app est compté à part, pour fixer un
+  // prix sur l'usage des vrais clients et pas sur celui des testeurs.
+  const p = Promise.resolve(db.rpc('agent_compter', { p_code: code, p_reponses: reponses, p_images: images, p_appels: appels, p_cout: cout, p_essai: essai }));
   const ER = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (p: unknown) => void } }).EdgeRuntime;
   if (ER && typeof ER.waitUntil === 'function') ER.waitUntil(p); else await p;
 }
@@ -125,7 +127,62 @@ async function politiqueServeur(code: string) {
   const j = l.find(x => x.jour === jour) || { reponses: 0, images: 0 };
   return politique(reg, ab, { jour: { reponses: j.reponses, images: j.images }, mois: { reponses: l.reduce((k, x) => k + (x.reponses || 0), 0) } });
 }
+// ── Les écritures du patron et les commandes en attente (06/12/2026) ──
+async function commandesEnAttente(code: string) {
+  const { data } = await db.from('agent_propositions').select('id, data, cree_le').eq('code', code).eq('type', 'commande').eq('statut', 'en_attente').order('cree_le', { ascending: true }).limit(50);
+  return data || [];
+}
+const egalTemps = (a: string, b: string) => { let d = a.length ^ b.length; for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0); return d === 0; };
+async function verifierCodeWa(code: string, saisi: string) {
+  const { data: c } = await db.from('agent_codes_wa').select('sel, hash, essais, bloque_jusqua').eq('code', code).maybeSingle();
+  if (!c) return { ok: false, motif: 'absent' };
+  if (c.bloque_jusqua && Date.parse(c.bloque_jusqua) > Date.now()) return { ok: false, motif: 'bloque' };
+  if (egalTemps(await hacherCodeWa(saisi, c.sel), String(c.hash))) {
+    await db.from('agent_codes_wa').update({ essais: 0, bloque_jusqua: null }).eq('code', code);
+    return { ok: true };
+  }
+  const essais = (Number(c.essais) || 0) + 1;
+  if (essais >= 3) {
+    await db.from('agent_codes_wa').update({ essais: 0, bloque_jusqua: new Date(Date.now() + 3600e3).toISOString() }).eq('code', code);
+    return { ok: false, motif: 'bloque', vientDeBloquer: true };
+  }
+  await db.from('agent_codes_wa').update({ essais }).eq('code', code);
+  return { ok: false, motif: 'faux', reste: 3 - essais };
+}
+// La commande confirmée : marquée, et le client prévenu par le numéro de la
+// boutique — seulement s'il a écrit il y a moins de 24 h (au-delà, Meta veut
+// un message modèle payant : on le dit au patron au lieu de payer).
+async function confirmerCommande(code: string, d: { propId: string; tel: string; total: number }) {
+  if (!/^[0-9a-f-]{36}$/.test(String(d.propId || ''))) return { envoye: false, motif: 'id' };
+  const { data: p } = await db.from('agent_propositions').select('id, data').eq('id', d.propId).eq('code', code).maybeSingle();
+  if (!p) return { envoye: false, motif: 'introuvable' };
+  await db.from('agent_propositions').update({ data: { ...(p.data || {}), confirmee: new Date().toISOString() } }).eq('id', p.id);
+  const tel = String(p.data && p.data.tel || '').replace(/\D/g, '');
+  const [{ data: cv }, { data: num }, { data: b }] = await Promise.all([
+    db.from('agent_conversations').select('data').eq('code', code).eq('tel', tel).eq('canal', 'client').maybeSingle(),
+    db.from('agent_numeros').select('phone_number_id, jeton').eq('code', code).eq('role', 'boutique').eq('actif', true).maybeSingle(),
+    db.from('boutiques').select('data').eq('code', code).maybeSingle(),
+  ]);
+  const dernier = Number(cv && cv.data && cv.data.dernier) || 0;
+  if (!num || !tel || Date.now() - dernier > 23.5 * 3600e3) return { envoye: false, motif: 'hors24h' };
+  const nom = String(b && b.data && b.data.cfg && b.data.cfg.nom || 'La boutique').replace(/[<>"\u0000-\u001f]/g, ' ').slice(0, 40);
+  const tot = String(Math.round(Number(p.data.total) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  await fetch(GRAPH + '/' + num.phone_number_id + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + jetonDe(num.jeton), 'Content-Type': 'application/json' },
+    body: JSON.stringify(messageTexte(tel, '✅ ' + nom + ' : ta commande est confirmée (' + tot + '). Merci 🙏')) });
+  return { envoye: true };
+}
+async function annulerOp(code: string, opId: string) {
+  const { data } = await db.from('agent_propositions').select('id').eq('code', code).eq('type', 'op').eq('statut', 'en_attente').eq('data->>id', opId).limit(1);
+  if (!data || !data.length) return 'deja';
+  await db.from('agent_propositions').update({ statut: 'refusee', traite_le: new Date().toISOString() }).eq('id', data[0].id);
+  return 'annulee';
+}
 const servicesWhatsApp = (cleA: string) => ({
+  reservations: async (code: string) => reservationsDe(await commandesEnAttente(code)),
+  commandesEnAttente,
+  verifierCodeWa,
+  confirmerCommande,
+  annulerOp,
   numero: async (id: string) => {
     const { data } = await db.from('agent_numeros').select('role, code, jeton').eq('phone_number_id', id).eq('actif', true).maybeSingle();
     return data ? { role: data.role, code: data.code, jeton: jetonDe(data.jeton) } : null;
@@ -250,6 +307,29 @@ async function demo(req: Request, c: Record<string, unknown>): Promise<Response>
   return rep({ ok: true, texte: (r.texte || '') + rappel(conv.demoN, reste, langue), recus: r.recus || [], photos: r.photos || [], reste, nom: nomVendeur(langue) });
 }
 
+// ⭐ 06/12/2026 — LA RELANCE UNIQUE (« le mode commerçant absent ») : une
+// commande WhatsApp pas traitée après 2 h fait sonner le téléphone du patron
+// UNE fois de plus. Appelée chaque heure par pg_cron (agent-relances), avec
+// le secret de tournée que `notifier` partage.
+async function relances(req: Request): Promise<Response> {
+  const { data: k } = await db.from('notif_cles').select('secret_tournee').eq('id', 1).maybeSingle();
+  if (!k || !k.secret_tournee || !egalTemps(req.headers.get('x-tournee') || '', String(k.secret_tournee))) return rep({ ok: false, motif: 'secret' }, 401);
+  const avant = new Date(Date.now() - 2 * 3600e3).toISOString();
+  const { data } = await db.from('agent_propositions').select('id, code, data').eq('type', 'commande').eq('statut', 'en_attente').lt('cree_le', avant).is('data->relance', null).limit(100);
+  let n = 0;
+  for (const p of data || []) {
+    const d = p.data || {}, qui = String(d.nom || d.nomWhatsApp || 'Un client').replace(/[<>"\u0000-\u001f]/g, ' ').slice(0, 30);
+    const tot = String(Math.round(Number(d.total) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    try {
+      await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/notifier', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tournee': k.secret_tournee },
+        body: JSON.stringify({ action: 'alerte', code: p.code, type: 'agt-commande', ref: String(p.id).slice(0, 36) + '-r', titre: '⏰ Commande WhatsApp en attente · ' + tot + ' F', message: qui + ' attend depuis plus de 2 h. Ouvre MyBoutiQ pour la confirmer.' }) });
+    } catch (_e) { /* push indisponible */ }
+    await db.from('agent_propositions').update({ data: { ...d, relance: new Date().toISOString() } }).eq('id', p.id);
+    n++;
+  }
+  return rep({ ok: true, relances: n });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // ── WhatsApp : vérification de l'abonnement, puis les messages signés ──
@@ -263,6 +343,7 @@ Deno.serve(async (req: Request) => {
   try {
     const c = await req.json().catch(() => ({}));
     if (c.action === 'demo') return await demo(req, c);
+    if (c.action === 'relances') return await relances(req);
     const code = String(c.code || ''), pin = String(c.pin || '');
     const a = await autoriser(req, code, pin);
     if (!a.ok) return rep({ ok: false, motif: a.motif, attente: a.attente }, a.motif === 'serveur' ? 500 : 403);
@@ -284,6 +365,30 @@ Deno.serve(async (req: Request) => {
       const { data } = await db.from('agent_propositions').select('id, type, data, cree_le')
         .eq('code', code).eq('statut', 'en_attente').order('cree_le', { ascending: true }).limit(50);
       return rep({ ok: true, propositions: data || [] });
+    }
+    // ⭐ 06/12/2026 — le code WhatsApp (à part du PIN de la caisse), haché ici.
+    if (c.action === 'code_wa') {
+      if (c.supprimer) { await db.from('agent_codes_wa').delete().eq('code', code); return rep({ ok: true, pose: false }); }
+      if (c.nouveau == null) { const { data } = await db.from('agent_codes_wa').select('code').eq('code', code).maybeSingle(); return rep({ ok: true, pose: !!data }); }
+      const { data: b } = await db.from('boutiques').select('data').eq('code', code).maybeSingle();
+      const err = codeWaValide(String(c.nouveau), b && b.data && b.data.cfg && b.data.cfg.pin);
+      if (err) return rep({ ok: false, motif: 'code', message: err }, 400);
+      const sel = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x => x.toString(16).padStart(2, '0')).join('');
+      await db.from('agent_codes_wa').upsert({ code, sel, hash: await hacherCodeWa(String(c.nouveau), sel), essais: 0, bloque_jusqua: null, maj_le: new Date().toISOString() });
+      return rep({ ok: true, pose: true });
+    }
+    // Les opérations confirmées par le code WhatsApp, à appliquer par l'app.
+    if (c.action === 'ops') {
+      const { data } = await db.from('agent_propositions').select('id, data, cree_le').eq('code', code).eq('type', 'op').eq('statut', 'en_attente').order('cree_le', { ascending: true }).limit(50);
+      return rep({ ok: true, ops: data || [] });
+    }
+    // Le journal de MyVendeur : ce qu'il a accordé, refusé, passé (conversations).
+    if (c.action === 'journal') {
+      const { data } = await db.from('agent_conversations').select('tel, data, maj_le').eq('code', code).eq('canal', 'client').order('maj_le', { ascending: false }).limit(40);
+      const L: { ts: number; t: string; txt: string; qui: string }[] = [];
+      for (const r of data || []) for (const j of (r.data && Array.isArray(r.data.journal) ? r.data.journal : [])) L.push({ ts: Number(j.ts) || 0, t: String(j.t || ''), txt: String(j.txt || ''), qui: String((r.data && r.data.nom) || r.tel || '').slice(0, 40) });
+      L.sort((a, b) => b.ts - a.ts);
+      return rep({ ok: true, journal: L.slice(0, 60) });
     }
     if (c.action === 'traiter') {
       const statut = c.statut === 'refusee' ? 'refusee' : 'appliquee';
@@ -309,7 +414,7 @@ Deno.serve(async (req: Request) => {
       const { data: b } = await db.from('boutiques').select('data').eq('code', code).eq('actif', true).maybeSingle();
       const existants = b && b.data && Array.isArray(b.data.articles) ? b.data.articles.map((x: { id: unknown; nm: unknown }) => ({ id: x.id, nm: x.nm })) : [];
       const r = await apprendreOffres(clientClaude(k), { image: images[0] || null, texte: String(c.texte || ''), existants });
-      await compter(code, 1, images.length ? 1 : 0, 1, coutUSD(r.modele, { entree: r.usage?.input_tokens, sortie: r.usage?.output_tokens }));
+      await compter(code, 1, images.length ? 1 : 0, 1, coutUSD(r.modele, { entree: r.usage?.input_tokens, sortie: r.usage?.output_tokens }), !a.boutique);
       return rep({ ok: true, articles: r.articles, illisible: r.illisible });
     }
 
@@ -325,7 +430,7 @@ Deno.serve(async (req: Request) => {
       // L'essai garde la conversation pour continuer, mais NE propose RIEN à la
       // caisse : une commande de démonstration ne doit pas arriver à livrer.
       await db.from('agent_conversations').upsert({ code, tel: 'essai:patron', canal: 'essai', data: conv, maj_le: new Date().toISOString() });
-      if (r.unites) await compter(code, r.unites - (images.length ? Math.min(images.length, 3) : 0), Math.min(images.length, 3), r.usage.appels, coutUSD(r.modele || '', r.usage));
+      if (r.unites) await compter(code, r.unites - (images.length ? Math.min(images.length, 3) : 0), Math.min(images.length, 3), r.usage.appels, coutUSD(r.modele || '', r.usage), true);
       return rep({ ok: true, texte: r.texte, recus: r.recus, photos: r.photos || [], commandes: r.actions.filter(x => x.type === 'commande').length, arret: r.arret, essai: true });
     }
     return rep({ ok: false, motif: 'action' }, 400);

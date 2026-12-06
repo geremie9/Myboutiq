@@ -68,7 +68,7 @@ function monde({ script, actif = true, patron = null } = {}) {
     alerter: async (code, a) => { W.alertes.push({ code, ...a }); if (W.pushEnPanne) throw new Error('push en panne'); },
     telecharger: async (id, jeton) => { W.telecharges.push([id, jeton]); return id === 'VIDE' ? null : { mime: id.startsWith('A') ? 'audio/ogg' : 'image/jpeg', base64: 'QUJD' }; },
     transcrire: async (b64, mime, mots) => { W.transcrits.push([mime, mots.length]); return W.transcription == null ? 'la robe rouge c\'est combien' : W.transcription; },
-    envoyer: async (numeroId, jeton, m) => { W.envois.push({ numeroId, jeton, to: m.to, body: m.text ? m.text.body : '', image: m.image || null }); },
+    envoyer: async (numeroId, jeton, m) => { W.envois.push({ numeroId, jeton, to: m.to, body: m.text ? m.text.body : m.interactive ? m.interactive.body.text : '', image: m.image || null }); },
     repondre: (a) => repondre({ client: fc, ...a }),
     repondrePatron: (a) => repondrePatron({ client: fc, maintenant: Date.now(), ...a }),
     cout: () => 0.0001,
@@ -127,10 +127,10 @@ t(r.fait === 'client' && W.envois.length === 1, '2 h plus tard sans réponse du 
 
 // ── 5. Boutique éteinte, recharge vide ──
 W = monde({ actif: false });
-r = await traiter(premier(textMsg('237677111111', 'bonjour')), W.S);
+r = await traiter(premier(textMsg('237677111111', 'la robe rouge ?')), W.S);
 t(r.fait === 'eteinte' && W.envois.length === 0 && W.fc.appels.length === 0, 'boutique pas allumée : MyVendeur ne dit rien, le patron répond comme avant');
 W = monde(); W.usage.jour.reponses = 300;
-r = await traiter(premier(textMsg('237677111111', 'bonjour')), W.S);
+r = await traiter(premier(textMsg('237677111111', 'la robe rouge ?')), W.S);
 t(W.fc.appels.length === 0 && W.envois.length === 1 && /Je vérifie/.test(W.envois[0].body), 'plafond du jour atteint : pas d\'appel payant, le client reçoit « je vérifie… je reviens vers toi » (06/12 : plus « je préviens le commerçant »)');
 
 // ── 6. Photos et vocaux ──
@@ -152,7 +152,7 @@ t(r.fait === 'type-inconnu' && W.envois.length === 1 && W.fc.appels.length === 0
 
 // ── 7. Une conversation qui se repose 24 h ──
 W = monde();
-await traiter(premier(textMsg('237677111111', 'bonjour')), W.S);
+await traiter(premier(textMsg('237677111111', 'la robe rouge ?')), W.S);
 W.maintenant += 25 * 3600e3;
 await traiter(premier(textMsg('237677111111', 'et aujourd\'hui ?')), W.S);
 t(W.fc.appels[1].corps.messages.length === 1 && JSON.parse(W.convs['CHIC0001|237677111111|client']).nom === 'Awa', 'après 24 h : une page blanche (la réponse ne coûte pas l\'historique), le nom du client reste');
