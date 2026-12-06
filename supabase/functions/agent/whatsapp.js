@@ -106,6 +106,10 @@ export const BOUTONS_RECU = [{ id: 'cmd_ok', titre: '✅ C\'est bon' }, { id: 'c
 export const BOUTONS_OP = [{ id: 'op_ok', titre: '✅ Confirmer' }, { id: 'op_non', titre: '❌ Annuler' }];
 // Le vocal compris, redit au client (« 🎤 J'ai entendu : … ») : écrit par le
 // CODE avec la transcription exacte, jamais reformulé par le modèle.
+// Un vocal (25.01) : le fichier est d'abord déposé chez Meta (index.ts), puis envoyé par son identifiant.
+export function messageAudio(vers, mediaId) {
+  return { messaging_product: 'whatsapp', recipient_type: 'individual', to: String(vers), type: 'audio', audio: { id: String(mediaId) } };
+}
 export const echoVocal = (t) => '🎤 J\'ai entendu : « ' + court(t, 200) + ' »\n\n';
 
 const MSG = {
@@ -264,28 +268,41 @@ export async function traiter(ev, S, suivi = {}) {
 
   // ── Un client qui écrit au numéro de la boutique : MyVendeur ──
   const reserve = S.reservations ? await S.reservations(code).catch(() => null) : null;
-  const r = await S.repondre({ db, conv, tel: ev.de, texte, images, credit: pol.credit, reserve, consignes: vocal ? ['Le client a envoyé un vocal, transcrit automatiquement : un mot peut être mal entendu. En cas de doute sur un article, une quantité ou un prix, redemande.'] : [] });
+  const options = { paiementLien: !!(S.paiementActif && await S.paiementActif(code, db)) };
+  const r = await S.repondre({ db, conv, tel: ev.de, texte, images, credit: pol.credit, reserve, options, consignes: vocal ? ['Le client a envoyé un vocal, transcrit automatiquement : un mot peut être mal entendu. En cas de doute sur un article, une quantité ou un prix, redemande.'] : [] });
   // Le nom WhatsApp du client aide le patron à le reconnaître dans la caisse.
   if (ev.nom && !conv.nom) conv.nom = ev.nom;
   await S.ecrireConv(code, ev.de, canal, conv);
   if (r.unites) await S.compter(code, r.unites - images.length, images.length, r.usage ? r.usage.appels : 0, S.cout ? S.cout(r.modele || '', r.usage) : 0);
+  const ids = {};   // l'identifiant de chaque commande dans la caisse (pour le lien de paiement)
   for (const a of r.actions || []) {
     let p = null;
     if (a.type === 'commande') p = { type: 'commande', data: { ...a.commande, nomWhatsApp: conv.nom || null } };
     if (a.type === 'main') p = { type: 'main', data: { tel: ev.de, nom: conv.nom || null, raison: a.raison, resume: a.resume } };
     if (!p) continue;
     // ⚠️ 06/12/2026 : une caisse injoignable ne doit pas priver le client de sa réponse.
-    try { await S.proposer(code, p.type, p.data); } catch (_e) { /* la commande reste dans la conversation, et l'alerte ci-dessous part quand même */ }
+    try { const pid = await S.proposer(code, p.type, p.data); if (a.type === 'commande' && pid) ids[a.commande.id] = pid; } catch (_e) { /* la commande reste dans la conversation, et l'alerte ci-dessous part quand même */ }
     // Le téléphone du patron sonne (Web Push) : une commande qui attend la
     // nuit dans un tiroir, c'est un client perdu. Une alerte ratée ne bloque
     // jamais la réponse au client.
     if (S.alerter) { try { await S.alerter(code, alerte(p.type, p.data, db && db.cfg && db.cfg.lang, db && db.cfg && db.cfg.nom)); } catch (_e) { /* push indisponible */ } }
   }
   if (r.texte) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, (vocal ? echoVocal(texte) : '') + r.texte));
+  // ⭐ 25.01 — la réponse aussi en vocal, SEULEMENT si le client a parlé (coût, et
+  // celui qui parle préfère écouter). Sans clé de voix : rien, le texte suffit.
+  if (vocal && r.texte && S.synthese) { try { const mid = await S.synthese(ev.numeroId, n.jeton, r.texte); if (mid) await S.envoyer(ev.numeroId, n.jeton, messageAudio(ev.de, mid)); } catch (_e) { /* voix indisponible : le texte est parti */ } }
   // Les photos demandées (au plus 3), puis les reçus — avec deux boutons :
   // « ✅ C'est bon » (réponse gratuite, sans l'IA) et « ✏️ Modifier ».
   for (const ph of (r.photos || []).slice(0, 3)) await S.envoyer(ev.numeroId, n.jeton, messageImage(ev.de, ph.url, ph.legende));
   for (const x of r.recus || []) await S.envoyer(ev.numeroId, n.jeton, x.length <= 1000 ? messageBoutons(ev.de, x, BOUTONS_RECU) : messageTexte(ev.de, x));
+  // ⭐ 25.01 — le lien de paiement demandé par le vendeur (lien_paiement) : créé
+  // ICI par l'opérateur, jamais écrit par le modèle.
+  if (r.lien && S.creerLienPaiement) {
+    const c = (conv.commandes || []).find(x => x.id === r.lien.commande);
+    let url = null; try { url = c ? await S.creerLienPaiement(code, ids[c.id] || null, c, db) : null; } catch (_e) { url = null; }
+    await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, url ? '💳 Pour payer ' + enF(c.total) + ' par Orange Money ou MTN MoMo : ' + url + '\nLa boutique est prévenue dès que l\'argent arrive.'
+      : 'Le paiement en ligne ne marche pas à l\'instant : paie comme indiqué par la boutique, elle confirme à réception.'));
+  }
   return { fait: r.texte == null ? 'silence-patron' : 'client', arret: r.arret };
 }
 
@@ -331,6 +348,10 @@ async function verifierEtAppliquer(ev, S, n, conv, code, saisi, maintenant, fini
     const c = S.confirmerCommande ? await S.confirmerCommande(op.code, op.data) : { envoye: false };
     msg = c.envoye ? '✅ Commande confirmée : ' + op.data.nom + ' a reçu le message.'
       : '✅ Commande marquée confirmée.' + (c.motif === 'hors24h' ? ' ⚠️ Le client a écrit il y a plus de 24 h : WhatsApp ne permet pas de lui écrire gratuitement. Appelle-le, ou écris-lui depuis ton WhatsApp.' : '');
+  } else if (op.type === 'vente_credit') {
+    // Une vente passe par la vraie caisse : elle attend dans « Commandes WhatsApp ».
+    await S.proposer(op.code, 'commande', { id: 'wacred_' + op.id, source: 'patron', credit: { clientId: op.data.clientId, echeance: op.data.echeance }, nom: op.data.nom, lignes: op.data.lignes, total: op.data.total, resume: op.resume });
+    msg = '✅ Préparée. Dans MyBoutiQ → Commandes WhatsApp → « 🧾 Enregistrer la vente à crédit » : un appui sur Encaisser et c\'est fait (reçu, stock et dette).';
   } else {
     await S.proposer(op.code, 'op', { ...op.data, id: op.id, resume: op.resume, par: 'whatsapp' });
     msg = '✅ Enregistré. La caisse l\'applique dès que MyBoutiQ s\'ouvre avec internet sur le téléphone du patron.';

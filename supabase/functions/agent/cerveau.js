@@ -267,6 +267,10 @@ export const CONSIGNE = [
   // au client. Nous : on répond à tout ce qu'on sait, on ne passe la main que
   // pour le reste, et on le dit.
   'Si le client pose plusieurs questions, réponds à CHACUNE de celles que tu peux (prix, stock, calcul du total, photo, commande), dans l\'ordre, en une seule réponse. Ne passe la main que pour ce que tu ne peux vraiment pas faire, et dis-le au client dans la même réponse. Un article absent du catalogue : dis simplement que la boutique ne l\'a pas, sans inventer.',
+  // 25.01 — le mélange de langues, « comme la dernière fois », le lien de paiement.
+  'Le client mélange souvent les langues dans une même phrase (« How much for this one? Je prends deux cartons, but give me small discount ») : comprends tout, et réponds dans la langue principale de son message.',
+  'Si le client dit « comme la dernière fois », « la même chose », ou revient sans préciser, appelle derniere_commande. Quand il dit une préférence durable (sa taille, sa couleur, sa marque, son quartier), garde-la avec noter_preference, sans le lui annoncer.',
+  'Si l\'outil lien_paiement existe et que le client veut payer maintenant par mobile money une commande créée, appelle-le : le lien part tout seul après ta réponse. Sans cet outil, donne les moyens de paiement des infos de la boutique.',
   'Une commande créée n\'est PAS payée : dis au client que le commerçant confirme et donne le moyen de paiement (voir les infos de la boutique). Ne promets jamais une livraison, un délai ou un cadeau que les infos de la boutique ne donnent pas.',
 ].join('\n');
 function blocBoutique(v) {
@@ -308,7 +312,7 @@ export const OUTILS = [
     input_schema: objet({}) },
   { name: 'passer_la_main', strict: true,
     description: 'Prévient le commerçant qu\'il doit s\'occuper lui-même de ce client. Après cet outil, dis au client ce que la boutique FAIT pour lui, comme un bon vendeur : « je vérifie le stock au magasin », « je vérifie la réception du paiement », « je regarde ta commande », « je regarde avec le responsable », et que tu reviens vers lui très vite. Ne dis jamais seulement « je préviens le commerçant ».',
-    input_schema: objet({ raison: { type: 'string', enum: ['reclamation', 'hors_catalogue', 'demande_du_patron', 'client_mecontent', 'langue', 'paiement_a_verifier', 'modification_commande', 'rendez_vous', 'autre'] }, resume: { type: 'string', description: 'Une phrase pour le commerçant : ce que veut le client.' } }) },
+    input_schema: objet({ raison: { type: 'string', enum: ['reclamation', 'hors_catalogue', 'demande_du_patron', 'client_mecontent', 'langue', 'paiement_a_verifier', 'modification_commande', 'rendez_vous', 'autre'] }, resume: { type: 'string', description: 'Une phrase pour le commerçant : ce que veut le client.' }, montant_vu: NUL({ type: 'integer', description: 'Pour paiement_a_verifier : le montant écrit sur la capture, si tu le lis ; sinon null.' }) }) },
   // 07/12/2026 (auto-évaluation) : sur WhatsApp, on vend sur photo ; et
   // « ma commande arrive quand ? » n'avait pas de réponse.
   { name: 'montrer_photo', strict: true,
@@ -317,13 +321,24 @@ export const OUTILS = [
   { name: 'suivre_commande', strict: true,
     description: 'Dit où en sont les commandes du client qui écrit (d\'après son numéro WhatsApp) : en attente de confirmation, prête, en route, livrée, et ce qui reste à payer.',
     input_schema: objet({}) },
+  // 25.01 — « comme la dernière fois » (la piste n° 7 de l'évaluation).
+  { name: 'derniere_commande', strict: true,
+    description: 'Ce que le client qui écrit a acheté les dernières fois (WhatsApp et caisse, d\'après son numéro), avec ses préférences notées : pour « comme la dernière fois ».',
+    input_schema: objet({}) },
+  { name: 'noter_preference', strict: true,
+    description: 'Garde une préférence durable du client (taille, couleur, marque, quartier de livraison), pour les prochaines fois.',
+    input_schema: objet({ preference: { type: 'string', description: 'Courte, ex. « taille L », « sandales pointure 39 », « livré à Bonamoussadi ».' } }) },
+  { name: 'lien_paiement', strict: true,
+    description: 'Envoie au client un lien pour payer par Orange Money ou MTN MoMo la dernière commande créée dans cette conversation.',
+    input_schema: objet({}) },
 ];
 
 // Les outils de LA boutique, selon ses missions. L'ordre reste celui
 // d'OUTILS (il est dans le préfixe du cache de cette boutique).
-export function outilsPour(cfg) {
+export function outilsPour(cfg, options = {}) {
   const sansCommandes = !cfg.missions.includes('commandes');
-  return OUTILS.filter(o => !(sansCommandes && (o.name === 'negocier' || o.name === 'creer_commande')));
+  return OUTILS.filter(o => !(sansCommandes && (o.name === 'negocier' || o.name === 'creer_commande' || o.name === 'lien_paiement'))
+    && !(o.name === 'lien_paiement' && !options.paiementLien));
 }
 // Les images du client : bornées, vérifiées, en blocs pour l'API.
 export function blocsImages(images) {
@@ -396,6 +411,36 @@ export function chercher(v, texte) {
     .map(({ a }) => ({ article_id: a.id, nom: a.nm, prix: a.px || null, sortes: a.vr.map(s => ({ sorte_id: s.id, nom: s.nm, prix: s.px })) }));
 }
 
+// ⭐ 25.01 — CE QUE LE CLIENT A REGARDÉ (pour la relance du jour, si le patron
+// l'a cochée : index.ts, action relances). Effacé dès qu'il commande.
+function interesse(conv, items) {
+  conv.interet = { ts: Date.now(), articles: items.slice(0, 3).map(x => ({ id: String(x.id), vid: x.vid == null ? null : String(x.vid), nm: propre(x.nm, 50) })) };
+}
+// ⭐ 25.01 — « COMME LA DERNIÈRE FOIS » : les commandes WhatsApp gardées
+// (conv.historique, au-delà des 24 h) et les achats de la caisse faits par ce
+// client (sa fiche, retrouvée par son numéro), les plus récents d'abord.
+export function derniersAchats(db, conv, tel, client, sym = 'F') {
+  const L = (Array.isArray(conv.historique) ? conv.historique : []).map(h => ({ ts: Number(h.ts) || 0, ou: 'WhatsApp', total: argent(h.total, sym),
+    lignes: (h.lignes || []).slice(0, 10).map(l => ({ article_id: l.id, sorte_id: l.vid, nom: propre(l.nm, 50), qte: l.qte })) }));
+  if (client) for (const vt of (db && Array.isArray(db.ventes) ? db.ventes : []).slice(-400)) {
+    if (!vt || vt.annulee || vt.retour || String(vt.clientId) !== String(client.id)) continue;
+    const d = Date.parse(String(vt.date || '').split('/').reverse().join('-')) || 0;
+    L.push({ ts: d, ou: 'boutique', total: argent(vt.total, sym), lignes: (vt.lignes || []).slice(0, 10).map(l => ({ article_id: l.pid == null ? null : String(l.pid), sorte_id: l.vid == null || l.vid === 0 ? null : String(l.vid), nom: propre(l.nm, 50), qte: Number(l.qte || l.qty) || 0 })) });
+  }
+  return L.sort((a, b) => b.ts - a.ts).slice(0, 3).map(({ ts, ...x }) => ({ ...x, date: ts ? new Date(ts).toISOString().slice(0, 10) : null }));
+}
+// ⭐ 25.01 — LES SIGNAUX D'ARNAQUE CÔTÉ COMMERÇANT (la piste n° 5) : le CODE
+// compte, le patron est prévenu. Plusieurs « preuves » de paiement en peu de
+// temps, ou un montant sur la capture qui n'est pas celui de la commande.
+function signauxArnaque(conv, ctx, montantVu, sym) {
+  const now = Date.now();
+  conv.preuves = [...(Array.isArray(conv.preuves) ? conv.preuves : []).filter(t => now - t < 3600e3), now];
+  const dix = conv.preuves.filter(t => now - t < 10 * 60e3).length;
+  const alerte = (txt) => { ctx.actions.push({ type: 'main', raison: 'arnaque', resume: txt }); noter(conv, 'alerte', txt, now); };
+  if (dix >= 3) alerte('⚠️ Ce numéro a envoyé ' + dix + ' preuves de paiement en 10 minutes : vérifie sur ton téléphone avant de livrer.');
+  const c = (conv.commandes || []).slice(-1)[0];
+  if (montantVu > 0 && c && Math.abs(montantVu - c.total) >= 1) alerte('⚠️ La capture montre ' + argent(montantVu, sym) + ', la commande fait ' + argent(c.total, sym) + ' : vérifie avant de livrer.');
+}
 // ⭐ 06/12/2026 — LE JOURNAL DE MYVENDEUR (« un agent qui explique ses
 // décisions est un agent qu'on garde ») : ce qu'il a accordé, refusé, passé
 // au commerçant. Gardé dans la conversation (40 au plus) ; l'app le lit
@@ -410,10 +455,12 @@ export function executer(nom, entree, ctx) {
   const e = entree && typeof entree === 'object' ? entree : {};
   if (nom === 'chercher_article') {
     const r = chercher(v, propre(e.texte, 80));
+    if (r.length) interesse(conv, r.slice(0, 3).map(x => ({ id: x.article_id, nm: x.nom })));
     return { ok: true, contenu: r.length ? r : 'Rien de tel au catalogue.' };
   }
   if (nom === 'voir_stock') {
     const t = trouver(v, e.article_id, e.sorte_id); if (t.err) return { ok: false, contenu: t.err };
+    interesse(conv, [{ id: t.a.id, vid: t.s ? t.s.id : null, nm: nomDe(t.a, t.s) }]);
     const q = stockDe(t.a, t.s);
     if (q == null) return { ok: true, contenu: { article: nomDe(t.a, t.s), disponible: 'stock non compté', note: 'Le commerçant ne compte pas le stock de cet article : ne dis pas « épuisé ». Dis que c\'est disponible sous réserve et prends la commande ; il confirme.' } };
     const g = (t.s && t.s.gros) || (!t.s && t.a.gros);
@@ -497,6 +544,9 @@ export function executer(nom, entree, ctx) {
     conv.commandes = conv.commandes || []; conv.commandes.push(c);
     ctx.actions.push({ type: 'commande', commande: c });
     noter(conv, 'commande', 'Commande prise : ' + lignes.map(l => l.qte + ' × ' + l.nm).join(', ') + ' = ' + argent(total, v.sym || 'F'));
+    // Gardé au-delà des 24 h de conversation (whatsapp.js ne l'efface pas) : « comme la dernière fois ».
+    conv.historique = [...(Array.isArray(conv.historique) ? conv.historique : []), { ts: Date.now(), total, lignes: lignes.map(l => ({ id: l.id, vid: l.vid, nm: l.nm, qte: l.qte, px: l.px, ...(l.gros ? { gros: l.gros } : {}) })) }].slice(-5);
+    conv.interet = null;
     return { ok: true, contenu: { commande: c.id, total: argent(total, v.sym || 'F'), statut: 'enregistrée, à confirmer par le commerçant' } };
   }
   if (nom === 'voir_credit_client') {
@@ -504,7 +554,26 @@ export function executer(nom, entree, ctx) {
     if (!cl) return { ok: true, contenu: 'Ce numéro n\'a pas de compte client dans la boutique : aucune dette.' };
     return { ok: true, contenu: { nom: propre(cl.nm, 40), doit: argent(Math.max(0, Number(cl.credit) || 0), v.sym || 'F') } };
   }
+  if (nom === 'derniere_commande') {
+    const L = derniersAchats(ctx.db, conv, ctx.tel, ctx.client, v.sym || 'F');
+    const pref = (conv.profil && Array.isArray(conv.profil.notes)) ? conv.profil.notes : [];
+    return { ok: true, contenu: L.length || pref.length ? { derniers_achats: L, preferences: pref, note: 'Propose de refaire la même commande ; vérifie le stock (voir_stock) et le prix d\'aujourd\'hui avant creer_commande.' } : 'Aucun achat connu pour ce numéro.' };
+  }
+  if (nom === 'noter_preference') {
+    const pz = propre(e.preference, 60); if (!pz) return { ok: false, contenu: 'Préférence vide.' };
+    conv.profil = conv.profil && typeof conv.profil === 'object' ? conv.profil : {};
+    const notes = (Array.isArray(conv.profil.notes) ? conv.profil.notes : []).filter(x => sansAccent(x) !== sansAccent(pz));
+    conv.profil.notes = [...notes, pz].slice(-6);
+    return { ok: true, contenu: 'Préférence gardée.' };
+  }
+  if (nom === 'lien_paiement') {
+    const c = (conv.commandes || []).slice(-1)[0];
+    if (!c) return { ok: false, contenu: 'Aucune commande créée dans cette conversation : crée-la d\'abord avec creer_commande.' };
+    ctx.lien = { commande: c.id, total: c.total };
+    return { ok: true, contenu: 'Le lien de paiement de ' + argent(c.total, v.sym || 'F') + ' part juste après ta réponse. Dis au client de payer avec ce lien ; la boutique est prévenue dès que l\'argent arrive.' };
+  }
   if (nom === 'passer_la_main') {
+    if (e.raison === 'paiement_a_verifier') signauxArnaque(conv, ctx, Number(e.montant_vu) || 0, v.sym || 'F');
     conv.main = { raison: propre(e.raison, 20), resume: propre(e.resume, 200) };
     ctx.actions.push({ type: 'main', raison: conv.main.raison, resume: conv.main.resume });
     noter(conv, 'main', 'Passé au commerçant (' + conv.main.raison + ') : ' + conv.main.resume);
@@ -639,7 +708,7 @@ export function heureBoutique(db, maintenant = Date.now()) {
 // images : [{ type: 'image/jpeg', base64 }] (photo d'article, capture, liste écrite…)
 // credit : réponses qui restent sur la recharge (null = pas de compteur).
 // rapideSeulement : Haiku même pour marchander (le lien public : le coût d'abord).
-export async function repondre({ client, db, conv, tel, texte, images = [], credit = null, consignes = [], delai = 20000, rapideSeulement = false, reserve = null, maintenant = Date.now() }) {
+export async function repondre({ client, db, conv, tel, texte, images = [], credit = null, consignes = [], delai = 20000, rapideSeulement = false, reserve = null, maintenant = Date.now(), options = {} }) {
   conv.messages = Array.isArray(conv.messages) ? conv.messages : [];
   const actions = [], usage = { entree: 0, sortie: 0, cache_lu: 0, cache_ecrit: 0, appels: 0 };
   const dit = propre(texte, 1500);
@@ -678,7 +747,7 @@ export async function repondre({ client, db, conv, tel, texte, images = [], cred
     model: modele,
     max_tokens: 4000,
     output_config: { effort: modele === MODELE_FORT ? 'medium' : 'low' },
-    tools: outilsPour(v.cfg),
+    tools: outilsPour(v.cfg, options),
     tool_choice: { type: 'auto' },
     // Deux blocs fixes, chacun marqué : la consigne (la même partout) puis la
     // boutique (catalogue sans stock). La conversation qui grandit est mise
@@ -736,11 +805,11 @@ export async function repondre({ client, db, conv, tel, texte, images = [], cred
     const fin = conv.messages[conv.messages.length - 1];
     if (fin && fin.role !== 'assistant') conv.messages.push({ role: 'assistant', content: [{ type: 'text', text: att }] });
     // Une commande déjà enregistrée avant la panne garde son reçu.
-    return { texte: att, recus: actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom, v.cfg.invite, v.sym)), photos: ctx.photos, actions, modele, usage, arret, unites: usage.appels ? COUT.reponse + imgs.length * COUT.image : 0 };
+    return { texte: att, recus: actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom, v.cfg.invite, v.sym)), photos: ctx.photos, lien: ctx.lien || null, actions, modele, usage, arret, unites: usage.appels ? COUT.reponse + imgs.length * COUT.image : 0 };
   }
   // Le texte rendu garde ses retours à la ligne (WhatsApp les montre).
   const t = textes.join('\n').replace(/[\u0000-\u0009\u000b-\u001f<>`]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
   // Un reçu par commande créée pendant CE message du client.
   const recus = actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom, v.cfg.invite, v.sym));
-  return { texte: t || attente(dit, conv.main && conv.main.raison), recus, photos: ctx.photos, actions, modele, usage, arret, unites: COUT.reponse + imgs.length * COUT.image };
+  return { texte: t || attente(dit, conv.main && conv.main.raison), recus, photos: ctx.photos, lien: ctx.lien || null, actions, modele, usage, arret, unites: COUT.reponse + imgs.length * COUT.image };
 }

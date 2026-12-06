@@ -32,7 +32,9 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 // Version fixée, la même que `voix` : une mise à jour du SDK ne doit pas
 // changer MyVendeur sans passer par le banc.
 import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';
-import { repondre, reservationsDe } from './cerveau.js';
+import { repondre, reservationsDe, vitrine, reglages, argent, deviseDe } from './cerveau.js';
+import { synthAzure, VOIX_DEFAUT } from './voix.js';
+import { CAMPAY, jetonCampay, lienCampay, verifierSignatureCampay } from './campay.js';
 import { apprendreOffres } from './offres.js';
 import { politique, politiqueEssai, lireReglages, coutUSD } from './recharge.js';
 import { signatureValide, verifierAbonnement, lireWebhook, traiterSur, messageTexte } from './whatsapp.js';
@@ -209,7 +211,33 @@ const servicesWhatsApp = (cleA: string) => ({
   },
   politique: politiqueServeur,
   compter: (code: string, r: number, i: number, a: number, c: number) => compter(code, r, i, a, c),
-  proposer: async (code: string, type: string, data: unknown) => { await db.from('agent_propositions').insert({ code, type, data }); },
+  proposer: async (code: string, type: string, data: unknown) => {
+    const { data: l } = await db.from('agent_propositions').insert({ code, type, data }).select('id').maybeSingle();
+    return l && l.id ? String(l.id) : null;
+  },
+  // ⭐ 25.01 — la réponse vocale (Azure), déposée chez Meta puis envoyée par son identifiant.
+  synthese: async (numeroId: string, jeton: string, texte: string) => {
+    const cle = Deno.env.get('VOIX_CLE_AZURE') || '', region = Deno.env.get('VOIX_REGION_AZURE') || '';
+    if (!cle || !region || !jeton) return null;
+    const o = await synthAzure(cle, region, texte, { voix: { fr: Deno.env.get('VOIX_AZURE_FR') || VOIX_DEFAUT.fr, en: Deno.env.get('VOIX_AZURE_EN') || VOIX_DEFAUT.en } });
+    if (!o) return null;
+    const fd = new FormData();
+    fd.append('messaging_product', 'whatsapp'); fd.append('type', 'audio/ogg');
+    fd.append('file', new Blob([o], { type: 'audio/ogg' }), 'reponse.ogg');
+    const r = await fetch(GRAPH + '/' + numeroId + '/media', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton }, body: fd });
+    if (!r.ok) return null;
+    const j = await r.json().catch(() => ({}));
+    return j && j.id ? String(j.id) : null;
+  },
+  // ⭐ 25.01 — le lien de paiement (CamPay), FERMÉ tant que PAIEMENT_LIEN_ACTIF ≠ oui.
+  paiementActif: async (_code: string, d: { cfg?: { agent?: { paiementLien?: boolean }, pays?: { cc?: string } } }) => paiementOuvert() && !!(d && d.cfg && d.cfg.agent && d.cfg.agent.paiementLien) && String((d.cfg.pays && d.cfg.pays.cc) || '237') === '237',
+  creerLienPaiement: async (code: string, propId: string | null, c: { total: number }, d: unknown) => {
+    if (!paiementOuvert() || !propId) return null;
+    const base = Deno.env.get('CAMPAY_DEMO') === 'oui' ? CAMPAY.demo : CAMPAY.prod;
+    const jeton = await jetonCampay(base, Deno.env.get('CAMPAY_UTILISATEUR') || '', Deno.env.get('CAMPAY_MOT_DE_PASSE') || '');
+    const nom = String((d as { cfg?: { nom?: string } })?.cfg?.nom || 'Boutique').slice(0, 40);
+    return jeton ? await lienCampay(base, jeton, { montant: c.total, reference: propId.replace(/-/g, ''), description: 'Commande ' + nom }) : null;
+  },
   // Le patron est prévenu sur son téléphone (Web Push) par la fonction
   // `notifier`, avec le secret de tournée qu'elle partage avec ce serveur.
   alerter: async (code: string, a: Record<string, unknown>) => {
@@ -244,6 +272,32 @@ const servicesWhatsApp = (cleA: string) => ({
   cout: coutUSD,
   maintenant: () => Date.now(),
 });
+const paiementOuvert = () => Deno.env.get('PAIEMENT_LIEN_ACTIF') === 'oui' && !!Deno.env.get('CAMPAY_UTILISATEUR') && !!Deno.env.get('CAMPAY_CLE_WEBHOOK');
+// ⭐ 25.01 — L'OPÉRATEUR PRÉVIENT : le client a payé. La signature (JWT signé
+// avec la clé webhook CamPay) est vérifiée avant tout ; la commande est
+// marquée payée par l'OPÉRATEUR, le patron est prévenu, le client aussi.
+async function porteCampay(req: Request): Promise<Response> {
+  if (!paiementOuvert()) return new Response('ferme', { status: 503 });
+  const u = new URL(req.url), q = u.searchParams;
+  const charge = await verifierSignatureCampay(q.get('signature') || '', Deno.env.get('CAMPAY_CLE_WEBHOOK') || '');
+  if (!charge) return new Response('signature', { status: 401 });
+  if (String(q.get('status') || '').toUpperCase() !== 'SUCCESSFUL') return new Response('ok', { status: 200 });
+  const ref = String(q.get('external_reference') || '').replace(/[^0-9a-f]/g, '');
+  if (ref.length !== 32) return new Response('ref', { status: 400 });
+  const id = ref.slice(0, 8) + '-' + ref.slice(8, 12) + '-' + ref.slice(12, 16) + '-' + ref.slice(16, 20) + '-' + ref.slice(20);
+  const { data: p } = await db.from('agent_propositions').select('id, code, data').eq('id', id).maybeSingle();
+  if (!p || (p.data && p.data.paye)) return new Response('ok', { status: 200 });
+  const montant = Math.round(Number(q.get('amount')) || 0), op = String(q.get('operator') || '').slice(0, 20);
+  if (montant < Math.round(Number(p.data && p.data.total) || 0)) return new Response('montant', { status: 200 });
+  await db.from('agent_propositions').update({ data: { ...(p.data || {}), paye: { montant, operateur: op, ref: String(q.get('reference') || '').slice(0, 60), le: new Date().toISOString() } } }).eq('id', p.id);
+  const { data: k } = await db.from('notif_cles').select('secret_tournee').eq('id', 1).maybeSingle();
+  if (k && k.secret_tournee) {
+    const tot = String(montant).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/notifier', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tournee': k.secret_tournee },
+      body: JSON.stringify({ action: 'alerte', code: p.code, type: 'agt-commande', ref: String(p.id).slice(0, 36) + '-p', titre: '💰 Payé · ' + tot + ' F', message: String((p.data && (p.data.nom || p.data.nomWhatsApp)) || 'Un client').slice(0, 30) + ' a payé par ' + (op || 'mobile money') + '. Tu peux livrer.' }) }).catch(() => {});
+  }
+  return new Response('ok', { status: 200 });
+}
 async function porteWhatsApp(req: Request): Promise<Response> {
   const secret = Deno.env.get('WA_SECRET_APP') || '';
   const brut = await req.text();
@@ -307,6 +361,38 @@ async function demo(req: Request, c: Record<string, unknown>): Promise<Response>
   return rep({ ok: true, texte: (r.texte || '') + rappel(conv.demoN, reste, langue), recus: r.recus || [], photos: r.photos || [], reste, nom: nomVendeur(langue) });
 }
 
+// ⭐ 25.01 — LA RELANCE DU JOUR (la piste n° 9, corrigée : DANS la fenêtre de
+// 24 h, donc gratuite chez Meta). Un client a regardé un article il y a 3 à
+// 20 h sans commander, la boutique a coché « Relancer les clients » : UNE
+// relance, écrite par le CODE, avec le stock vérifié. Jamais deux.
+async function relancesDuJour(maintenant = Date.now()) {
+  const { data } = await db.from('agent_conversations').select('code, tel, data').eq('canal', 'client')
+    .gte('maj_le', new Date(maintenant - 20 * 3600e3).toISOString()).lte('maj_le', new Date(maintenant - 3 * 3600e3).toISOString()).limit(200);
+  let n = 0;
+  for (const r of data || []) {
+    const c = r.data || {}, it = c.interet;
+    if (!it || c.patron || !Array.isArray(it.articles) || !it.articles.length) continue;
+    if (!(maintenant - (Number(c.dernier) || 0) < 23 * 3600e3) || (Array.isArray(c.commandes) && c.commandes.length)) continue;
+    const { data: b } = await db.from('boutiques').select('data').eq('code', r.code).eq('actif', true).maybeSingle();
+    if (!b || !b.data || !reglages(b.data).missions.includes('relances')) continue;
+    const { data: ab } = await db.from('agent_boutiques').select('actif').eq('code', r.code).maybeSingle();
+    if (!ab || ab.actif === false) continue;
+    const v = vitrine(b.data), a = it.articles.map((x: { id: string; vid: string | null }) => { const ar = v.articles.find(y => y.id === x.id); const so = ar && x.vid ? ar.vr.find(y => y.id === x.vid) : null; return ar ? { nm: so ? ar.nm + ' ' + so.nm : ar.nm, stk: so ? so.stk : ar.stk, px: so ? so.px : ar.px } : null; }).filter((x: unknown) => x)[0] as { nm: string; stk: number | null; px: number } | undefined;
+    if (!a || (a.stk != null && a.stk <= 0)) continue;
+    const { data: num } = await db.from('agent_numeros').select('phone_number_id, jeton').eq('code', r.code).eq('role', 'boutique').eq('actif', true).maybeSingle();
+    if (!num) continue;
+    const txt = '👋 ' + a.nm + ' (' + argent(a.px, deviseDe(b.data)) + ') est toujours disponible. Je te le mets de côté ?';
+    await fetch(GRAPH + '/' + num.phone_number_id + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + jetonDe(num.jeton), 'Content-Type': 'application/json' }, body: JSON.stringify(messageTexte(r.tel, txt)) }).catch(() => {});
+    c.relanceJour = maintenant; c.interet = null;   // une seule relance par intérêt
+    c.messages = Array.isArray(c.messages) ? c.messages : [];
+    c.messages.push({ role: 'system', content: 'La boutique a relancé le client : « ' + txt + ' »' });
+    await db.from('agent_conversations').update({ data: c }).eq('code', r.code).eq('tel', r.tel).eq('canal', 'client');
+    await compter(r.code, 1, 0, 0, 0);
+    n++;
+  }
+  return n;
+}
+
 // ⭐ 06/12/2026 — LA RELANCE UNIQUE (« le mode commerçant absent ») : une
 // commande WhatsApp pas traitée après 2 h fait sonner le téléphone du patron
 // UNE fois de plus. Appelée chaque heure par pg_cron (agent-relances), avec
@@ -327,12 +413,13 @@ async function relances(req: Request): Promise<Response> {
     await db.from('agent_propositions').update({ data: { ...d, relance: new Date().toISOString() } }).eq('id', p.id);
     n++;
   }
-  return rep({ ok: true, relances: n });
+  return rep({ ok: true, relances: n, clients: await relancesDuJour() });
 }
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   // ── WhatsApp : vérification de l'abonnement, puis les messages signés ──
+  if (new URL(req.url).searchParams.get('campay') === '1') return porteCampay(req);
   if (req.method === 'GET') {
     const defi = verifierAbonnement(req.url, Deno.env.get('WA_JETON_VERIF') || '');
     return defi === null ? new Response('interdit', { status: 403 }) : new Response(defi, { status: 200 });
