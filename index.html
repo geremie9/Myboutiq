@@ -43203,6 +43203,15 @@ function _resumeDuJour(){
 }
 function persistDB(delaiMs){
   if(_boutiqueEffacee)return;
+  // ⚠️ 24.97 — UNE VENTE ATTEND D'ÊTRE ÉCRITE (`_apresImage`) : on l'écrit
+  // D'ABORD. Sinon la garde du stockage (plus bas) la vidait PENDANT notre
+  // setItem, alors que JSON.stringify(DB) était déjà calculé : l'écriture
+  // imbriquée passait, puis notre copie, plus ancienne, l'écrasait. Vu au
+  // banc complet (t389, une fois, sous charge) : le résumé du téléphone
+  // avait quelques millisecondes de retard sur celui de la mémoire. Aucune
+  // vente perdue (elle était déjà dans DB), mais une écriture plus ancienne
+  // ne doit jamais passer après une plus récente.
+  try{if(_fileImage&&_fileImage.length)_viderFileImage();}catch(e){}
   // Jamais bloquant : un résumé raté ne doit pas empêcher d'enregistrer une vente.
   try{if(DB&&DB.cfg&&!estDemo())DB.resume=_resumeDuJour();}catch(e){}
   _sauvJour();
