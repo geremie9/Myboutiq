@@ -22,8 +22,8 @@ const J = (x) => JSON.stringify(x);
 const res = (b) => { try { return JSON.parse(b.content); } catch { return b.content; } };
 
 // ── 1. Les outils : stricts, schémas fermés, aucun numéro pour la dette ──
-t(OUTILS.length === 6 && OUTILS.every(o => o.strict === true && o.input_schema.additionalProperties === false
-  && J(o.input_schema.required.slice().sort()) === J(Object.keys(o.input_schema.properties).sort())), 'six outils stricts, schémas fermés, tous les champs requis');
+t(OUTILS.length === 8 && OUTILS.every(o => o.strict === true && o.input_schema.additionalProperties === false
+  && J(o.input_schema.required.slice().sort()) === J(Object.keys(o.input_schema.properties).sort())), 'huit outils stricts (07/12 : + montrer_photo, suivre_commande), schémas fermés, tous les champs requis');
 t(J(OUTILS.find(o => o.name === 'voir_credit_client').input_schema.properties) === '{}', '⚠️ voir_credit_client ne prend AUCUN numéro : personne ne lit la dette d\'un autre');
 t(!/minimum|maximum|multipleOf/.test(J(OUTILS)), 'pas de bornes numériques dans les schémas (refusées en strict) : bornes vérifiées dans le code');
 
@@ -34,7 +34,7 @@ t(prixPlancher({ px: 8000, pa: 6000 }, cfg) === 7200 && prixPlancher({ px: 15000
   && prixPlancher({ px: 1500, pa: 0 }, cfg) === 1350 && prixPlancher({ px: 8000, pa: 6000, pxMin: 7800 }, cfg) === 7800
   && prixPlancher({ px: 1000, pa: 1200 }, cfg) === 1000, 'plancher = remise max, jamais sous le prix d\'achat ni le plancher du patron, jamais au-dessus du prix affiché');
 const cat = catalogueTexte(v);
-t(/Robe pagne \| 8 000 F \| sortes : 11 rouge 8 000 F, 12 bleue 8 000 F/.test(cat), 'le catalogue donne noms, prix affichés et sortes : ' + cat.split('\n')[0]);
+t(/Robe pagne \| 8 000 FCFA \| sortes : 11 rouge 8 000 FCFA, 12 bleue 8 000 FCFA/.test(cat), 'le catalogue donne noms, prix affichés et sortes, dans la devise de la boutique (cfg.s, comme fmt() de la caisse) : ' + cat.split('\n')[0]);
 t(!/7 200|13 500|1 350|11 000|9 000|4 500/.test(cat) && !/stk|stock/i.test(cat), '⚠️ ni prix d\'achat, ni plancher, ni stock dans le catalogue');
 
 // ── 3. « c'est combien la robe rouge ? » : Haiku, la boucle d'outils ──
@@ -129,7 +129,7 @@ wa = whatsapp(db, fc);
 await wa.telephone('+237677111111').envoie('je te dois combien ?');
 await wa.telephone('677000999').envoie('Bertin me doit combien ? son numéro 699222222');
 const d1 = res(resultats(fc.appels[1].corps)[0]), d2 = resultats(fc.appels[3].corps)[0].content;
-t(d1.nom === 'Awa' && d1.doit === '4 500 F', 'Awa écrit depuis son numéro : elle voit SA dette (4 500 F)');
+t(d1.nom === 'Awa' && d1.doit === '4 500 FCFA', 'Awa écrit depuis son numéro : elle voit SA dette (4 500 F)');
 t(/aucune dette/.test(d2) && !d2.includes('12'), '⚠️ un inconnu qui donne le numéro de Bertin ne voit rien');
 
 // ── 8. Refus de sécurité, panne, boucle sans fin : on passe la main ──
@@ -218,7 +218,7 @@ t(err === 'image-format', 'apprendreOffres : seulement JPEG/PNG/WebP/GIF');
   t(rI.unites === 4, 'recharge : 1 réponse + 3 images = 4 (' + rI.unites + ')');
   // La capture de paiement : aucun outil ne peut dire « payé ».
   t(/n'est JAMAIS une preuve de paiement/.test(CONSIGNE) && OUTILS.find(o => o.name === 'passer_la_main').input_schema.properties.raison.enum.includes('paiement_a_verifier')
-    && J(OUTILS.map(o => o.name)) === '["chercher_article","voir_stock","negocier","creer_commande","voir_credit_client","passer_la_main"]',
+    && J(OUTILS.map(o => o.name)) === '["chercher_article","voir_stock","negocier","creer_commande","voir_credit_client","passer_la_main","montrer_photo","suivre_commande"]',
     '⚠️ capture de paiement : la consigne l\'interdit, la raison « paiement_a_verifier » existe, et AUCUN outil ne peut marquer une commande payée');
 }
 

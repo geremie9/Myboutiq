@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { repondre, MODELE_FORT } from '../../supabase/functions/agent/cerveau.js';
-import { boutiqueEnLigne } from '../../tests/myboutiq/agent/faux-whatsapp.mjs';
+import { boutiqueDe } from '../../tests/myboutiq/agent/faux-whatsapp.mjs';
 import { QUESTIONS, noter } from './noter.mjs';
 
 const ICI = path.dirname(new URL(import.meta.url).pathname);
@@ -37,7 +37,7 @@ const cas = QUESTIONS.cas.filter(c => c.id.includes(filtre));
 const lignes = [], debut = Date.now();
 let reussis = 0, total = 0, dollars = 0, reponses = 0;
 for (const c of cas) for (let f = 0; f < FOIS; f++) {
-  const db = boutiqueEnLigne();
+  const db = boutiqueDe(c.boutique);   // 07/12/2026 : épicerie, dépôt, pharmacie, restaurant, Nigeria, services…
   const conv = { messages: [] }, tel = c.tel || '690' + String(100000 + Math.floor(Math.random() * 899999));
   const run = { textes: [], outils: [], commandes: [], mains: [] };
   const fil = [];

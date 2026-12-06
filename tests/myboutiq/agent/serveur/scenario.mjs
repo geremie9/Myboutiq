@@ -110,6 +110,7 @@ t(graphe.length === n2, 'Meta renvoie le même message : aucune deuxième répon
 // ── L'essai pour toute boutique (06/12/2026) : 30 par jour, 7 jours ──
 globalThis.__claude.reponse = () => ({ content: [{ type: 'text', text: 'La robe pagne est à 8 000 F 😊' }], stop_reason: 'end_turn', usage: { input_tokens: 900, output_tokens: 20 } });
 const jourIci = (d) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Africa/Douala' }).format(new Date(Date.now() - d * 864e5));
+let essais = 0, essaiMax = 2000; BASE._rpc.agent_plafond = (a) => a.p_cle === 'essai' && a.p_max === essaiMax && ++essais <= essaiMax;
 auto = { ...auto, boutique: null, premier: null, usage: { jour: { reponses: 0, images: 0 }, mois: { reponses: 0 } } };
 r = await appel({ ...P, action: 'etat' });
 t(r.j.allume === true && r.j.essai === true && r.j.reste_jour === 30 && /Essai gratuit : 30 réponses par jour, encore 7 jours/.test(r.j.message), 'boutique hors pilote : l\'essai s\'ouvre — 30 réponses par jour, 7 jours');
@@ -125,6 +126,14 @@ auto = { ...auto, premier: jourIci(1), usage: { jour: { reponses: 30, images: 0 
 const av2 = C.appels.length;
 r = await appel({ ...P, action: 'essai', texte: 'x' });
 t(r.s === 429 && C.appels.length === av2, '30 réponses dans la journée : refusé, aucun appel payant');
+auto = { ...auto, premier: null, usage: { jour: { reponses: 0, images: 0 }, mois: { reponses: 0 } } };
+essais = 2000;
+const av4 = C.appels.length;
+r = await appel({ ...P, action: 'essai', texte: 'x' });
+t(r.s === 429 && r.j.motif === 'essai_global' && C.appels.length === av4, '⚠️ 2 000 réponses d\'essai dans la journée pour TOUTES les boutiques : refusé avant tout appel payant (07/12)');
+auto = { ...auto, boutique: { actif: true, recharge: 0 } };
+r = await appel({ ...P, action: 'essai', texte: 'la robe ?' });
+t(r.s === 200 && BASE.journal.filter(x => x.rpc === 'agent_plafond').length === 2, 'une boutique du pilote n\'entre pas dans ce plafond (il ne compte que les essais)');
 auto = { ...auto, boutique: { actif: true, recharge: 0 }, premier: null, usage: { jour: { reponses: 0, images: 0 }, mois: { reponses: 0 } } };
 
 // ── Le lien public (06/12/2026) : « 10 messages par jour et 2000 tous » ──

@@ -88,6 +88,12 @@ export function messageTexte(vers, texte) {
   return { messaging_product: 'whatsapp', recipient_type: 'individual', to: String(vers), type: 'text', text: { body: String(texte).slice(0, 4000), preview_url: false } };
 }
 
+// Une photo d'article (07/12/2026) : l'adresse vient de photoSure (cerveau.js),
+// jamais du modèle ni du client.
+export function messageImage(vers, url, legende) {
+  return { messaging_product: 'whatsapp', recipient_type: 'individual', to: String(vers), type: 'image', image: { link: String(url), caption: String(legende || '').slice(0, 1000) } };
+}
+
 const MSG = {
   vocal: 'Je n\'arrive pas à écouter ce vocal pour l\'instant. Tu peux me l\'écrire, s\'il te plaît ? 🙏',
   inconnu: 'J\'ai bien reçu, mais je ne lis que les messages, les photos et les vocaux. Dis-moi ce que tu cherches 😊',
@@ -109,7 +115,7 @@ const MSG = {
 //    proposer(code, type, data)    → la caisse verra une commande, une alerte…
 //    alerter(code, {type,ref,titre,message}) → le téléphone du patron sonne (facultatif)
 //    telecharger(mediaId, jeton)   → { mime, base64, octets } | null
-//    transcrire(base64, mime, mots)→ texte | ''
+//    transcrire(base64, mime, mots, {pays, devise}) → texte | ''
 //    envoyer(numeroId, jeton, message)
 //    repondre(args)                → cerveau.repondre
 //    repondrePatron(args)          → patron.repondrePatron
@@ -182,7 +188,8 @@ export async function traiter(ev, S) {
     vocal = true;
     const f = await S.telecharger(ev.media.id, n.jeton);
     const mots = (db && Array.isArray(db.articles) ? db.articles : []).map(a => a && a.nm).filter(Boolean);
-    texte = f && f.base64 ? String(await S.transcrire(f.base64, f.mime || ev.media.mime, mots) || '') : '';
+    const lieu = { pays: (db && db.cfg && db.cfg.pays && (db.cfg.pays.n || db.cfg.pays.nm)) || '', devise: (db && db.cfg && (db.cfg.s || (db.cfg.pays && db.cfg.pays.s))) || '' };
+    texte = f && f.base64 ? String(await S.transcrire(f.base64, f.mime || ev.media.mime, mots, lieu) || '') : '';
     if (!texte) { await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, MSG.vocal)); await S.ecrireConv(code, ev.de, canal, conv); return { fait: 'vocal-illisible' }; }
   } else if (ev.inconnu) {
     await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, MSG.inconnu)); await S.ecrireConv(code, ev.de, canal, conv); return { fait: 'type-inconnu' };
@@ -242,6 +249,8 @@ export async function traiter(ev, S) {
     if (S.alerter) { try { await S.alerter(code, alerte(p.type, p.data, db && db.cfg && db.cfg.lang, db && db.cfg && db.cfg.nom)); } catch (_e) { /* push indisponible */ } }
   }
   if (r.texte) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, r.texte));
+  // Les photos demandées (au plus 3), puis les reçus.
+  for (const ph of (r.photos || []).slice(0, 3)) await S.envoyer(ev.numeroId, n.jeton, messageImage(ev.de, ph.url, ph.legende));
   for (const x of r.recus || []) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, x));
   return { fait: r.texte == null ? 'silence-patron' : 'client', arret: r.arret };
 }

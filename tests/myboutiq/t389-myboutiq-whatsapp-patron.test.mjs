@@ -55,14 +55,14 @@ t(J(OUTILS_PATRON.map(o => o.name)) === '["ventes_du_jour","caisse_du_jour","ven
   'étape 1 : cinq outils, tous en lecture seule, stricts');
 const ex = (n, e) => executerPatron(n, e || {}, { db, maintenant: maint });
 const v1 = ex('ventes_du_jour').contenu, c1 = ex('caisse_du_jour').contenu;
-t(v1.total === '7 650 F' && v1.ventes === 4 && v1.orange_money === '3 200 F' && v1.depenses === '500 F' && /Chiffres de \d\d:\d\d/.test(v1.quand), 'ventes_du_jour : les chiffres de l\'app, avec leur heure : ' + J(v1));
-t(c1.especes_dans_le_tiroir === '2 350 F', 'caisse_du_jour : 2 350 F, comme la clôture');
+t(v1.total === '7 650 FCFA' && v1.ventes === 4 && v1.orange_money === '3 200 FCFA' && v1.depenses === '500 FCFA' && /Chiffres de \d\d:\d\d/.test(v1.quand), 'ventes_du_jour : les chiffres de l\'app, avec leur heure : ' + J(v1));
+t(c1.especes_dans_le_tiroir === '2 350 FCFA', 'caisse_du_jour : 2 350 F, comme la clôture');
 t(v1.myvendeur_7_jours === undefined, 'sans commande WhatsApp : pas de ligne MyVendeur (rien à vanter)');
 const dbMv = { ...db, resume: { ...db.resume, myvendeur: { n: 3, total: 87000 } } };
 const vMv = executerPatron('ventes_du_jour', {}, { db: dbMv, maintenant: maint }).contenu;
-t(vMv.myvendeur_7_jours && vMv.myvendeur_7_jours.total === '87 000 F' && vMv.myvendeur_7_jours.commandes === 3, 'avec des commandes WhatsApp : « MyVendeur t\'a fait vendre 87 000 F en 7 jours » ' + J(vMv.myvendeur_7_jours));
+t(vMv.myvendeur_7_jours && vMv.myvendeur_7_jours.total === '87 000 FCFA' && vMv.myvendeur_7_jours.commandes === 3, 'avec des commandes WhatsApp : « MyVendeur t\'a fait vendre 87 000 F en 7 jours » ' + J(vMv.myvendeur_7_jours));
 const dA = ex('dettes', { nom: 'awa' }).contenu, dT = ex('dettes', { nom: null }).contenu;
-t(dA[0].doit === '1 600 F' && dT.total === '1 600 F' && dT.clients === 1, 'dettes : Awa 1 600 F ; total 1 600 F');
+t(dA[0].doit === '1 600 FCFA' && dT.total === '1 600 FCFA' && dT.clients === 1, 'dettes : Awa 1 600 F ; total 1 600 F');
 t(ex('ventes_par_vendeur').contenu.vendeurs[1].nom === 'Ibrahim', 'ventes_par_vendeur : Ibrahim y est');
 // Des chiffres d'hier : il le dit au lieu de les faire passer pour ceux du jour.
 const hier = ex('ventes_du_jour', {}); const vieux = executerPatron('ventes_du_jour', {}, { db, maintenant: r.ts + 2 * 86400000 });
@@ -72,7 +72,7 @@ t(fraicheur(null).ok === false, 'aucun résumé : il demande d\'ouvrir l\'app un
 // La boucle, avec un faux Claude.
 const fc = fauxClaude((c, i) => i === 0 ? reponse([outil('caisse_du_jour', {})]) : reponse([texte('Tu dois avoir 2 350 F dans le tiroir.')]));
 const rp = await repondrePatron({ client: fc, db, conv: {}, tel: '677000000', texte: 'combien dans la caisse ?', maintenant: maint });
-t(rp.texte.includes('2 350') && JSON.parse(resultats(fc.appels[1].corps)[0].content).especes_dans_le_tiroir === '2 350 F' && fc.appels[0].corps.model === 'claude-haiku-5-5',
+t(rp.texte.includes('2 350') && JSON.parse(resultats(fc.appels[1].corps)[0].content).especes_dans_le_tiroir === '2 350 FCFA' && fc.appels[0].corps.model === 'claude-haiku-5-5',
   'le patron demande la caisse sur WhatsApp : 2 350 F (Haiku, l\'outil a lu le résumé)');
 const fx = fauxClaude(() => reponse([texte('ne doit pas parler')]));
 const ri = await repondrePatron({ client: fx, db, conv: {}, tel: '699222222', texte: 'combien dans la caisse ?', maintenant: maint });

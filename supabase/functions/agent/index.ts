@@ -177,7 +177,7 @@ const servicesWhatsApp = (cleA: string) => ({
     if (o.length > 16 * 1024 * 1024) return null;
     return { mime: String(meta.mime_type || '').split(';')[0], base64: enBase64(o), octets: o.length };
   },
-  transcrire: async (b64: string, mime: string, mots: string[]) => transcrireGroq(await cleGroq(), b64, mime, mots),
+  transcrire: async (b64: string, mime: string, mots: string[], lieu: { pays?: string; devise?: string } = {}) => transcrireGroq(await cleGroq(), b64, mime, mots, { pays: lieu.pays || '', devise: lieu.devise || '' }),
   envoyer: async (numeroId: string, jeton: string, message: unknown) => {
     if (!jeton) return;
     await fetch(GRAPH + '/' + numeroId + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: JSON.stringify(message) });
@@ -247,7 +247,7 @@ async function demo(req: Request, c: Record<string, unknown>): Promise<Response>
   const ER = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (p: unknown) => void } }).EdgeRuntime;
   if (ER && typeof ER.waitUntil === 'function') ER.waitUntil(p); else await p;
   const reste = Number(ok.reste);
-  return rep({ ok: true, texte: (r.texte || '') + rappel(conv.demoN, reste, langue), recus: r.recus || [], reste, nom: nomVendeur(langue) });
+  return rep({ ok: true, texte: (r.texte || '') + rappel(conv.demoN, reste, langue), recus: r.recus || [], photos: r.photos || [], reste, nom: nomVendeur(langue) });
 }
 
 Deno.serve(async (req: Request) => {
@@ -297,6 +297,12 @@ Deno.serve(async (req: Request) => {
     if (pol.motif === 'non_active' || pol.motif === 'essai_fini') return rep({ ok: false, motif: pol.motif, message: pol.message }, 402);
     const images = Array.isArray(c.images) ? c.images.slice(0, 3) : [];
     if (images.length && !pol.imagesOk) return rep({ ok: false, motif: 'images_jour', message: pol.message }, 429);
+    // Une boutique en essai (hors pilote) : le plafond de TOUS les essais du
+    // jour, compté avant l'appel payant (agent_plafond, 07/12/2026).
+    if (!a.boutique && pol.ok && (c.action === 'essai' || c.action === 'offres')) {
+      const { data: libre } = await db.rpc('agent_plafond', { p_cle: 'essai', p_max: lireReglages(a.reglages).essai_global });
+      if (libre !== true) return rep({ ok: false, motif: 'essai_global', message: 'Beaucoup de boutiques essaient leur vendeur aujourd\'hui : réessaie demain.' }, 429);
+    }
 
     if (c.action === 'offres') {
       if (!pol.ok) return rep({ ok: false, motif: pol.motif, message: pol.message }, 429);
@@ -320,7 +326,7 @@ Deno.serve(async (req: Request) => {
       // caisse : une commande de démonstration ne doit pas arriver à livrer.
       await db.from('agent_conversations').upsert({ code, tel: 'essai:patron', canal: 'essai', data: conv, maj_le: new Date().toISOString() });
       if (r.unites) await compter(code, r.unites - (images.length ? Math.min(images.length, 3) : 0), Math.min(images.length, 3), r.usage.appels, coutUSD(r.modele || '', r.usage));
-      return rep({ ok: true, texte: r.texte, recus: r.recus, commandes: r.actions.filter(x => x.type === 'commande').length, arret: r.arret, essai: true });
+      return rep({ ok: true, texte: r.texte, recus: r.recus, photos: r.photos || [], commandes: r.actions.filter(x => x.type === 'commande').length, arret: r.arret, essai: true });
     }
     return rep({ ok: false, motif: 'action' }, 400);
   } catch (e) {

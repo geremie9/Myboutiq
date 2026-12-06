@@ -41,7 +41,7 @@ export function boutiqueDemo(langue) {
         livraison: 'Akwa et Bonanjo 1 000 F, Bonamoussadi et Makepe 1 500 F, le reste de Douala 2 000 F. Livré le jour même avant 16 h',
         paiement: ['orange', 'mtn', 'livraison'],
         horaires: '8 h – 20 h, fermé le dimanche',
-        missions: ['repondre', 'commandes', 'bilan'],
+        missions: ['repondre', 'commandes', 'bilan'], metier: 'mode',
       },
     },
     articles: [

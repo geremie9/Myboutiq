@@ -21,7 +21,7 @@
 //
 //  Sans dépendance, comme cerveau.js : le client Claude est injecté.
 // ═══════════════════════════════════════════════════════════════════
-import { propre, francs, MODELE_RAPIDE } from './cerveau.js';
+import { propre, argent, deviseDe, fuseauDe, MODELE_RAPIDE } from './cerveau.js';
 
 const TOURS_MAX = 4;
 const fin9 = (s) => String(s || '').replace(/\D/g, '').slice(-9);
@@ -64,7 +64,9 @@ export const OUTILS_PATRON = [
 ];
 
 export function executerPatron(nom, entree, { db, maintenant, fuseau }) {
-  const r = db && db.resume, f = fraicheur(r, maintenant, fuseau);
+  const r = db && db.resume, f = fraicheur(r, maintenant, fuseau || fuseauDe(db));
+  // La devise de LA boutique (07/12/2026) : « 8 000 ₦ » au Nigeria, pas des francs.
+  const F = (n) => argent(n, deviseDe(db));
   const avec = (x) => ({ ok: true, contenu: { ...x, quand: f.texte } });
   if (nom === 'dettes') {
     // Les dettes vivent dans les fiches clients (la vérité), pas seulement le résumé.
@@ -74,25 +76,25 @@ export function executerPatron(nom, entree, { db, maintenant, fuseau }) {
       const k = sansAccent(n);
       const trouves = (Array.isArray(db.clients) ? db.clients : []).filter(c => c && sansAccent(c.nm).includes(k)).slice(0, 5);
       if (!trouves.length) return { ok: true, contenu: 'Aucun client nommé « ' + n + ' ».' };
-      return { ok: true, contenu: trouves.map(c => ({ nom: propre(c.nm, 40), doit: francs(Math.max(0, Number(c.credit) || 0)) })) };
+      return { ok: true, contenu: trouves.map(c => ({ nom: propre(c.nm, 40), doit: F(Math.max(0, Number(c.credit) || 0)) })) };
     }
     const tot = cl.reduce((s, c) => s + (Number(c.credit) || 0), 0);
-    return { ok: true, contenu: { total: francs(tot), clients: cl.length, plus_grosses: cl.sort((a, b) => b.credit - a.credit).slice(0, 5).map(c => ({ nom: propre(c.nm, 40), doit: francs(c.credit) })) } };
+    return { ok: true, contenu: { total: F(tot), clients: cl.length, plus_grosses: cl.sort((a, b) => b.credit - a.credit).slice(0, 5).map(c => ({ nom: propre(c.nm, 40), doit: F(c.credit) })) } };
   }
   if (!r || !r.ts) return { ok: true, contenu: f.texte };
   if (nom === 'ventes_du_jour') {
     if (!f.aujourdhui) return { ok: true, contenu: f.texte };
     const m = r.modes || {};
-    const mv = r.myvendeur && Number(r.myvendeur.n) > 0 ? { myvendeur_7_jours: { commandes: Number(r.myvendeur.n), total: francs(r.myvendeur.total) } } : {};
-    return avec({ ventes: r.ventes.n, total: francs(r.ventes.total), especes: francs(m.especes), orange_money: francs(m.orange), mtn_momo: francs(m.mtn), credit: francs(m.credit), depenses: francs(r.depenses), ...mv });
+    const mv = r.myvendeur && Number(r.myvendeur.n) > 0 ? { myvendeur_7_jours: { commandes: Number(r.myvendeur.n), total: F(r.myvendeur.total) } } : {};
+    return avec({ ventes: r.ventes.n, total: F(r.ventes.total), especes: F(m.especes), orange_money: F(m.orange), mtn_momo: F(m.mtn), credit: F(m.credit), depenses: F(r.depenses), ...mv });
   }
   if (nom === 'caisse_du_jour') {
     if (!f.aujourdhui) return { ok: true, contenu: f.texte };
-    return avec({ especes_dans_le_tiroir: francs(r.caisse) });
+    return avec({ especes_dans_le_tiroir: F(r.caisse) });
   }
   if (nom === 'ventes_par_vendeur') {
     if (!f.aujourdhui) return { ok: true, contenu: f.texte };
-    return avec({ vendeurs: (r.vendeurs || []).map(x => ({ nom: propre(x.nm, 30), ventes: x.n, total: francs(x.total) })) });
+    return avec({ vendeurs: (r.vendeurs || []).map(x => ({ nom: propre(x.nm, 30), ventes: x.n, total: F(x.total) })) });
   }
   if (nom === 'stock_bas') return avec({ articles: (r.bas || []).map(x => ({ nom: propre(x.nm, 40), reste: x.stk })), en_tout: r.nbBas || 0 });
   return { ok: false, contenu: 'Outil inconnu.' };
@@ -109,11 +111,11 @@ export function executerToutes(nom, entree, { boutiques, maintenant, fuseau }) {
     const x = executerPatron(nom, entree, { db: b.db, maintenant, fuseau });
     return { boutique: propre(b.nom, 40), ...(typeof x.contenu === 'string' ? { note: x.contenu } : Array.isArray(x.contenu) ? { clients: x.contenu } : x.contenu) };
   });
-  const total = {};
-  const frais = boutiques.filter(b => fraicheur(b.db && b.db.resume, maintenant, fuseau).aujourdhui);
-  if (nom === 'ventes_du_jour') total.total = francs(frais.reduce((k, b) => k + (Number(b.db.resume.ventes && b.db.resume.ventes.total) || 0), 0));
-  if (nom === 'caisse_du_jour') total.especes_dans_les_tiroirs = francs(frais.reduce((k, b) => k + (Number(b.db.resume.caisse) || 0), 0));
-  if (nom === 'dettes' && !(entree && entree.nom)) total.total = francs(boutiques.reduce((k, b) => k + (Array.isArray(b.db && b.db.clients) ? b.db.clients : []).reduce((s, c) => s + Math.max(0, Number(c && c.credit) || 0), 0), 0));
+  const total = {}, F = (n) => argent(n, deviseDe(boutiques[0] && boutiques[0].db));
+  const frais = boutiques.filter(b => fraicheur(b.db && b.db.resume, maintenant, fuseau || fuseauDe(b.db)).aujourdhui);
+  if (nom === 'ventes_du_jour') total.total = F(frais.reduce((k, b) => k + (Number(b.db.resume.ventes && b.db.resume.ventes.total) || 0), 0));
+  if (nom === 'caisse_du_jour') total.especes_dans_les_tiroirs = F(frais.reduce((k, b) => k + (Number(b.db.resume.caisse) || 0), 0));
+  if (nom === 'dettes' && !(entree && entree.nom)) total.total = F(boutiques.reduce((k, b) => k + (Array.isArray(b.db && b.db.clients) ? b.db.clients : []).reduce((s, c) => s + Math.max(0, Number(c && c.credit) || 0), 0), 0));
   if (Object.keys(total).length && frais.length < boutiques.length && nom !== 'dettes') total.attention = (boutiques.length - frais.length) + ' boutique(s) sans chiffres d\'aujourd\'hui : pas dans le total';
   return { ok: true, contenu: { toutes: true, ...total, par_boutique: par } };
 }
@@ -136,12 +138,13 @@ export function listeBoutiques(boutiques) {
 
 // La boucle, plus simple que celle des clients : Haiku seulement, lecture seule.
 // boutiques : [{ nom, db }] — une seule (la boutique choisie) ou toutes.
-export async function repondrePatron({ client, db, boutiques = null, conv, tel, texte, maintenant = Date.now(), fuseau = 'Africa/Douala', delai = 20000 }) {
+export async function repondrePatron({ client, db, boutiques = null, conv, tel, texte, maintenant = Date.now(), fuseau = null, delai = 20000 }) {
   const usage = { entree: 0, sortie: 0, cache_lu: 0, cache_ecrit: 0, appels: 0 };
   const L = Array.isArray(boutiques) && boutiques.length ? boutiques : [{ nom: db && db.cfg && db.cfg.nom, db }];
   // ⚠️ Le bon numéro, ou rien : pas d'appel au modèle pour un inconnu.
   if (!L.every(b => estPatron(b.db, tel))) return { texte: 'Ce numéro n\'est pas celui du patron de cette boutique. Ouvre MyBoutiQ sur le téléphone du patron.', arret: 'inconnu', usage };
   db = L[0].db;
+  fuseau = fuseau || fuseauDe(db);    // l'heure de LA boutique (07/12/2026), plus celle de Douala partout
   conv.messages = Array.isArray(conv.messages) ? conv.messages : [];
   conv.messages.push({ role: 'user', content: propre(texte, 1000) || '…' });
   const nomBoutique = L.length > 1 ? 'toutes ses boutiques (' + L.map(b => propre(b.nom, 40)).join(', ') + ')' : (propre(L[0].nom, 40) || 'la boutique');

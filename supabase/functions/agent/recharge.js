@@ -29,6 +29,10 @@ export const REGLAGES_DEFAUT = Object.freeze({
   // Les vrais clients sur WhatsApp restent réservés aux boutiques allumées.
   essai_jour: 30,
   essai_jours: 7,
+  // ⚠️ 07/12/2026 (auto-évaluation) : sans plafond d'ensemble, 1 000 boutiques
+  // × 30 réponses = 30 000 réponses par jour. Toutes les boutiques en essai,
+  // ensemble, s'arrêtent à 2 000 par jour (comme le lien public).
+  essai_global: 2000,
   // LE LIEN PUBLIC (myboutiq.online/vendeur, le patron : « 10 messages par
   // jour et 2000 tous ») : par téléphone, par adresse (large : les
   // opérateurs mettent des milliers d'abonnés derrière une adresse), tous.
@@ -48,6 +52,7 @@ export function lireReglages(r) {
     images_jour: entierPositif(x.images_jour, REGLAGES_DEFAUT.images_jour),
     essai_jour: entierPositif(x.essai_jour, REGLAGES_DEFAUT.essai_jour),
     essai_jours: entierPositif(x.essai_jours, REGLAGES_DEFAUT.essai_jours),
+    essai_global: entierPositif(x.essai_global, REGLAGES_DEFAUT.essai_global),
     demo_appareil: entierPositif(x.demo_appareil, REGLAGES_DEFAUT.demo_appareil),
     demo_adresse: entierPositif(x.demo_adresse, REGLAGES_DEFAUT.demo_adresse),
     demo_jour: entierPositif(x.demo_jour, REGLAGES_DEFAUT.demo_jour),
