@@ -142,3 +142,17 @@ Ce qu'on a fait en réponse (24.99) :
 - `demo_prix` : photo du cahier (ou prix tapés) → liste d'articles (offres.js), comptée comme un message du lien public et plafonnée pour tous (`agent_reglages.demo_prix_jour`, 300 par défaut ; compteur `agent_demo` clé `plafond:demoprix`). Rien n'est gardé au serveur.
 - `demo` accepte `articles` (la liste gardée dans le téléphone) : `boutiqueVisiteur` (demo.js) la nettoie, conversation à part (`demo:<empreinte>:p`), consigne des peurs (`CONSIGNE_VISITEUR`).
 - Conversion : les boutiques créées par ce chemin portent `cfg.origine.s = 'essaivendeur'`.
+
+## 25.04 — l'inscription par WhatsApp, et les planchers appris au marchandage
+
+Le patron : « faciliter les inscriptions à travers l'agent WhatsApp… en quelques clics ». Après la critique (une conversation est mauvaise pour saisir une liste ; les planchers demandés à froid sont de la friction ; une boutique sans caisse ressemble à ce que fait déjà Meta) : « je veux avancer », sur la version minimale. Bancs : t433 (38), t434 (21).
+
+- **L'inscription** (`inscription.js`) : un numéro qui n'a aucune boutique écrit au numéro de MyBoutiQ. Trois messages écrits par le code : le nom, la photo du cahier (ou les prix tapés, ou dits en vocal), puis « ✅ C'est bon ». Il reçoit un lien `myboutiq.online/index.html?entrer=nouveau&src=inscriptionwa&i=<jeton>`. La caisse lit le jeton (`inscription_lire`), pose le nom et le numéro (vérifié par Meta, verrouillé), et ses prix suivent le chemin de 25.02 (« vérifie les prix », puis les 3 questions de 25.03). Il ne choisit que ses 6 chiffres. Le lien est brûlé après la création (`inscription_utiliser`).
+  - **Pourquoi un lien, et pas la boutique créée par le serveur** : le serveur n'écrit toujours rien dans une boutique. Elle naît par les vraies fonctions (compte, filet d'identité, une seule boutique). Le code secret ne passe jamais par WhatsApp.
+  - **Plafonds** : 6 lectures par l'IA et 3 liens par numéro et par jour ; `agent_plafond('inscription', inscription_jour)` pour tout le monde (500 par défaut), compté avant l'appel payant. « riz 600, savon 250 » et « le riz 600 et le savon 250 » (vocal) sont lus par le code, sans IA.
+  - SQL : `base-de-donnees/2026-12-09-agent-inscription-whatsapp.sql` (table fermée `agent_inscriptions`, 48 h, une fois ; la purge garde les conversations « inscription » 3 jours au lieu de les effacer chaque nuit). Joué sur MyBoutiQ-essai avec son banc SQL.
+  - **Pas encore** : le bouton « Créer ma boutique sur WhatsApp » sur le site (il faut le numéro de MyBoutiQ chez Meta) ; l'anglais (les messages sont en français).
+- **Les planchers appris** (`whatsapp.js`, `cerveau.js` `limiteDe`) : un client propose sous la limite → negocier répond « en attente du patron » → le patron reçoit, sur le numéro de MyBoutiQ, « 💬 Awa veut Huile de coco à 1 000 F (affiché 1 500 F, ta limite 1 350 F). Tu acceptes ? ✅ / ❌ ». Sa réponse est traitée par le code, part au client par le numéro de la boutique, et devient la limite de l'article (`agent_conversations`, tel `planchers` : `{px, refus}`), jamais montrée au modèle.
+  - Seulement si le patron a écrit au numéro de MyBoutiQ depuis moins de 23 h 30 (fenêtre gratuite de Meta). Sinon, la contre-offre habituelle : aucun message payant.
+  - Jamais sous le prix d'achat ni le plancher de l'app, jamais sous la moitié du prix, une fois par article et par conversation, jamais à un prix déjà refusé. Une question vit 2 h.
+  - Limite connue : un patron à plusieurs boutiques n'est interrogé que pour sa première (sa conversation vit sous elle).

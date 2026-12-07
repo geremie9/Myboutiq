@@ -189,6 +189,16 @@ const servicesWhatsApp = (cleA: string) => ({
     const { data } = await db.from('agent_numeros').select('role, code, jeton').eq('phone_number_id', id).eq('actif', true).maybeSingle();
     return data ? { role: data.role, code: data.code, jeton: jetonDe(data.jeton) } : null;
   },
+  // ⭐ 25.04 — les planchers appris : la question part au patron par le numéro
+  // de MyBoutiQ, sa réponse au client par le numéro de la boutique.
+  numeroMyBoutiQ: async () => {
+    const { data } = await db.from('agent_numeros').select('phone_number_id, jeton').eq('role', 'myboutiq').eq('actif', true).limit(1).maybeSingle();
+    return data ? { numeroId: String(data.phone_number_id), jeton: jetonDe(data.jeton) } : null;
+  },
+  numeroBoutique: async (code: string) => {
+    const { data } = await db.from('agent_numeros').select('phone_number_id, jeton').eq('code', code).eq('role', 'boutique').eq('actif', true).limit(1).maybeSingle();
+    return data ? { numeroId: String(data.phone_number_id), jeton: jetonDe(data.jeton) } : null;
+  },
   boutique: async (code: string) => {
     const { data } = await db.from('boutiques').select('data').eq('code', code).eq('actif', true).maybeSingle();
     return data && data.data ? data.data : null;
@@ -267,6 +277,24 @@ const servicesWhatsApp = (cleA: string) => ({
     if (!jeton) return;
     await fetch(GRAPH + '/' + numeroId + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: JSON.stringify(message) });
   },
+  // ⭐ 25.04 — L'INSCRIPTION PAR WHATSAPP (inscription.js). La photo du cahier
+  // est lue par offres.js, plafonnée pour tout le monde AVANT l'appel payant ;
+  // le lien garde le nom, le numéro (vérifié par Meta) et les articles 48 h
+  // (agent_inscriptions, fermée ; la caisse la lit par inscription_lire).
+  lirePrix: async (x: { image: { type: string; base64: string } | null; texte: string }) => {
+    const { data: reg } = await db.from('agent_reglages').select('*').eq('id', 1).maybeSingle();
+    const { data: libre } = await db.rpc('agent_plafond', { p_cle: 'inscription', p_max: lireReglages(reg).inscription_jour });
+    if (libre !== true) return { ferme: true };
+    const r = await apprendreOffres(clientClaude(cleA), { image: x.image, texte: x.texte || '', existants: [] });
+    await coutDemo(r.modele, { entree: r.usage?.input_tokens, sortie: r.usage?.output_tokens });
+    return { articles: r.articles.slice(0, 80).map(a => ({ nom: a.nom, prix: a.prix, sortes: a.sortes })) };
+  },
+  creerInscription: async (x: { jeton: string; tel: string; nom: string; articles: unknown[] }) => {
+    const { error } = await db.from('agent_inscriptions').insert({ jeton: x.jeton, tel: x.tel, nom: x.nom, articles: x.articles });
+    if (error) throw new Error('inscription');
+    return true;
+  },
+  baseSite: 'https://myboutiq.online',
   repondre: (a: Record<string, unknown>) => repondre({ client: clientClaude(cleA), ...a }),
   repondrePatron: (a: Record<string, unknown>) => repondrePatron({ client: clientClaude(cleA), ...a }),
   cout: coutUSD,

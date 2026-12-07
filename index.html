@@ -8636,7 +8636,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.03'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.04'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -10246,6 +10246,7 @@ function _ouvrirLaPorte(){
     if(_en){
       setTimeout(function(){try{
         if(_en==='demo')entrerDemo();
+        else if(_en==='nouveau'&&!_connu&&/[?&]i=[0-9a-f]{32}\b/.test(location.search))ouvrirInscriptionWa((location.search.match(/[?&]i=([0-9a-f]{32})\b/)||[])[1]);
         else if(_en==='nouveau'&&!_connu)ouvrirDepuisVitrine('new');
         else ouvrirDepuisVitrine('old');
         history.replaceState(null,'',location.pathname);
@@ -10311,6 +10312,8 @@ function _origineBoutique(){
   if(!o||!o.s)o={s:'direct',ts:Date.now()};
   var r={s:String(o.s).slice(0,40),p:String(o.p||'').slice(0,40),vu:Number(o.ts)||0,cree:Date.now()};
   var par=_parrainGarde();if(par)r.par=par;
+  // 25.04 — venu par l'inscription WhatsApp (le premier contact reste `s`).
+  try{if(_inscrWa)r.wa=1;}catch(e){}
   return r;
 }
 // ══════════════════════════════════════════════════════════════════
@@ -12357,6 +12360,61 @@ function _verserPrixEssai(){
   setTimeout(function(){try{_verserModele(mod);}catch(e){}},900);
   return true;
 }
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 25.04 — LE LIEN DE L'INSCRIPTION PAR WHATSAPP (le patron : « en
+//  quelques clics, directement à partir de WhatsApp où il a reçu le
+//  lien »). Il a donné à l'agent le nom de sa boutique et la photo de son
+//  cahier ; le lien porte un jeton (?i=…, 32 hexadécimaux, 48 h, une fois).
+//  La caisse lit le jeton (inscription_lire) : le nom est posé, le NUMÉRO
+//  aussi — vérifié par Meta, verrouillé (c'est par lui que l'agent le
+//  retrouvera), et ses prix suivent le chemin de l'essai (25.02 : « vérifie
+//  les prix », puis les 3 questions de 25.03). Il ne lui reste qu'à choisir
+//  ses 6 chiffres. La boutique naît ici, par les vraies fonctions de création :
+//  le serveur n'écrit rien dans une boutique.
+//  ⚠️ Le nom et les prix viennent du serveur : ils passent par les mêmes
+//  neutralisations que l'essai, et ne touchent jamais innerHTML.
+// ══════════════════════════════════════════════════════════════════
+var _inscrWa=null;
+var INSCR_JETON=/^[0-9a-f]{32}$/;
+function _inscrRpc(fn,j){
+  return fetch(SUPA_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SUPA_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_jeton:j})})
+    .then(function(r){return r.ok?r.json():null;});
+}
+function ouvrirInscriptionWa(j){
+  var fr=function(){return (typeof obLang!=='undefined'?obLang:lang)!=='en';};
+  ouvrirInscriptionDirecte();
+  if(!INSCR_JETON.test(String(j||'')))return;
+  _inscrRpc('inscription_lire',j).then(function(d){
+    if(!d||!d.tel||!/^[0-9]{8,15}$/.test(String(d.tel))){
+      showToast('⌛ '+(fr()?'Ce lien a déjà servi ou il a expiré. Écris « recommencer » à MyBoutiQ sur WhatsApp pour en avoir un nouveau.':'This link was already used or has expired. Write “restart” to MyBoutiQ on WhatsApp for a new one.'));
+      return;
+    }
+    _inscrWa={jeton:j,tel:String(d.tel),nom:String(d.nom||'').replace(/[<>"]/g,' ').trim().slice(0,40)};
+    if(Array.isArray(d.articles)&&d.articles.length){
+      try{localStorage.setItem('mb_demo_prix',JSON.stringify({ts:Date.now(),articles:d.articles.slice(0,80)}));}catch(e){}
+    }
+    goOb(5);
+    var nm=document.getElementById('ob-nom');if(nm&&_inscrWa.nom)nm.value=_inscrWa.nom;
+    var te=document.getElementById('ob-tel');
+    if(te){te.value='+'+_inscrWa.tel;te.readOnly=true;te.style.opacity='.85';try{apercuTelOb();}catch(e){}}
+    var ap=document.getElementById('ob-tel-apercu');
+    if(ap)ap.textContent='✅ '+(fr()?'Numéro WhatsApp vérifié':'WhatsApp number verified')+' · +'+_inscrWa.tel;
+    var pin=document.getElementById('ob-pin');if(pin)setTimeout(function(){try{pin.focus();}catch(e){}},300);
+    var n=Array.isArray(d.articles)?d.articles.length:0;
+    showToast('🔐 '+(fr()?('Choisis juste tes chiffres secrets'+(n?' : tes '+n+' articles t\'attendent.':'.')):('Just choose your secret digits'+(n?': your '+n+' items are waiting.':'.'))));
+  }).catch(function(){
+    showToast('📶 '+(fr()?'Pas de réseau pour lire ton lien. Rouvre-le quand le réseau revient.':'No network to read your link. Open it again when the network is back.'));
+  });
+}
+// La boutique est créée AVEC ce numéro : le lien ne sert plus. Un autre
+// numéro tapé (champ déverrouillé à la main) ne brûle pas le lien.
+function _inscrWaServi(tel){
+  if(!_inscrWa)return;
+  var d=String(tel||'').replace(/\D/g,'');
+  if(d.slice(-9)!==_inscrWa.tel.slice(-9))return;
+  var j=_inscrWa.jeton;_inscrWa=null;
+  try{_inscrRpc('inscription_utiliser',j).catch(function(){});}catch(e){}
+}
 function majBoutonLangueOb(){
   var b=document.getElementById('ob5-langue');if(!b)return;
   b.textContent=(obLang==='en')?'Français':'English';
@@ -12867,6 +12925,7 @@ async function _finaliserObSuite(nm,tel,pin,_relacher){
     document.getElementById('p-pin').value=pin;
     _relacher();
     _finishLoginP();
+    try{_inscrWaServi(tel);}catch(e){}
     try{_verserPrixEssai();}catch(e){}
     showToast('📴 '+(_fr?'Pas de réseau — '+nm+' est gardée sur ce téléphone. Elle part toute seule dès que le réseau revient.'
                         :'No network — '+nm+' is kept on this phone. It will sync on its own when the network returns.'));
@@ -12879,6 +12938,7 @@ async function _finaliserObSuite(nm,tel,pin,_relacher){
   document.getElementById('p-tel').value=tel;
   document.getElementById('p-pin').value=pin;
   _finishLoginP();
+  try{_inscrWaServi(tel);}catch(e){}
   try{_verserPrixEssai();}catch(e){}
   showToast('✅ '+nm+' — Bienvenue sur MyBoutiQ !');
 }

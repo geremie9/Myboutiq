@@ -25,6 +25,7 @@
 
 import { lireChoix, listeBoutiques, opExpiree } from './patron.js';
 import { attente, noter } from './cerveau.js';
+import { inscrire } from './inscription.js';
 
 export const SILENCE_PATRON_MS = 2 * 3600e3;
 const VUS_MAX = 60;                 // identifiants de messages gardés pour l'anti-doublon
@@ -170,7 +171,12 @@ export async function traiter(ev, S, suivi = {}) {
     liste = (Array.isArray(liste) ? liste : []).filter(b => b && b.code && b.db).slice(0, 10)
       .map(b => ({ ...b, nom: court(b.nom || (b.db.cfg && b.db.cfg.nom) || b.code, 40) }))
       .sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || (a.code < b.code ? -1 : 1));
-    if (!liste.length) { await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, MSG.pasDeBoutique)); return { fait: 'pas-de-boutique' }; }
+    if (!liste.length) {
+      // ⭐ 25.04 — UN NUMÉRO SANS BOUTIQUE : on la lui crée, ici même
+      // (inscription.js : le nom, la photo des prix, puis un lien).
+      if (S.creerInscription && S.lirePrix) { suivi.doitRepondre = true; suivi.canal = 'inscription'; return await inscrire(ev, S, n); }
+      await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, MSG.pasDeBoutique)); return { fait: 'pas-de-boutique' };
+    }
     code = liste[0].code; db = liste[0].db;
   } else {
     db = await S.boutique(code);
@@ -187,7 +193,7 @@ export async function traiter(ev, S, suivi = {}) {
   // messages : on repart d'une page blanche (le prix de chaque réponse
   // grandit avec l'historique). On garde le nom, l'anti-doublon et le silence.
   if ((conv.dernier && maintenant - conv.dernier > 24 * 3600e3) || (Array.isArray(conv.messages) && conv.messages.length > 80)) {
-    conv.messages = []; conv.modele = null; conv.accords = {}; conv.contre = {}; conv.commandes = []; conv.main = null;
+    conv.messages = []; conv.modele = null; conv.accords = {}; conv.contre = {}; conv.commandes = []; conv.main = null; conv.demandes = {};
   }
   conv.dernier = maintenant;
 
@@ -221,6 +227,9 @@ export async function traiter(ev, S, suivi = {}) {
   if (canal === 'patron') {
     // Les écritures : boutons et code WhatsApp, traités par le CODE. Le code
     // n'est jamais gardé dans la conversation ni montré au modèle.
+    // ⭐ 25.04 — sa réponse à « un client veut X à tel prix, tu acceptes ? ».
+    const dem = await gererDemande(ev, S, n, conv, code, texte, maintenant);
+    if (dem) return dem;
     const ecr = await gererEcriture(ev, S, n, conv, code, texte, maintenant);
     if (ecr) return ecr;
     let question = texte;
@@ -269,7 +278,9 @@ export async function traiter(ev, S, suivi = {}) {
   // ── Un client qui écrit au numéro de la boutique : MyVendeur ──
   const reserve = S.reservations ? await S.reservations(code).catch(() => null) : null;
   const options = { paiementLien: !!(S.paiementActif && await S.paiementActif(code, db)) };
-  const r = await S.repondre({ db, conv, tel: ev.de, texte, images, credit: pol.credit, reserve, options, consignes: vocal ? ['Le client a envoyé un vocal, transcrit automatiquement : un mot peut être mal entendu. En cas de doute sur un article, une quantité ou un prix, redemande.'] : [] });
+  // ⭐ 25.04 — les planchers appris, et le patron joignable GRATUITEMENT ?
+  const pl = await preparerDemande(S, code, db, maintenant).catch(() => ({ appris: null, peut: false }));
+  const r = await S.repondre({ db, conv, tel: ev.de, texte, images, credit: pol.credit, reserve, options, appris: pl.appris, peutDemander: pl.peut, consignes: vocal ? ['Le client a envoyé un vocal, transcrit automatiquement : un mot peut être mal entendu. En cas de doute sur un article, une quantité ou un prix, redemande.'] : [] });
   // Le nom WhatsApp du client aide le patron à le reconnaître dans la caisse.
   if (ev.nom && !conv.nom) conv.nom = ev.nom;
   await S.ecrireConv(code, ev.de, canal, conv);
@@ -288,6 +299,8 @@ export async function traiter(ev, S, suivi = {}) {
     if (S.alerter) { try { await S.alerter(code, alerte(p.type, p.data, db && db.cfg && db.cfg.lang, db && db.cfg && db.cfg.nom)); } catch (_e) { /* push indisponible */ } }
   }
   if (r.texte) await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, (vocal ? echoVocal(texte) : '') + r.texte));
+  // La question part au patron APRÈS la réponse au client (« je demande au patron »).
+  if (r.demande && pl.peut) { try { await envoyerDemande(S, code, pl, r.demande, ev.de, conv.nom || ev.nom || '', maintenant); } catch (_e) { /* le client a sa réponse ; le patron verra le journal */ } }
   // ⭐ 25.01 — la réponse aussi en vocal, SEULEMENT si le client a parlé (coût, et
   // celui qui parle préfère écouter). Sans clé de voix : rien, le texte suffit.
   if (vocal && r.texte && S.synthese) { try { const mid = await S.synthese(ev.numeroId, n.jeton, r.texte); if (mid) await S.envoyer(ev.numeroId, n.jeton, messageAudio(ev.de, mid)); } catch (_e) { /* voix indisponible : le texte est parti */ } }
@@ -333,6 +346,91 @@ async function gererEcriture(ev, S, n, conv, code, texte, maintenant) {
   if (conv.op && (OUI.test(t) || OUI.test(u))) { conv.op.attendCode = true; conv.op.ts = maintenant; return fini('🔒 Tape ton code WhatsApp (4 à 6 chiffres). Il n\'est jamais gardé.', 'demande-code'); }
   if (conv.op && (NON.test(t) || NON.test(u))) { conv.op = null; return fini('❌ Annulé : rien n\'est enregistré.', 'op-annulee'); }
   return null;
+}
+// ═══════════════════════════════════════════════════════════════════
+//  ⭐ 25.04 — LES PLANCHERS APPRIS AU MARCHANDAGE.
+//  Le patron, après la critique : on ne lui demande pas ses prix planchers
+//  à l'inscription (à froid, il n'y pense pas, et chaque question de plus
+//  en perd un). On les apprend au VRAI moment : un client propose 500 F
+//  pour le riz affiché 600, sous la limite → « 💬 Awa veut Riz à 500 F…
+//  Tu acceptes ? ✅ / ❌ » sur le numéro de MyBoutiQ. Sa réponse part au
+//  client, et devient la limite de cet article pour la suite.
+//  ⚠️ Seulement si le patron a écrit au numéro de MyBoutiQ il y a moins de
+//  23 h 30 : hors de la fenêtre de 24 h, Meta exige un message modèle
+//  payant (et validé). Sans fenêtre : la contre-offre habituelle, comme avant.
+//  ⚠️ Un patron à plusieurs boutiques a SA conversation sous sa première
+//  boutique (traiter) : pour les autres, on ne la trouve pas → pas de
+//  question, la contre-offre habituelle. Rien n'est cassé, rien n'est payé.
+//  ⚠️ Les planchers appris vivent côté serveur (agent_conversations, tel
+//  « planchers ») : le serveur n'écrit toujours rien dans la boutique, et le
+//  modèle ne les voit jamais (cerveau.js).
+// ═══════════════════════════════════════════════════════════════════
+export const PLANCHERS_TEL = 'planchers';
+export const DEMANDE_MS = 2 * 3600e3;
+export const BOUTONS_PLANCHER = [{ id: 'pl_ok', titre: '✅ J\'accepte' }, { id: 'pl_non', titre: '❌ Non' }];
+// Le numéro du patron tel que WhatsApp l'écrit (indicatif compris).
+export function telPatron(db) {
+  // « +237 699… » garde son indicatif ; « 699… » ou « 0803… » (écrit à la
+  // locale) le reçoit — même règle de longueur que normalizePhone (index.html).
+  const brut = String((db && db.cfg && db.cfg.tel) || '').trim();
+  let d = brut.replace(/\D/g, '');
+  const cc = String((db && db.cfg && db.cfg.pays && db.cfg.pays.cc) || '237').replace(/\D/g, '');
+  const avecIndicatif = /^(\+|00)/.test(brut) || (cc && d.indexOf(cc) === 0 && d.length >= cc.length + 8);
+  if (d && !avecIndicatif && cc) d = cc + d.replace(/^0+/, '');
+  if (/^00/.test(brut)) d = d.replace(/^00/, '');
+  return /^\d{8,15}$/.test(d) ? d : '';
+}
+async function preparerDemande(S, code, db, maintenant) {
+  const appris = S.lireConv ? await S.lireConv(code, PLANCHERS_TEL, 'patron') : null;
+  const tel = telPatron(db);
+  if (!tel || !S.numeroMyBoutiQ || !S.numeroBoutique) return { appris, peut: false };
+  const cp = await S.lireConv(code, tel, 'patron');
+  const peut = !!(cp && Number(cp.dernier) && maintenant - Number(cp.dernier) < 23.5 * 3600e3);
+  return { appris, peut, tel, cp };
+}
+async function envoyerDemande(S, code, pl, d, client, nomClient, maintenant) {
+  const mb = await S.numeroMyBoutiQ();
+  if (!mb) return;
+  const cp = pl.cp;
+  cp.demandes = (Array.isArray(cp.demandes) ? cp.demandes : []).filter(x => maintenant - x.ts < DEMANDE_MS).slice(-4);
+  cp.demandes.push({ client: String(client), nomClient: court(nomClient, 30), cle: d.cle, nom: court(d.nom, 50), prop: d.prop, affiche: d.affiche, plancher: d.plancher, ts: maintenant });
+  await S.ecrireConv(code, pl.tel, 'patron', cp);
+  await S.envoyer(mb.numeroId, mb.jeton, messageBoutons(pl.tel, '💬 ' + (court(nomClient, 30) || 'Un client') + ' veut *' + court(d.nom, 50) + '* à ' + enF(d.prop) + '\n(affiché ' + enF(d.affiche) + ', ta limite ' + enF(d.plancher) + ')\n\nTu acceptes ?', BOUTONS_PLANCHER));
+}
+const OUI_PL = (x) => /^\s*✅/.test(x) || /^\s*(oui|ok|j accepte|accepte|d accord|vas y|yes)\b/i.test(sansAcc(x));
+const NON_PL = (x) => /^\s*❌/.test(x) || /^\s*(non|refuse|no)\b/i.test(sansAcc(x));
+async function gererDemande(ev, S, n, conv, code, texte, maintenant) {
+  const att = (Array.isArray(conv.demandes) ? conv.demandes : []).filter(x => maintenant - x.ts < DEMANDE_MS);
+  // Une écriture en cours (✅ / ❌ d'un récapitulatif) passe d'abord.
+  if (!att.length || conv.op) return null;
+  const t = String(texte || '').trim();
+  const oui = OUI_PL(t), non = !oui && NON_PL(t);
+  if (!oui && !non) return null;
+  const d = att[att.length - 1];
+  conv.demandes = att.filter(x => x !== d);
+  const appris = (S.lireConv && await S.lireConv(code, PLANCHERS_TEL, 'patron')) || {};
+  appris.px = appris.px || {}; appris.refus = appris.refus || {};
+  if (oui) { appris.px[d.cle] = Math.min(Number(appris.px[d.cle]) || Infinity, d.prop); }
+  else { appris.refus[d.cle] = Math.max(Number(appris.refus[d.cle]) || 0, d.prop); }
+  await S.ecrireConv(code, PLANCHERS_TEL, 'patron', appris);
+  // Le client : sa conversation garde l'accord (la commande passera à ce prix).
+  const cc = (await S.lireConv(code, d.client, 'client')) || { messages: [] };
+  cc.accords = cc.accords || {}; cc.messages = Array.isArray(cc.messages) ? cc.messages : [];
+  const prix = oui ? d.prop : d.plancher;
+  cc.accords[d.cle] = Math.min(Number(cc.accords[d.cle]) || Infinity, prix);
+  if (!oui) { cc.contre = cc.contre || {}; cc.contre[d.cle] = d.plancher; }
+  cc.messages.push({ role: 'system', content: oui ? 'Le patron accepte ' + d.nom + ' à ' + enF(d.prop) + ' pour ce client : la commande peut passer à ce prix.' : 'Le patron refuse ' + enF(d.prop) + ' pour ' + d.nom + ' : son dernier prix est ' + enF(d.plancher) + '.' });
+  noter(cc, oui ? 'remise' : 'contre', oui ? 'Le patron a accepté ' + d.nom + ' à ' + enF(d.prop) + ' (affiché ' + enF(d.affiche) + ')' : 'Le patron a refusé ' + d.nom + ' à ' + enF(d.prop) + ' : dernier prix ' + enF(d.plancher), maintenant);
+  await S.ecrireConv(code, d.client, 'client', cc);
+  const nb = await S.numeroBoutique(code);
+  if (nb) await S.envoyer(nb.numeroId, nb.jeton, messageTexte(d.client, oui
+    ? '✅ Bonne nouvelle : le patron accepte ' + d.nom + ' à ' + enF(d.prop) + '. Je te le prépare ?'
+    : '🙏 Le patron ne peut pas descendre à ' + enF(d.prop) + ' pour ' + d.nom + '. Son meilleur prix : ' + enF(d.plancher) + '. Je te le mets ?'));
+  await S.ecrireConv(code, ev.de, 'patron', conv);
+  await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, oui
+    ? '✅ Noté : ' + d.nom + ' à ' + enF(d.prop) + '. Je le dis au client, et la prochaine fois j\'accepte ce prix sans te déranger.'
+    : '❌ Noté : je reste à ' + enF(d.plancher) + ' minimum pour ' + d.nom + ', et je ne te redemande pas pour ' + enF(d.prop) + '.'));
+  return { fait: oui ? 'plancher-accepte' : 'plancher-refuse' };
 }
 async function verifierEtAppliquer(ev, S, n, conv, code, saisi, maintenant, fini) {
   const op = conv.op;
@@ -389,6 +487,7 @@ export const MSG_FILET = {
   // dit ce que la boutique fait (attente, cerveau.js), selon le message.
   client: 'Bien reçu 👍 Je vérifie au magasin et je reviens vers toi tout de suite.',
   patron: 'Je n\'arrive pas à lire tes chiffres à l\'instant. Réessaie dans une minute 🙏',
+  inscription: 'Bien reçu 👍 Petit souci de mon côté : renvoie ton message dans une minute 🙏',
 };
 export async function traiterSur(ev, S) {
   const suivi = {};
@@ -397,7 +496,7 @@ export async function traiterSur(ev, S) {
   try { return await traiter(ev, S2, suivi); } catch (e) {
     if (!suivi.doitRepondre || envois > 0 || !suivi.n) return { fait: 'erreur', erreur: String(e && e.message || e).slice(0, 200) };
     const patron = suivi.canal === 'patron';
-    try { await S.envoyer(ev.numeroId, suivi.n.jeton, messageTexte(ev.de, patron ? MSG_FILET.patron : attente(ev.texte || ''))); } catch (_e) { /* WhatsApp lui-même injoignable */ }
+    try { await S.envoyer(ev.numeroId, suivi.n.jeton, messageTexte(ev.de, patron ? MSG_FILET.patron : suivi.canal === 'inscription' ? MSG_FILET.inscription : attente(ev.texte || ''))); } catch (_e) { /* WhatsApp lui-même injoignable */ }
     if (!patron && suivi.code) {
       const data = { tel: ev.de, nom: ev.nom || null, raison: 'autre', resume: 'Message reçu, l\'assistant n\'a pas pu répondre : « ' + court(ev.texte || (ev.media ? 'vocal ou photo' : ''), 120) + ' »' };
       try { await S.proposer(suivi.code, 'main', data); } catch (_e) { /* base injoignable */ }

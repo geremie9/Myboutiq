@@ -151,6 +151,14 @@ export function prixPlancher(art, cfg) {
   const remise = Math.floor(px * (1 - cfg.remiseMax / 100));
   return Math.min(px, Math.max(remise, entier(art.pa) > 0 ? entier(art.pa) : 0, entier(art.pxMin) > 0 ? entier(art.pxMin) : 0));
 }
+// ⭐ 25.04 — la limite d'un article, avec ce que le patron a ACCEPTÉ sur
+// WhatsApp (ap.px, whatsapp.js) à la place de la remise par défaut. Le prix
+// d'achat et le plancher posé dans l'app (`mur`) restent infranchissables.
+export function limiteDe(o, cfg, ap, cle) {
+  const apx = ap && ap.px && entier(ap.px[cle]) > 0 ? entier(ap.px[cle]) : 0;
+  const mur = Math.max(entier(o.pa) > 0 ? entier(o.pa) : 0, entier(o.pxMin) > 0 ? entier(o.pxMin) : 0);
+  return { plancher: apx ? Math.min(entier(o.px) || 0, Math.max(apx, mur)) : prixPlancher({ px: o.px, pa: o.pa, pxMin: o.pxMin }, cfg), mur };
+}
 // Le carton (ou le sac, le casier) : umSac unités au prix pxGros — comme la
 // caisse le vend (_grosDe, index.html). Rien si le patron n'a pas mis de prix.
 function grosDe(src) {
@@ -488,10 +496,29 @@ export function executer(nom, entree, ctx) {
     const o = offre(t, !!e.en_gros); if (o.err) return { ok: false, contenu: o.err };
     const affiche = o.px, prop = entier(e.prix_propose);
     if (!(prop > 0)) return { ok: false, contenu: 'Prix proposé illisible.' };
-    const plancher = prixPlancher({ px: o.px, pa: o.pa, pxMin: o.pxMin }, v.cfg);
     const cle = cleAccord(t.a, t.s) + (e.en_gros ? '#gros' : '');
+    // ⭐ 25.04 — LE PLANCHER APPRIS (le patron, après la critique : « les
+    // planchers à froid, c'est de la friction ») : on ne lui demande pas ses
+    // limites à l'inscription ; on les APPREND au premier marchandage. Un
+    // « ✅ J'accepte » du patron devient la limite de cet article (gardée par
+    // le serveur, jamais montrée au modèle), à la place de la remise par
+    // défaut. Le prix d'achat et le plancher posé dans l'app restent des murs.
+    const ap = ctx.appris || {};
+    const { plancher, mur } = limiteDe(o, v.cfg, ap, cle);
     conv.accords = conv.accords || {};
     if (prop >= affiche) return { ok: true, contenu: { accepte: true, prix: affiche, note: 'C\'est déjà le prix affiché.' } };
+    // Sous la limite : on DEMANDE au patron (une fois par article et par
+    // conversation), seulement s'il peut répondre gratuitement (fenêtre de
+    // 24 h, whatsapp.js), jamais sous le prix d'achat ni le plancher de l'app,
+    // jamais sous la moitié du prix, ni à un prix qu'il a déjà refusé.
+    const refuse = ap.refus ? entier(ap.refus[cle]) || 0 : 0;
+    conv.demandes = conv.demandes || {};
+    if (prop < plancher && ctx.peutDemander && !ctx.demande && prop >= mur && prop * 2 >= affiche && prop > refuse && !conv.demandes[cle]) {
+      conv.demandes[cle] = prop;
+      ctx.demande = { cle, nom: nomDe(t.a, t.s) + (e.en_gros ? ' (' + o.mot + ')' : ''), prop, affiche, plancher };
+      noter(conv, 'demande', 'Prix demandé au patron : ' + ctx.demande.nom + ' à ' + argent(prop, v.sym || 'F') + ' (affiché ' + argent(affiche, v.sym || 'F') + ')');
+      return { ok: true, contenu: { accepte: false, en_attente_patron: true, consigne: 'Dis au client que tu demandes tout de suite au patron pour ce prix et que tu reviens vers lui. Ne promets rien et ne fais pas de contre-offre maintenant.' } };
+    }
     if (prop >= plancher) {
       conv.accords[cle] = Math.min(conv.accords[cle] || Infinity, prop);
       noter(conv, 'remise', 'Remise accordée : ' + nomDe(t.a, t.s) + (e.en_gros ? ' (' + o.mot + ')' : '') + ' à ' + argent(prop, v.sym || 'F') + ' au lieu de ' + argent(affiche, v.sym || 'F') + ' (−' + Math.round((affiche - prop) / affiche * 100) + ' %)');
@@ -531,7 +558,10 @@ export function executer(nom, entree, ctx) {
       // negocier dans CETTE conversation — et jamais sous le plancher.
       if (pu < affiche) {
         const accorde = conv.accords && conv.accords[cleAccord(t.a, t.s) + (gros ? '#gros' : '')];
-        const plancher = prixPlancher({ px: o.px, pa: o.pa, pxMin: o.pxMin }, v.cfg);
+        // ⚠️ 25.04, mesuré au banc t434 : sans la limite APPRISE ici, le prix
+        // que le patron venait d'accepter (1 000 F) était refusé à la commande
+        // (limite par défaut 1 350 F) : il disait oui, et rien ne passait.
+        const { plancher } = limiteDe(o, v.cfg, ctx.appris || {}, cleAccord(t.a, t.s) + (gros ? '#gros' : ''));
         if (!accorde || pu < accorde || pu < plancher) return { ok: false, contenu: 'Prix refusé pour ' + nomDe(t.a, t.s) + ' : le prix est ' + argent(affiche, v.sym || 'F') + ', sauf accord obtenu avec negocier.' };
       }
       lignes.push({ id: t.a.id, vid: t.s ? t.s.id : null, nm: nomDe(t.a, t.s) + (gros ? ' — ' + o.mot + ' de ' + o.n : ''), qte: q, px: pu, pxAffiche: affiche,
@@ -708,7 +738,9 @@ export function heureBoutique(db, maintenant = Date.now()) {
 // images : [{ type: 'image/jpeg', base64 }] (photo d'article, capture, liste écrite…)
 // credit : réponses qui restent sur la recharge (null = pas de compteur).
 // rapideSeulement : Haiku même pour marchander (le lien public : le coût d'abord).
-export async function repondre({ client, db, conv, tel, texte, images = [], credit = null, consignes = [], delai = 20000, rapideSeulement = false, reserve = null, maintenant = Date.now(), options = {} }) {
+// appris : { px: {clé: prix accepté par le patron}, refus: {clé: prix refusé} } (25.04)
+// peutDemander : le patron peut recevoir une question gratuite (whatsapp.js).
+export async function repondre({ client, db, conv, tel, texte, images = [], credit = null, consignes = [], delai = 20000, rapideSeulement = false, reserve = null, maintenant = Date.now(), options = {}, appris = null, peutDemander = false }) {
   conv.messages = Array.isArray(conv.messages) ? conv.messages : [];
   const actions = [], usage = { entree: 0, sortie: 0, cache_lu: 0, cache_ecrit: 0, appels: 0 };
   const dit = propre(texte, 1500);
@@ -742,7 +774,7 @@ export async function repondre({ client, db, conv, tel, texte, images = [], cred
   // bouge pas, et c'est le canal sûr pour une consigne.
   if (/Horaires :/.test(v.cfg.infos || '')) consignes = [...consignes, 'Il est ' + heureBoutique(db, maintenant) + ' (heure de la boutique). Si la boutique est fermée maintenant d\'après ses horaires, dis au client quand sa commande sera confirmée (à l\'ouverture), sans inventer.'];
   for (const c of consignes) if (propre(c, 400)) conv.messages.push({ role: 'system', content: propre(c, 400) });
-  const ctx = { v, db, conv, tel, client: clientDuNumero(db, tel), actions, photos: [] };
+  const ctx = { v, db, conv, tel, client: clientDuNumero(db, tel), actions, photos: [], appris, peutDemander };
   const corps = () => ({
     model: modele,
     max_tokens: 4000,
@@ -805,11 +837,11 @@ export async function repondre({ client, db, conv, tel, texte, images = [], cred
     const fin = conv.messages[conv.messages.length - 1];
     if (fin && fin.role !== 'assistant') conv.messages.push({ role: 'assistant', content: [{ type: 'text', text: att }] });
     // Une commande déjà enregistrée avant la panne garde son reçu.
-    return { texte: att, recus: actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom, v.cfg.invite, v.sym)), photos: ctx.photos, lien: ctx.lien || null, actions, modele, usage, arret, unites: usage.appels ? COUT.reponse + imgs.length * COUT.image : 0 };
+    return { texte: att, recus: actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom, v.cfg.invite, v.sym)), photos: ctx.photos, lien: ctx.lien || null, demande: ctx.demande || null, actions, modele, usage, arret, unites: usage.appels ? COUT.reponse + imgs.length * COUT.image : 0 };
   }
   // Le texte rendu garde ses retours à la ligne (WhatsApp les montre).
   const t = textes.join('\n').replace(/[\u0000-\u0009\u000b-\u001f<>`]/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
   // Un reçu par commande créée pendant CE message du client.
   const recus = actions.filter(a => a.type === 'commande').map(a => recu(a.commande, v.nom, v.cfg.invite, v.sym));
-  return { texte: t || attente(dit, conv.main && conv.main.raison), recus, photos: ctx.photos, lien: ctx.lien || null, actions, modele, usage, arret, unites: COUT.reponse + imgs.length * COUT.image };
+  return { texte: t || attente(dit, conv.main && conv.main.raison), recus, photos: ctx.photos, lien: ctx.lien || null, demande: ctx.demande || null, actions, modele, usage, arret, unites: COUT.reponse + imgs.length * COUT.image };
 }
