@@ -8620,7 +8620,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.01'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.02'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -12313,6 +12313,32 @@ function ouvrirInscriptionDirecte(){
   lang=l;
   ouvrirInscriptionDepuisLogin();
   goOb(5);
+  // 25.02 — venu de l'essai du vendeur avec SES prix : on le lui dit tout de suite.
+  try{var _pe=_prixEssai();if(_pe)setTimeout(function(){showToast('📋 '+(lang==='fr'?('Tes '+_pe.length+' prix de l\'essai t\'attendent : donne juste le nom de ta boutique et ton numéro.'):('Your '+_pe.length+' prices from the trial are waiting: just give your shop name and number.')));},400);}catch(e){}
+}
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 25.02 — LES PRIX DE L'ESSAI (le patron : « le commerçant goûte notre
+//  agent, et on le convainc de créer son compte » ; « la simplicité et
+//  l'acquisition sont primordiales »). Sur /vendeur, il a pris en photo son
+//  cahier de prix : la liste lue par le serveur est restée dans CE téléphone
+//  (localStorage mb_demo_prix, même site). À la création de sa boutique, la
+//  caisse la reprend et ouvre « vérifie les prix » (_verserModele, comme la
+//  photo des prix dans l'app) : un appui et ses articles sont là.
+//  ⚠️ C'est du texte venu du serveur : _agtVersModele neutralise les noms,
+//  l'écran les échappe. Gardée 2 jours, effacée dès qu'elle a servi.
+// ══════════════════════════════════════════════════════════════════
+function _prixEssai(){
+  try{var o=JSON.parse(localStorage.getItem('mb_demo_prix')||'null');
+    if(o&&Array.isArray(o.articles)&&o.articles.length&&Date.now()-(Number(o.ts)||0)<2*86400e3)return o.articles.slice(0,80);}catch(e){}
+  return null;
+}
+function _verserPrixEssai(){
+  var L=_prixEssai();if(!L)return false;
+  try{localStorage.removeItem('mb_demo_prix');}catch(e){}
+  var mod=_agtVersModele(L);if(!mod.articles.length)return false;
+  mod.nom=(lang==='fr'?'Tes prix de l\'essai':'Your trial prices');
+  setTimeout(function(){try{_verserModele(mod);}catch(e){}},900);
+  return true;
 }
 function majBoutonLangueOb(){
   var b=document.getElementById('ob5-langue');if(!b)return;
@@ -12824,6 +12850,7 @@ async function _finaliserObSuite(nm,tel,pin,_relacher){
     document.getElementById('p-pin').value=pin;
     _relacher();
     _finishLoginP();
+    try{_verserPrixEssai();}catch(e){}
     showToast('📴 '+(_fr?'Pas de réseau — '+nm+' est gardée sur ce téléphone. Elle part toute seule dès que le réseau revient.'
                         :'No network — '+nm+' is kept on this phone. It will sync on its own when the network returns.'));
     return;
@@ -12835,6 +12862,7 @@ async function _finaliserObSuite(nm,tel,pin,_relacher){
   document.getElementById('p-tel').value=tel;
   document.getElementById('p-pin').value=pin;
   _finishLoginP();
+  try{_verserPrixEssai();}catch(e){}
   showToast('✅ '+nm+' — Bienvenue sur MyBoutiQ !');
 }
 

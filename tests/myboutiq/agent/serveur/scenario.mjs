@@ -185,5 +185,32 @@ r = await dem({ appareil: 'tel-EEEE-5555' });
 t(r.s === 503 && r.j.motif === 'ferme', 'sans clé Anthropic : le lien public est fermé, aucune dépense');
 env.AGENT_CLE_ANTHROPIC = 'sk-ant-banc';
 
+// ⭐ 25.02 — GOÛTER AVEC TES PRIX : la photo du cahier lue, puis la démo avec SES articles.
+let plafondPrix = 0; BASE._rpc.agent_plafond = (a) => { if (a.p_cle !== 'demoprix') return true; plafondPrix++; return plafondPrix <= a.p_max; };
+globalThis.__claude.reponse = (corps) => corps.output_config && corps.output_config.format
+  ? { content: [{ type: 'text', text: JSON.stringify({ articles: [{ nom: 'Riz parfumé', prix: 600, categorie: 'Vivres', sortes: [], doute: false }, { nom: 'Savon <b>', prix: 250, categorie: null, sortes: [], doute: false }], illisible: [] }) }], stop_reason: 'end_turn', usage: { input_tokens: 1500, output_tokens: 80 } }
+  : { content: [{ type: 'text', text: 'Le riz parfumé est à 600 F 😊' }], stop_reason: 'end_turn', usage: { input_tokens: 700, output_tokens: 20 } };
+const dp = (corps) => appel({ action: 'demo_prix', appareil: 'tel-PRIX-0001', langue: 'fr-CM', ...corps }, { 'x-forwarded-for': '41.202.9.9' });
+const compteAvant = BASE.journal.filter(x => x.rpc === 'agent_demo_compter').length, coutAvant = demoCout;
+r = await dp({ image: { type: 'image/jpeg', base64: 'AAAA' } });
+t(r.s === 200 && r.j.ok && r.j.articles.length === 2 && r.j.articles[0].nom === 'Riz parfumé' && r.j.articles[0].prix === 600 && r.j.articles.every(x => !('existe' in x)) && r.j.reste === 9,
+  'demo_prix : la photo du cahier est lue (même lecture que dans l\'app), la liste repart au téléphone, rien n\'est gardé');
+t(BASE.journal.filter(x => x.rpc === 'agent_demo_compter').length === compteAvant + 1 && plafondPrix === 1 && demoCout > coutAvant, 'comptée comme un message du lien public, plafonnée pour tous (demoprix), son coût noté à part');
+t(!/</.test(r.j.articles[1].nom), 'un nom piégé revient nettoyé');
+r = await dp({ texte: 'riz 600, savon 250' });
+t(r.s === 200 && r.j.articles.length === 2, 'les prix tapés marchent aussi');
+t((await dp({ texte: 'x' })).s === 400 && (await dp({ appareil: 'x', texte: 'riz 600' })).s === 400, 'rien à lire, ou téléphone abîmé : refusé avant tout appel');
+plafondPrix = 1e9;
+const avP = C.appels.length;
+r = await dp({ texte: 'riz 600' });
+t(r.s === 429 && C.appels.length === avP, 'le plafond du jour pour tous atteint : refusé AVANT tout appel payant');
+plafondPrix = 0;
+r = await dem({ appareil: 'tel-PRIX-0001', texte: 'c\'est combien le riz ?', articles: [{ nom: 'Riz parfumé', prix: 600, sortes: [] }, { nom: '<script>', prix: 5 }] });
+const dv = C.appels[C.appels.length - 1].corps;
+t(r.s === 200 && JSON.stringify(dv.system).includes('Ta boutique (essai)') && JSON.stringify(dv.system).includes('Riz parfumé') && !JSON.stringify(dv.system).includes('Chic Akwa'),
+  'la démo continue avec SES articles (« Ta boutique (essai) »), plus la boutique d\'exemple');
+t(dv.messages.some(m => m.role === 'system' && /COMMERÇANT qui essaie son futur vendeur/.test(m.content)), 'le vendeur sait qu\'il parle à un commerçant, et comment répondre à ses peurs');
+t(BASE.agent_conversations.some(x => x.canal === 'demo' && /^demo:[0-9a-f]{24}:p$/.test(x.tel)) && BASE.agent_propositions.length === propAvant, 'sa conversation est à part (« :p »), rien ne part dans aucune caisse');
+
 console.log(ko ? 'ÉCHECS ' + ko : 'agent serveur : ' + ok + ' vérifications');
 process.exit(ko ? 1 : 0);

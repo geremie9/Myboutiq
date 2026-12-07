@@ -40,7 +40,7 @@ import { politique, politiqueEssai, lireReglages, coutUSD } from './recharge.js'
 import { signatureValide, verifierAbonnement, lireWebhook, traiterSur, messageTexte } from './whatsapp.js';
 import { repondrePatron, codeWaValide, hacherCodeWa } from './patron.js';
 import { transcrireGroq } from './transcrire.js';
-import { DEMO_CODE, boutiqueDemo, nomVendeur, CONSIGNE_DEMO, rappel, messageRefus } from './demo.js';
+import { DEMO_CODE, boutiqueDemo, nomVendeur, CONSIGNE_DEMO, rappel, messageRefus, boutiqueVisiteur, CONSIGNE_VISITEUR, rappelVisiteur } from './demo.js';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
   { auth: { persistSession: false, autoRefreshToken: false } });
@@ -330,6 +330,21 @@ async function empreinte(x: string): Promise<string> {
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('myvendeur-demo|' + x));
   return Array.from(new Uint8Array(h)).slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
 }
+// Le compteur du lien public, pour un message comme pour une photo de prix.
+async function demoCompter(req: Request, appareil: string) {
+  const { data: reg } = await db.from('agent_reglages').select('*').eq('id', 1).maybeSingle();
+  const R = lireReglages(reg);
+  const ip = (req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || '').split(',')[0].trim();
+  const ea = await empreinte('a:' + appareil);
+  const cles = ['a:' + ea]; if (ip) cles.push('i:' + await empreinte('i:' + ip));
+  const { data: ok, error } = await db.rpc('agent_demo_compter', { p_cles: cles, p_max: R.demo_appareil, p_max_ip: R.demo_adresse, p_global: R.demo_jour });
+  return { R, ea, ok, error };
+}
+const coutDemo = async (modele: string, u: unknown) => {
+  const p = Promise.resolve(db.rpc('agent_demo_cout', { p_cout: coutUSD(modele, u) }));
+  const ER = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (p: unknown) => void } }).EdgeRuntime;
+  if (ER && typeof ER.waitUntil === 'function') ER.waitUntil(p); else await p;
+};
 async function demo(req: Request, c: Record<string, unknown>): Promise<Response> {
   const langue = String(c.langue || 'fr').slice(0, 12);
   const appareil = String(c.appareil || '');
@@ -337,28 +352,46 @@ async function demo(req: Request, c: Record<string, unknown>): Promise<Response>
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(appareil) || !texte) return rep({ ok: false, motif: 'requete' }, 400);
   const k = await cleAnthropic();
   if (!k) return rep({ ok: false, motif: 'ferme', nom: nomVendeur(langue) }, 503);
-  const { data: reg } = await db.from('agent_reglages').select('*').eq('id', 1).maybeSingle();
-  const R = lireReglages(reg);
-  const ip = (req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || '').split(',')[0].trim();
-  const ea = await empreinte('a:' + appareil);
-  const cles = ['a:' + ea]; if (ip) cles.push('i:' + await empreinte('i:' + ip));
-  const { data: ok, error } = await db.rpc('agent_demo_compter', { p_cles: cles, p_max: R.demo_appareil, p_max_ip: R.demo_adresse, p_global: R.demo_jour });
+  const { ea, ok, error } = await demoCompter(req, appareil);
   if (error || !ok) return rep({ ok: false, motif: 'serveur' }, 500);
   if (!ok.ok) return rep({ ok: false, motif: ok.motif, message: messageRefus(ok.motif, langue), nom: nomVendeur(langue) }, 429);
-  const tel = 'demo:' + ea;
+  // ⭐ 25.02 — SES prix (lus sur sa photo, gardés dans SON téléphone), sinon la boutique d'exemple.
+  const visiteur = Array.isArray(c.articles) && c.articles.length ? boutiqueVisiteur(c.articles, langue) : null;
+  const tel = 'demo:' + ea + (visiteur ? ':p' : '');
   const { data: ligne } = await db.from('agent_conversations').select('data').eq('code', DEMO_CODE).eq('tel', tel).eq('canal', 'demo').maybeSingle();
   const conv = ligne && ligne.data && typeof ligne.data === 'object' ? ligne.data : { messages: [] };
   const premier = !Array.isArray(conv.messages) || !conv.messages.length;
   conv.demoN = (Number(conv.demoN) || 0) + 1;
-  const r = await repondre({ client: clientClaude(k), db: boutiqueDemo(langue), conv, tel: 'demo', texte, credit: null, rapideSeulement: true,
-    consignes: premier ? [CONSIGNE_DEMO] : [] });
+  const r = await repondre({ client: clientClaude(k), db: visiteur || boutiqueDemo(langue), conv, tel: 'demo', texte, credit: null, rapideSeulement: true,
+    consignes: premier ? [visiteur ? CONSIGNE_VISITEUR : CONSIGNE_DEMO] : [] });
   // Rien n'est proposé à aucune caisse : r.actions est ignoré exprès.
   await db.from('agent_conversations').upsert({ code: DEMO_CODE, tel, canal: 'demo', data: conv, maj_le: new Date().toISOString() });
-  const p = Promise.resolve(db.rpc('agent_demo_cout', { p_cout: coutUSD(r.modele || 'claude-haiku-5-5', r.usage) }));
-  const ER = (globalThis as unknown as { EdgeRuntime?: { waitUntil?: (p: unknown) => void } }).EdgeRuntime;
-  if (ER && typeof ER.waitUntil === 'function') ER.waitUntil(p); else await p;
+  await coutDemo(r.modele || 'claude-haiku-5-5', r.usage);
   const reste = Number(ok.reste);
-  return rep({ ok: true, texte: (r.texte || '') + rappel(conv.demoN, reste, langue), recus: r.recus || [], photos: r.photos || [], reste, nom: nomVendeur(langue) });
+  return rep({ ok: true, texte: (r.texte || '') + (visiteur ? rappelVisiteur(reste, langue) : rappel(conv.demoN, reste, langue)), recus: r.recus || [], photos: visiteur ? [] : (r.photos || []), reste, nom: nomVendeur(langue) });
+}
+// ⭐ 25.02 — LA PHOTO DU CAHIER DE PRIX sur le lien public : lue par la même
+// fonction que dans l'app (offres.js), comptée comme un message du lien public,
+// et plafonnée pour tout le monde (demo_prix_jour). Rien n'est gardé ici : la
+// liste repart dans le téléphone, qui la renvoie à chaque message.
+async function demoPrix(req: Request, c: Record<string, unknown>): Promise<Response> {
+  const langue = String(c.langue || 'fr').slice(0, 12);
+  const appareil = String(c.appareil || '');
+  const image = c.image && typeof c.image === 'object' ? c.image as { type: string; base64: string } : null;
+  const texte = String(c.texte || '').slice(0, 2000).trim();
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(appareil) || (!image && texte.length < 3)) return rep({ ok: false, motif: 'requete' }, 400);
+  const k = await cleAnthropic();
+  if (!k) return rep({ ok: false, motif: 'ferme', nom: nomVendeur(langue) }, 503);
+  const { R, ok, error } = await demoCompter(req, appareil);
+  if (error || !ok) return rep({ ok: false, motif: 'serveur' }, 500);
+  if (!ok.ok) return rep({ ok: false, motif: ok.motif, message: messageRefus(ok.motif, langue), nom: nomVendeur(langue) }, 429);
+  const { data: libre } = await db.rpc('agent_plafond', { p_cle: 'demoprix', p_max: R.demo_prix_jour });
+  if (libre !== true) return rep({ ok: false, motif: 'global', message: messageRefus('global', langue), nom: nomVendeur(langue) }, 429);
+  let r;
+  try { r = await apprendreOffres(clientClaude(k), { image, texte, existants: [] }); }
+  catch (_e) { return rep({ ok: false, motif: 'illisible', reste: Number(ok.reste), nom: nomVendeur(langue) }, 422); }
+  await coutDemo(r.modele, { entree: r.usage?.input_tokens, sortie: r.usage?.output_tokens });
+  return rep({ ok: true, articles: r.articles.slice(0, 80).map(a => ({ nom: a.nom, prix: a.prix, categorie: a.categorie, sortes: a.sortes })), illisible: r.illisible, reste: Number(ok.reste), nom: nomVendeur(langue) });
 }
 
 // ⭐ 25.01 — LA RELANCE DU JOUR (la piste n° 9, corrigée : DANS la fenêtre de
@@ -430,6 +463,7 @@ Deno.serve(async (req: Request) => {
   try {
     const c = await req.json().catch(() => ({}));
     if (c.action === 'demo') return await demo(req, c);
+    if (c.action === 'demo_prix') return await demoPrix(req, c);
     if (c.action === 'relances') return await relances(req);
     const code = String(c.code || ''), pin = String(c.pin || '');
     const a = await autoriser(req, code, pin);

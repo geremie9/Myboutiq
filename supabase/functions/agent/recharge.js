@@ -39,6 +39,8 @@ export const REGLAGES_DEFAUT = Object.freeze({
   demo_appareil: 10,
   demo_adresse: 60,
   demo_jour: 2000,
+  // 25.02 — les photos de cahier de prix lues sur le lien public, pour tout le monde.
+  demo_prix_jour: 300,
   message: 'MyVendeur est gratuit pendant le lancement. On te prévient un mois avant tout changement.',
 });
 
@@ -56,6 +58,7 @@ export function lireReglages(r) {
     demo_appareil: entierPositif(x.demo_appareil, REGLAGES_DEFAUT.demo_appareil),
     demo_adresse: entierPositif(x.demo_adresse, REGLAGES_DEFAUT.demo_adresse),
     demo_jour: entierPositif(x.demo_jour, REGLAGES_DEFAUT.demo_jour),
+    demo_prix_jour: entierPositif(x.demo_prix_jour, REGLAGES_DEFAUT.demo_prix_jour),
     message: String(x.message || REGLAGES_DEFAUT.message).slice(0, 300),
   };
 }

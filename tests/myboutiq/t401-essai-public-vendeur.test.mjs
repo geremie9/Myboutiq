@@ -55,7 +55,8 @@ let o = await ouvrir('fr-CM', repOk);
 let vue = await o.p.evaluate(() => ({ nom: document.getElementById('nom').textContent, fil: document.getElementById('fil').innerText, idees: document.querySelectorAll('#idees button').length,
   cta: document.getElementById('cta').getAttribute('href'), large: document.documentElement.scrollWidth, titre: document.title }));
 t(vue.nom === 'MyVendeur' && /Je suis MyVendeur/.test(vue.fil) && /boutique d'EXEMPLE/.test(vue.fil) && /crée ta boutique/.test(vue.fil), 'téléphone en français : « Je suis MyVendeur… boutique d\'EXEMPLE », et dès l\'accueil : crée ta boutique pour TES prix');
-t(vue.idees === 5 && vue.cta === '/index.html' && vue.large <= 360, '5 idées de questions à toucher, « Créer ma boutique » mène à la caisse, rien ne dépasse à 360 px');
+// 25.02 : le bouton ouvre DIRECTEMENT « Ta boutique » (entrer=nouveau), et note d'où il vient (src).
+t(vue.idees === 5 && vue.cta === '/index.html?entrer=nouveau&src=essaivendeur' && vue.large <= 360, '5 idées de questions à toucher, « Créer ma boutique » mène droit à la création, rien ne dépasse à 360 px');
 await o.p.click('#idees button'); await o.p.waitForTimeout(300);
 const e1 = o.envois[0];
 t(e1 && e1.c.action === 'demo' && e1.c.texte === 'C\'est combien la robe rouge ?' && /^d[0-9a-f]{24}$/.test(e1.c.appareil) && e1.c.langue === 'fr-CM' && e1.h.apikey && !e1.h.authorization,

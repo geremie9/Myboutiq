@@ -82,3 +82,37 @@ export function messageRefus(motif, langue) {
   if (motif === 'global') return E ? 'Lots of people are trying today: come back tomorrow, or create your shop to try with your own prices.' : 'Beaucoup de monde essaie aujourd\'hui : reviens demain, ou crée ta boutique pour essayer avec tes prix.';
   return E ? 'That\'s 10 messages for today. Come back tomorrow, or create your shop on MyBoutiQ to try with your own items.' : 'C\'est fini pour aujourd\'hui (10 messages). Reviens demain, ou crée ta boutique sur MyBoutiQ pour essayer avec tes articles.';
 }
+
+// ═══════════════════════════════════════════════════════════════════
+//  ⭐ 25.02 — GOÛTER AVEC TES PRIX (le patron : « un seul : le commerçant
+//  goûte notre agent et on le convainc, doucement, à travers ses peurs, de
+//  créer son compte » ; « la simplicité et l'acquisition sont primordiales »).
+//  Sur myboutiq.online/vendeur, le commerçant prend en photo son cahier de
+//  prix (action demo_prix, offres.js) ; la démo continue avec SES articles.
+//  ⚠️ Rien n'est gardé au serveur : les articles vivent dans SON téléphone
+//  et reviennent à chaque message, nettoyés ici comme un texte d'ailleurs.
+//  Le stock n'est jamais connu : le vendeur dit « disponible sous réserve ».
+// ═══════════════════════════════════════════════════════════════════
+export const ARTICLES_VISITEUR_MAX = 80;
+export function boutiqueVisiteur(articles, langue) {
+  const net = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>"`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const px = (x) => { const n = Math.round(Number(x)); return Number.isFinite(n) && n >= 5 && n <= 10000000 ? n : 0; };
+  const out = [];
+  for (const a of (Array.isArray(articles) ? articles : []).slice(0, 200)) {
+    if (out.length >= ARTICLES_VISITEUR_MAX) break;
+    const nm = net(a && a.nom, 40); if (nm.length < 2) continue;
+    const id = out.length + 1, p = px(a.prix);
+    const vr = (Array.isArray(a.sortes) ? a.sortes : []).slice(0, 12).map((s, i) => ({ id: id * 100 + i + 1, nm: net(s && s.nom, 30), px: px(s && s.prix) || p })).filter(s => s.nm && s.px);
+    if (!p && !vr.length) continue;
+    out.push({ id, nm, cat: net(a.categorie, 24), px: p || Math.min(...vr.map(s => s.px)), vr });
+  }
+  if (!out.length) return null;
+  return { cfg: { nom: en(langue) ? 'Your shop (trial)' : 'Ta boutique (essai)', code: DEMO_CODE, lang: en(langue) ? 'en' : 'fr',
+    agent: { prenom: nomVendeur(langue), remiseMax: 10, missions: ['repondre', 'commandes', 'bilan'] } }, articles: out, clients: [] };
+}
+// Ses peurs, avec des réponses VRAIES (rien qui ne soit déjà dans l'app).
+export const CONSIGNE_VISITEUR = 'Démonstration : la personne est un COMMERÇANT qui essaie son futur vendeur avec SES prix, lus sur sa photo. Joue son vendeur face à un client. Le stock n\'est pas connu : dis « disponible, je confirme ». S\'il parle en commerçant (prix, c\'est compliqué, internet, ses données, il ne lit pas bien), réponds en une ou deux phrases, vrai et rassurant : la caisse MyBoutiQ est gratuite pour commencer ; elle marche même sans internet ; il peut parler au téléphone au lieu d\'écrire ; ses prix et ses ventes restent à lui, aucune autre boutique ne les voit ; pour garder ces prix, il appuie sur « Garde ta boutique », il n\'a que son nom de boutique et son numéro à donner. Ne promets rien d\'autre : ni date, ni prix pour le vendeur WhatsApp.';
+export function rappelVisiteur(reste, langue) {
+  if (reste !== 1) return '';
+  return en(langue) ? '\n\n⏳ 1 message left today. Tap « Keep my shop »: your prices are already in.' : '\n\n⏳ Il te reste 1 message aujourd\'hui. Appuie sur « Garde ta boutique » : tes prix sont déjà dedans.';
+}
