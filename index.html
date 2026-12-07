@@ -7503,6 +7503,22 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
 .agc-bil{margin:2px 15px 4px;padding:10px 12px;border-radius:14px;background:#DCFCE7;color:#14532D;font-weight:800;font-size:14px;line-height:1.35}
 .agc-bil b{font-size:18px}
 </style>
+<!-- ⭐ 25.03 — RÉGLER SON VENDEUR EN 3 QUESTIONS (voir _vqApresPrix) -->
+<div class="ov" id="ov-vq" onclick="closeOv(event,'ov-vq')">
+  <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
+    <div class="shhdr"><div class="shtit" id="vq-pts" style="letter-spacing:3px"></div><button class="bcl" onclick="closeSheet('ov-vq')">✕</button></div>
+    <div class="pstps" id="vq-corps" style="overflow-y:auto;max-height:80vh"></div>
+  </div>
+</div>
+<style>
+.vq-q{font-size:21px;font-weight:900;line-height:1.3;margin:4px 0 14px}
+.vq-big{display:block;width:100%;border:none;border-radius:16px;padding:16px;font-size:18px;font-weight:900;font-family:inherit;cursor:pointer;margin-bottom:10px;text-align:center}
+.vq-oui{background:#16A34A;color:#fff}.vq-non{background:var(--W,#fff);color:var(--T,#111);border:2px solid #D1D5DB}
+.vq-ch{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.vq-ch button{border:2px solid #D1D5DB;background:var(--W,#fff);color:var(--T,#111);border-radius:14px;padding:12px 14px;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer}
+.vq-ch button.on{border-color:#16A34A;background:#DCFCE7;color:#14532D}
+.vq-passer{display:block;margin:6px auto 0;background:none;border:none;color:var(--M);font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;text-decoration:underline}
+</style>
 <!-- ⭐ 25.02 — MA VITRINE EN LIGNE (voir _vitSlugNeuf) -->
 <div class="ov" id="ov-vitrine" onclick="closeOv(event,'ov-vitrine')">
   <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
@@ -8620,7 +8636,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.02'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.03'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -12337,6 +12353,7 @@ function _verserPrixEssai(){
   try{localStorage.removeItem('mb_demo_prix');}catch(e){}
   var mod=_agtVersModele(L);if(!mod.articles.length)return false;
   mod.nom=(lang==='fr'?'Tes prix de l\'essai':'Your trial prices');
+  try{sessionStorage.setItem('mb_vq','1');}catch(e){}
   setTimeout(function(){try{_verserModele(mod);}catch(e){}},900);
   return true;
 }
@@ -31371,6 +31388,7 @@ function expCreerTous(){
   save();if(typeof initTabs==='function')initTabs();
   renderProd(DB.articles);renderStock(DB.articles);renderAgpx();renderAgstk();
   closeSheet('ov-express');
+  try{_vqApresPrix();}catch(e){}   // 25.03 — venu de l'essai : 3 questions, puis la vitrine
   // On lui DIT lesquels étaient déjà là — sinon il croit que l'app en a perdu.
   var msgDeja=dejaLa.length?(' · '+dejaLa.length+' '+(fr?'déjà chez toi (':'already yours (')
     +dejaLa.slice(0,3).join(', ')+(dejaLa.length>3?'…':'')+')'):'';
@@ -32511,6 +32529,100 @@ function vitrineCopier(){
 }
 function _vitCopierVieux(s){try{var ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}catch(e){}}
 function vitrineVoir(){var l=vitrineLien();if(l)window.open(l,'_blank');}
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 25.03 — RÉGLER SON VENDEUR EN 3 QUESTIONS (le patron : « crée juste un
+//  compte, on configure le reste ici, dans le chat ou dans MyBoutiQ » ; « la
+//  simplicité et l'acquisition sont primordiales »).
+//  Venu de l'essai avec SES prix, il vient de les enregistrer : on ne lui
+//  montre pas un formulaire, on lui pose UNE question à la fois, avec de gros
+//  boutons — tu livres ? on te paie comment ? tu ouvres quand ? — puis « on
+//  met ta vitrine en ligne ? ». Chaque réponse est gardée tout de suite dans
+//  les MÊMES cases que « Régler mon vendeur » (cfg.agent) et la vitrine
+//  (cfg.vitrine) : rien de nouveau à fusionner. « Passer » partout : aucune
+//  question n'est obligatoire.
+//  ⚠️ Le texte qu'il tape reste dans une case de saisie (value), jamais en
+//  innerHTML ; les noms des boutons sont fixes.
+// ══════════════════════════════════════════════════════════════════
+var _vq={i:0,liv:null,pay:[],hor:''};
+var VQ_HORAIRES=['7 h – 19 h','8 h – 20 h','8 h – 22 h','24 h / 24'];
+function _vqApresPrix(){
+  var f=null;try{f=sessionStorage.getItem('mb_vq');sessionStorage.removeItem('mb_vq');}catch(e){}
+  if(f!=='1'||role!=='patron'||estDemo())return;
+  setTimeout(function(){try{ouvrirQuestionsVendeur();}catch(e){}},1400);
+}
+function ouvrirQuestionsVendeur(){
+  if(role!=='patron'||estDemo())return;
+  var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
+  _vq={i:0,liv:null,pay:Array.isArray(a.paiement)?a.paiement.slice():[],hor:String(a.horaires||'')};
+  _vqRendre();
+  document.getElementById('ov-vq').classList.add('show');
+}
+function _vqAgent(){var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};DB.cfg.agent=a;return a;}
+function _vqRendre(){
+  var fr=lang==='fr',c=document.getElementById('vq-corps');if(!c)return;
+  document.getElementById('vq-pts').textContent=[0,1,2,3].map(function(k){return k<_vq.i?'🟢':(k===_vq.i?'🔵':'⚪');}).join('');
+  var passer='<button class="vq-passer" onclick="vqSuite()">'+(fr?'Passer ›':'Skip ›')+'</button>';
+  if(_vq.i===0&&_vq.liv!=='oui'){
+    c.innerHTML='<div class="vq-q">🛵 '+(fr?'Tu livres tes clients ?':'Do you deliver?')+'</div>'
+      +'<button class="vq-big vq-oui" onclick="vqLivre(true)">'+(fr?'Oui, je livre':'Yes, I deliver')+'</button>'
+      +'<button class="vq-big vq-non" onclick="vqLivre(false)">'+(fr?'Non, ils viennent à la boutique':'No, they come to the shop')+'</button>'+passer;
+  }else if(_vq.i===0){
+    c.innerHTML='<div class="vq-q">🛵 '+(fr?'Où, et à quel prix ?':'Where, and for how much?')+'</div>'
+      +'<textarea class="pi sm" id="vq-liv" maxlength="300" rows="3" placeholder="'+(fr?'ex : Akwa 1 000 F, Bonamoussadi 1 500 F':'e.g. Akwa 1000, Bonamoussadi 1500')+'"></textarea>'
+      +'<button class="vq-big vq-oui" style="margin-top:12px" onclick="vqLivraisonOk()">'+(fr?'Suivant ›':'Next ›')+'</button>'+passer;
+    var t=document.getElementById('vq-liv');t.value=String(_vqAgent().livraison||'');setTimeout(function(){try{t.focus();}catch(e){}},200);
+  }else if(_vq.i===1){
+    c.innerHTML='<div class="vq-q">💰 '+(fr?'Le client te paie comment ?':'How do customers pay you?')+'</div>'
+      +'<div class="vq-ch">'+AGT_PAIEMENTS.map(function(p){return '<button class="'+(_vq.pay.indexOf(p[0])>=0?'on':'')+'" onclick="vqPaie(\''+p[0]+'\')">'+p[1]+' '+(fr?p[2]:p[3])+'</button>';}).join('')+'</div>'
+      +'<button class="vq-big vq-oui" onclick="vqPaieOk()">'+(fr?'Suivant ›':'Next ›')+'</button>'+passer;
+  }else if(_vq.i===2){
+    c.innerHTML='<div class="vq-q">🕘 '+(fr?'Tu ouvres quand ?':'When are you open?')+'</div>'
+      +'<div class="vq-ch">'+VQ_HORAIRES.map(function(h,k){return '<button class="'+(_vq.hor===h?'on':'')+'" onclick="vqHeure('+k+')">'+h+'</button>';}).join('')+'</div>'
+      +'<input class="pi sm" id="vq-hor" maxlength="120" placeholder="'+(fr?'ou écris : 8 h – 20 h, fermé le dimanche':'or type: 8am – 8pm, closed Sunday')+'">'
+      +'<button class="vq-big vq-oui" style="margin-top:12px" onclick="vqHeureOk()">'+(fr?'Suivant ›':'Next ›')+'</button>'+passer;
+    document.getElementById('vq-hor').value=VQ_HORAIRES.indexOf(_vq.hor)<0?_vq.hor:'';
+  }else if(_vq.i===3){
+    var on=vitrineAllumee();
+    c.innerHTML=on
+      ?'<div class="vq-q">🎉 '+(fr?'Ta vitrine est en ligne !':'Your shop page is online!')+'</div><div class="agc-bil" style="margin:0 0 12px">'+escH(vitrineLien().replace('https://',''))+'</div>'
+        +'<button class="vq-big vq-oui" style="background:#25D366" onclick="vitrinePartager()">📤 '+(fr?'Partager sur WhatsApp':'Share on WhatsApp')+'</button>'
+        +'<button class="vq-big vq-non" onclick="closeSheet(\'ov-vq\')">'+(fr?'C\'est fini, merci':'Done, thanks')+'</button>'
+      :'<div class="vq-q">🌐 '+(fr?'Tes clients voient tes prix sur internet et commandent sur WhatsApp. On la met en ligne ?':'Customers see your prices online and order on WhatsApp. Put it online?')+'</div>'
+        +'<button class="vq-big vq-oui" onclick="vqVitrine()">'+(fr?'Oui, en ligne':'Yes, online')+'</button>'
+        +'<button class="vq-big vq-non" onclick="closeSheet(\'ov-vq\')">'+(fr?'Plus tard':'Later')+'</button>';
+  }
+}
+function vqSuite(){_vq.i++;if(_vq.i>3){closeSheet('ov-vq');return;}_vqRendre();}
+function vqLivre(oui){
+  if(oui){_vq.liv='oui';_vqRendre();return;}
+  var a=_vqAgent();a.livraison=lang==='fr'?'Pas de livraison : le client vient à la boutique':'No delivery: customers come to the shop';save();vqSuite();
+}
+function vqLivraisonOk(){
+  var v=String((document.getElementById('vq-liv')||{}).value||'').replace(/[<>"]/g,' ').trim().slice(0,300);
+  if(v){_vqAgent().livraison=v;save();}
+  vqSuite();
+}
+function vqPaie(k){var i=_vq.pay.indexOf(k);if(i>=0)_vq.pay.splice(i,1);else _vq.pay.push(k);_vqRendre();}
+function vqPaieOk(){
+  var ok=_vq.pay.filter(function(k){return AGT_PAIEMENTS.some(function(p){return p[0]===k;});});
+  if(ok.length){_vqAgent().paiement=ok;save();}
+  vqSuite();
+}
+function vqHeure(k){_vq.hor=VQ_HORAIRES[k]||'';_vqRendre();}
+function vqHeureOk(){
+  var t=String((document.getElementById('vq-hor')||{}).value||'').replace(/[<>"]/g,' ').trim().slice(0,120);
+  var h=t||_vq.hor;if(h){_vqAgent().horaires=h;save();}
+  vqSuite();
+}
+function vqVitrine(){
+  var tel=String((DB.cfg&&DB.cfg.tel)||'').replace(/\D/g,'');
+  if(tel.length<8){closeSheet('ov-vq');ouvrirVitrine();return;}   // pas de numéro : la feuille de la vitrine le demande
+  var v=_vitCfg()||{};
+  DB.cfg.vitrine={on:true,slug:VIT_SLUG.test(String(v.slug||''))?v.slug:_vitSlugNeuf(),t:Date.now()};
+  if(v.wa)DB.cfg.vitrine.wa=v.wa;
+  save();try{_vitLigne();}catch(e){}
+  _vqRendre();
+}
 function ouvrirReglagesVendeur(){
   if(!agentAllume()){showToast(lang==='fr'?'MyVendeur n\'est pas encore ouvert pour ta boutique.':'MySeller is not open for your shop yet.');return;}
   var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
