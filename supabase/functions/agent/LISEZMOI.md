@@ -136,3 +136,9 @@ Ce qu'on a fait en réponse (24.99) :
 2. Les commandes WhatsApp dans la caisse : une collection `DB.commandes`, avec une **règle de fusion dans `mergeDB`** et sa place dans `migrateDBData`, montrée là où le commerçant regarde déjà.
 3. Le bouton « Apprendre mes prix » (photo ou voix) dans l'app, qui range les articles par les vraies fonctions de création.
 4. Meta : le webhook WhatsApp (Tech Provider, coexistence), puis le lien de paiement (CamPay ou CinetPay, à choisir).
+
+## 25.02 — goûter avec TES prix (page /vendeur)
+
+- `demo_prix` : photo du cahier (ou prix tapés) → liste d'articles (offres.js), comptée comme un message du lien public et plafonnée pour tous (`agent_reglages.demo_prix_jour`, 300 par défaut ; compteur `agent_demo` clé `plafond:demoprix`). Rien n'est gardé au serveur.
+- `demo` accepte `articles` (la liste gardée dans le téléphone) : `boutiqueVisiteur` (demo.js) la nettoie, conversation à part (`demo:<empreinte>:p`), consigne des peurs (`CONSIGNE_VISITEUR`).
+- Conversion : les boutiques créées par ce chemin portent `cfg.origine.s = 'essaivendeur'`.
