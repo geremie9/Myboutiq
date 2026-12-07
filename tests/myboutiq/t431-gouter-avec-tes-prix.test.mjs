@@ -49,34 +49,49 @@ await p.route('**/functions/v1/agent', async (r) => {
   return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, texte: 'Le riz parfumé est à 600 F 😊', recus: [], reste: 7, nom: 'MyVendeur' }) });
 });
 await p.goto(`http://127.0.0.1:${port}/vendeur`); await p.waitForTimeout(600);
-t(/TES prix/.test(await p.locator('#l-photo').innerText()) && await p.locator('#l-photo').isVisible(), 'le bouton « 📷 Essaie avec TES prix » est là dès l\'arrivée, sous les idées');
-// Une vraie petite image PNG.
+// 25.03 — le patron : « pas très convaincant, la friction y est ». L'arrivée : UNE phrase, UN gros bouton.
+let e = await p.evaluate(() => ({ photo: document.getElementById('l-photo').textContent, cache: ['idees', 'cta', 'f'].every(k => document.getElementById(k).hidden), bulles: document.querySelectorAll('#fil .b').length }));
+t(/cahier de prix/.test(e.photo) && await p.locator('#l-photo').isVisible() && e.cache && e.bulles === 1, 'arrivée : une phrase, UN gros bouton « 📷 Photo de ton cahier de prix » — ni idées, ni case, ni bouton de compte');
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
-await p.setInputFiles('#photo', { name: 'cahier.png', mimeType: 'image/png', buffer: png });
-await p.waitForTimeout(900);
+const photo = async () => { await p.setInputFiles('#photo', { name: 'cahier.png', mimeType: 'image/png', buffer: png }); for (let i = 0; i < 40; i++) { await p.waitForTimeout(300); if (await p.locator('#cta').isVisible()) break; } };
+await photo();
 const ph = appels.find(a => a.action === 'demo_prix');
 t(ph && ph.image && ph.image.type === 'image/jpeg' && /^[A-Za-z0-9+/]+=*$/.test(ph.image.base64) && /^[A-Za-z0-9_-]{8,64}$/.test(ph.appareil), 'la photo part réduite en JPEG à demo_prix, avec l\'identifiant au hasard du téléphone (aucun compte)');
-let e = await p.evaluate(() => ({ fil: document.getElementById('fil').innerText, cta: document.getElementById('cta').textContent, href: document.getElementById('cta').getAttribute('href'),
-  sous: document.getElementById('sous').textContent, idees: [...document.querySelectorAll('#idees button')].map(x => x.textContent), pwn: window.__pwn, imgs: document.querySelectorAll('#fil img').length,
-  garde: JSON.parse(localStorage.getItem('mb_demo_prix') || 'null') }));
-t(/J'ai lu 3 articles/.test(e.fil) && /Riz parfumé 600 F/.test(e.fil) && /client chez TOI/.test(e.fil), 'le vendeur annonce ce qu\'il a lu : « J\'ai lu 3 articles : Riz parfumé 600 F… » puis « fais comme un client chez TOI »');
+e = await p.evaluate(() => ({ fil: document.getElementById('fil').innerText, recu: (document.querySelector('#fil .recu') || {}).textContent || '', clients: document.querySelectorAll('#fil .client').length,
+  cta: document.getElementById('cta').textContent, href: document.getElementById('cta').getAttribute('href'), parler: !document.getElementById('b-parler').hidden, form: document.getElementById('f').hidden,
+  pwn: window.__pwn, imgs: document.querySelectorAll('#fil img').length, garde: JSON.parse(localStorage.getItem('mb_demo_prix') || 'null') }));
+t(/J'ai lu 3 articles/.test(e.fil) && /Riz parfumé 600 F/.test(e.fil), 'le vendeur dit ce qu\'il a lu : « J\'ai lu 3 articles : Riz parfumé 600 F… »');
+t(e.clients === 2 && /c'est combien riz parfumé/i.test(e.fil) && /Riz parfumé : 600 F\. Je t'en mets combien/.test(e.fil), 'la scène se joue TOUTE SEULE avec SES prix : un client demande, le vendeur répond « Riz parfumé : 600 F »');
+t(/2 × Riz parfumé : 1 200 F/.test(e.recu) && /Total : 1 450 F/.test(e.recu), 'le reçu sort avec SES prix et le bon total (2 × 600 + 250 = 1 450 F)');
+t(/Ton téléphone sonne/.test(e.fil) && /Meta répond ; le tien vend, encaisse et compte/.test(e.fil), 'puis « 📲 ton téléphone sonne », et la différence avec Meta en une phrase');
 t(e.pwn === undefined && e.imgs === 0, 'un nom d\'article piégé reste du texte (aucune balise, rien ne s\'exécute)');
-t(/Garde ta boutique/.test(e.cta) && /3 prix sont déjà dedans/.test(e.cta) && /entrer=nouveau/.test(e.href) && /src=essaivendeur/.test(e.href), 'le bouton devient « 🏪 Garde ta boutique — tes 3 prix sont déjà dedans », vers la création directe');
-t(/Ta boutique/.test(e.sous) && e.idees.some(x => /riz parfumé/.test(x)) && e.idees.some(x => /payant/.test(x)) && e.idees.some(x => /internet/.test(x)), 'les idées deviennent les siennes (« C\'est combien riz parfumé ? ») et ses peurs (« C\'est payant pour moi ? », « Et sans internet ? »)');
+t(/Garder ma boutique — gratuit/.test(e.cta) && /entrer=nouveau/.test(e.href) && /src=essaivendeur/.test(e.href) && e.form, 'à la fin, UN bouton : « 🏪 Garder ma boutique — gratuit », vers la création directe ; aucune case à remplir');
 t(e.garde && e.garde.articles.length === 3 && e.garde.ts > 0, 'SES prix sont gardés dans CE téléphone (2 jours), pas au serveur');
+await p.click('#b-parler'); await p.waitForTimeout(200);
+const idees = await p.evaluate(() => [...document.querySelectorAll('#idees button')].map(x => x.textContent));
+t(idees.some(x => /riz parfumé/.test(x)) && idees.some(x => /payant/.test(x)) && idees.some(x => /internet/.test(x)), '« Lui parler moi-même » : ses idées (« C\'est combien riz parfumé ? ») et ses peurs (« C\'est payant pour moi ? », « Et sans internet ? »)');
 await p.locator('#idees button').first().click(); await p.waitForTimeout(500);
 const dm = appels.filter(a => a.action === 'demo').pop();
-t(dm && Array.isArray(dm.articles) && dm.articles.length === 3 && dm.articles[0].nom === 'Riz parfumé', 'chaque message suivant porte SES articles : le vendeur répond avec SES prix');
-t(/600 F/.test(await p.evaluate(() => document.getElementById('fil').innerText)), 'et la réponse s\'affiche');
-// Les prix tapés.
+t(dm && Array.isArray(dm.articles) && dm.articles.length === 3 && dm.articles[0].nom === 'Riz parfumé', 'chaque message porte SES articles : le vendeur répond avec SES prix');
+// Les prix tapés : lus par le téléphone, sans serveur.
+await p.reload(); await p.waitForTimeout(400);
+t(/Garder ma boutique/.test(await p.locator('#cta').innerText()) && await p.locator('#cta').isVisible(), 'en revenant sur la page, il retrouve SA boutique et le bouton');
+await p.evaluate(() => { localStorage.removeItem('mb_demo_prix'); }); await p.reload(); await p.waitForTimeout(400);
+const nPrix = appels.filter(a => a.action === 'demo_prix').length;
 await p.click('#b-ecrire');
-t(/riz 600/.test(await p.getAttribute('#txt', 'placeholder')), '« ✍️ Écrire mes prix » : la case montre l\'exemple « riz 600, savon 250… »');
-await p.fill('#txt', 'sucre 900, lait 1500'); await p.click('#env'); await p.waitForTimeout(500);
+t(/riz 600/.test(await p.getAttribute('#txt', 'placeholder')) && await p.locator('#txt').isVisible(), '« ✍️ Écrire mes prix » : la case apparaît, avec l\'exemple « riz 600, savon 250… »');
+await p.fill('#txt', 'sucre 900, lait Nido 1 500, pain à 150'); await p.click('#env');
+for (let i = 0; i < 40; i++) { await p.waitForTimeout(300); if (await p.locator('#cta').isVisible()) break; }
+e = await p.evaluate(() => ({ fil: document.getElementById('fil').innerText, garde: JSON.parse(localStorage.getItem('mb_demo_prix') || 'null') }));
+t(appels.filter(a => a.action === 'demo_prix').length === nPrix && e.garde && e.garde.articles.map(x => x.nom + ':' + x.prix).join('|') === 'Sucre:900|Lait Nido:1500|Pain:150', 'des prix simples sont lus PAR LE TÉLÉPHONE (« 1 500 » compris, « à » enlevé) : aucun appel au serveur, aucun coût');
+t(/J'ai lu 3 articles/.test(e.fil) && /Total : 3 300 F/.test(e.fil), 'et la scène se joue aussi, avec ces prix (2 × Sucre 900 + Lait Nido 1 500 = 3 300 F)');
+await p.evaluate(() => { localStorage.removeItem('mb_demo_prix'); }); await p.reload(); await p.waitForTimeout(400);
+await p.click('#b-ecrire'); await p.fill('#txt', 'les prix de ma boutique'); await p.click('#env'); await p.waitForTimeout(600);
 const tp = appels.filter(a => a.action === 'demo_prix').pop();
-t(tp && tp.texte === 'sucre 900, lait 1500' && !tp.image, 'les prix tapés partent à demo_prix (pas au vendeur)');
-// Recharger la page : il retrouve SA boutique.
-await p.reload(); await p.waitForTimeout(500);
-t(/Garde ta boutique/.test(await p.locator('#cta').innerText()), 'en revenant sur la page, il retrouve SA boutique et le bouton « Garde ta boutique »');
+t(tp && tp.texte === 'les prix de ma boutique' && !tp.image, 'un texte que le téléphone ne sait pas lire part au serveur');
+// Retour à SES prix de la photo, pour la suite.
+await p.evaluate(() => { localStorage.removeItem('mb_demo_prix'); }); await p.reload(); await p.waitForTimeout(400);
+await photo();
 
 // ── 3. « Garde ta boutique » → la caisse, SES prix prêts ──
 await p.click('#cta'); await p.waitForTimeout(2200);

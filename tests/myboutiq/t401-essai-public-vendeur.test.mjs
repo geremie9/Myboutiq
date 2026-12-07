@@ -45,6 +45,8 @@ async function ouvrir(locale, rep) {
     await r.fulfill({ status: x.s, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: J(x.j) });
   });
   await p.goto(`http://127.0.0.1:${port}/vendeur`); await p.waitForTimeout(400);
+  // 25.03 : l'accueil demande d'abord SES prix ; la boutique d'exemple est derrière « Voir d'abord un exemple ».
+  await p.click('#b-exemple'); await p.waitForTimeout(200);
   return { ctx, p, errs, envois };
 }
 let n = 0;
@@ -69,7 +71,7 @@ t(await o.p.evaluate(() => { const r = document.querySelector('#fil .recu'); ret
 for (const m of ['et la bleue ?', 'ok']) { await o.p.fill('#txt', m); await o.p.press('#txt', 'Enter'); await o.p.waitForTimeout(250); }
 t(/TA boutique sur MyBoutiQ/.test(await o.p.evaluate(() => document.getElementById('fil').innerText)), 'au 5e message, le rappel du serveur « crée TA boutique » est montré');
 const id1 = o.envois[0].c.appareil;
-await o.p.reload(); await o.p.waitForTimeout(400);
+await o.p.reload(); await o.p.waitForTimeout(400); await o.p.click('#b-exemple');
 await o.p.click('#idees button'); await o.p.waitForTimeout(250);
 t(o.envois[o.envois.length - 1].c.appareil === id1, 'le même téléphone garde le même identifiant (le compteur ne se remet pas à zéro en rechargeant)');
 t(!o.errs.length, 'aucune erreur dans la page' + (o.errs.length ? ' : ' + o.errs[0] : ''));
