@@ -32,6 +32,9 @@ const sn = await p.evaluate(() => { const b = document.getElementById('etg-snack
 t(sn && /Annuler/.test(sn.t) && sn.neutre && /rgba\(0, 0, 0, 0\)|transparent/.test(sn.fond), `après « Tout mettre dans ma caisse », « Annuler » n'est plus le bouton orange de l'écran (fond ${sn && sn.fond})`);
 // 2. La bulle du guide parle.
 await p.waitForTimeout(4000);   // 24.74 : la bulle suit la barre « N articles dans ta caisse » (3,8 s)
+// 25.05 — la carte « au détail ET en gros » passe d'abord, et elle se dit aussi.
+t(await p.evaluate(() => window.__dits.some(x => /vend au détail et en gros/.test(x))), 'à l\'arrivée, « Ta caisse vend au détail et en gros » se dit à voix haute');
+if (await p.locator('#ov-facon.show #fq-det').count()) { await p.locator('#fq-det').tap(); await p.waitForTimeout(1200); }
 const dits = await p.evaluate(() => window.__dits.slice());
 t(dits.some(x => /Touche un article pour le vendre/.test(x)) && !dits.some(x => /👆/.test(x)), `la bulle « Touche un article pour le vendre » se dit à voix haute, sans l'émoji (${dits.filter(x => /Touche/.test(x)).join(' | ')})`);
 // 3. Le nom d'un client se dicte.

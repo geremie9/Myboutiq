@@ -73,6 +73,9 @@ const prixPad = async (p, prix, nom) => {
   t(!g2.includes('Riz') && g2.includes('Huile') && await p.evaluate(() => /Tu vends aussi/.test(document.getElementById('pgrid').textContent)),
     'la suggestion « Riz » s\'en va, les autres restent sous « Tu vends aussi… ? »');
   await p.waitForTimeout(1300);
+  // 25.05 — la carte « au détail ET en gros » passe d'abord (t435).
+  t(await p.evaluate(() => !!document.querySelector('#ov-facon.show')), 'avant la bulle : « Ta caisse vend au détail ET en gros » (25.05)');
+  await p.evaluate(() => { const b = document.querySelector('#ov-facon.show #fq-det'); if (b) b.click(); }); await p.waitForTimeout(900);
   const bulle = await p.evaluate(() => { const x = document.getElementById('demo-bulle'); return x && getComputedStyle(x).display !== 'none' ? x.textContent : ''; });   // fixe : pas d'offsetParent
   t(/Touche un article pour le vendre/.test(bulle), `et on lui montre aussitôt comment le vendre : « ${bulle.trim().slice(0, 45)} »`);
 

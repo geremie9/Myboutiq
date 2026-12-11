@@ -52,6 +52,9 @@ const etat = p => p.evaluate(() => ({
   let m = await etat(p);
   t(m.snack && !m.bulle, `juste après : « N articles dans ta caisse » seule, sans la bulle par-dessus (barre ${m.snack}, bulle ${m.bulle})`);
   await p.waitForTimeout(4300);
+  // 25.05 — à l'arrivée, avant la bulle : « Ta caisse vend au détail ET en gros » (t435).
+  t(await p.evaluate(() => !!document.querySelector('#ov-facon.show')), '3,8 s plus tard : la barre se retire, « Ta caisse vend au détail ET en gros » vient d\'abord (25.05)');
+  await p.evaluate(() => document.getElementById('fq-det').click()); await p.waitForTimeout(900);
   m = await etat(p);
   t(!m.snack && m.bulle, `3,8 s plus tard : la barre s'est retirée et la bulle « Touche un article pour le vendre » prend la suite (barre ${m.snack}, bulle ${m.bulle})`);
 

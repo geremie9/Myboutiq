@@ -2860,6 +2860,13 @@ body.ouv-enligne #btn-clot{display:none!important}
    garderait la largeur du bandeau et continuerait de couvrir la vente. */
 #conn-bar.mini{right:auto!important;left:12px!important;max-width:none!important;width:auto!important;margin:0!important;padding:9px 12px!important;font-size:18px!important;border-radius:24px!important;bottom:100px!important}
 #conn-bar.mini #conn-txt{display:none}
+/* ⚠️ 25.05 — la pastille « hors ligne » se posait SUR la barre du panier
+   (sa capture du 11/12 : elle cachait le « 0,25 »). Elle monte avec elle,
+   comme « Parle » de l'autre côté. */
+body.avec-panier #conn-bar.mini{bottom:156px!important}
+body.avec-panier.avec-bil #conn-bar.mini{bottom:210px!important}
+/* 25.05 — « 500 F » sur le riz : le prix du KILO se lit sur la tuile. */
+.ppr-ov u.ppu{text-decoration:none;font-size:.62em;font-weight:800;opacity:.75;margin-left:1px}
 .sth2{font-size:13.5px;font-weight:800;color:var(--T);margin-bottom:11px;padding-left:9px;border-left:3.5px solid var(--B);line-height:1.2}
 .agrd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:16px}
 .abtn{background:var(--BG);border:2.5px solid var(--BD);border-radius:14px;padding:13px 7px;text-align:center;cursor:pointer;transition:all .2s;font-family:'Outfit',sans-serif}
@@ -3792,6 +3799,12 @@ body{max-width:min(100%,1200px)}
 .fq-ch.gros .fq-ex{background:#E0F2F1;color:#00695C}
 .fq-sous{font-size:13px;font-weight:600;color:var(--M);line-height:1.45}
 .fq-note{font-size:12.5px;font-weight:600;color:var(--M);margin-top:14px;line-height:1.4}
+/* 25.05 — « Ta caisse vend les deux » : l'affirmation AVANT la question. */
+.fq-deux{display:flex;align-items:center;justify-content:center;gap:10px;margin:2px 0 10px;padding:12px;border-radius:16px;background:#F0FAF6;border:1.5px solid #B9E4D3}
+.fq-deux .fq-ic{width:48px;height:48px;border-radius:14px}
+.fq-deux b{font-size:22px;font-weight:900;color:#00695C}
+.fq-deux i{font-style:normal;font-size:14px;font-weight:800;color:#00695C;line-height:1.25;flex:1;min-width:0}
+.fq-q{font-size:15px;font-weight:900;color:var(--T);margin-top:4px}
 /* « Leurs prix » : la carte d'un article qui se vend au carton */
 .expg{border:1.5px solid var(--BD);border-radius:16px;padding:12px;margin-bottom:10px;background:var(--C)}
 .expg.ok{border-color:rgba(0,137,123,.45)}
@@ -7336,9 +7349,9 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
 <!-- ⭐ 23.02 — « TU VENDS SURTOUT… » : une seule question, posée une fois,
      au premier ajout (voir `_doitDemanderFacon`). Le contenu est écrit par
      `ouvrirQuestionFacon`, dans la langue de la boutique. -->
-<div class="ov" id="ov-facon" onclick="closeOv(event,'ov-facon')">
+<div class="ov" id="ov-facon" onclick="if(event.target===this)fermerQuestionFacon()">
   <div class="bsht"><div class="shndl"></div>
-    <div class="shhdr"><div class="shtit" id="fq-tit">Tu vends surtout…</div><button class="bcl" onclick="closeSheet('ov-facon')">✕</button></div>
+    <div class="shhdr"><div class="shtit" id="fq-tit">Ta caisse vend au détail ET en gros</div><button class="bcl" onclick="fermerQuestionFacon()">✕</button></div>
     <div style="padding:2px 19px 24px" id="fq-corps"></div>
   </div>
 </div>
@@ -8636,7 +8649,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.04'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.05'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -12998,6 +13011,9 @@ function appliquerLang(){
   // correcteurs proposaient les mauvais mots. Une ligne, et la page dit
   // enfin dans quelle langue elle est écrite.
   try{document.documentElement.lang=(lang==='en')?'en':'fr';}catch(e){}
+  // ⚠️ 25.05 — « Parle » restait en français sur une caisse en anglais (sa
+  // capture du 11/12) : le libellé n'était réécrit qu'après une dictée.
+  try{var _mpt=document.getElementById('mic-pouce-t'),_mpb=document.getElementById('mic-pouce');if(_mpt&&!(_mpb&&_mpb.classList.contains('ecoute')))_mpt.textContent=_micPouceMot();}catch(e){}
   var s=DB.cfg.s||'F';
   // Login
   document.getElementById('login-sub').textContent=t('tagline');
@@ -16231,6 +16247,10 @@ function finirDemarrage(){
 // Le pas 3 : la même bulle que la boutique d'exemple, sur SES articles.
 var _guideReel=false;
 function demarrageVendre(){
+  // ⭐ 25.05 — à l'arrivée, avant sa première vente : « ta caisse vend au
+  // détail ET en gros » (voir ouvrirQuestionFacon). Une fois, et seulement
+  // pour la boutique neuve remplie par l'étagère (cfg.accueil).
+  try{if(!_faconVue&&_doitDemanderFacon()&&DB.cfg.accueil===1){_faconVue=true;ouvrirQuestionFacon(function(){demarrageVendre();});return;}}catch(e){}
   _guideReel=true;
   try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){}
   setTimeout(function(){try{_guideDemo(1);}catch(e){}},350);
@@ -16535,7 +16555,7 @@ function renderProd(lst){
         // 23.56 — un nom de fichier ne s'affiche pas : l'étiquette ne garde plus
         // une bande blanche vide sous « Prix ? » (sa capture), le prix la prend.
         return '<div class="pcard-overlay"><div class="pnm-ov'+(_nomDeFichier(p)?' pnm-vide">&nbsp;':('">'+escH(p.nm)))+'</div>'
-          +(_vide?('<div class="ppr-ov ppr-vide"'+(hasV?'':(' onclick="prixPieceVide(event,'+p.id+')"'))+'>'+(lang==='fr'?'Prix ?':'Price?')+'</div>'):('<div class="ppr-ov">'+_deviseCourte(prixTxt).replace(/^(dès |from )/,'<span class="pdes">$1</span>')+'</div>'))
+          +(_vide?('<div class="ppr-ov ppr-vide"'+(hasV?'':(' onclick="prixPieceVide(event,'+p.id+')"'))+'>'+(lang==='fr'?'Prix ?':'Price?')+'</div>'):('<div class="ppr-ov">'+_deviseCourte(prixTxt).replace(/^(dès |from )/,'<span class="pdes">$1</span>')+(hasV?'':_parUnite(p))+'</div>'))
           +(_lib?('<div class="ppr-lib">'+escH(_lib)+'</div>'):'')
           +(_coin?'':_bv)+'</div>'+(_coin?_bv:'')
           +'<div class="pbas">'+_deviseCourte(_bas,'</b>')+'</div>';})()+
@@ -22098,6 +22118,10 @@ function _astucePave(cle){
 //     aussi sans prix (« tout produit est vendable en gros »).
 //  Le pavé (appui long) et la barre suivent le même sens.
 // ══════════════════════════════════════════════════════════════════
+// 25.05 — « 500 F » sur le riz vendu au kilo (sa capture du 11/12) : rien ne
+// disait que c'était le prix d'UN kilo (« le kilo » est caché à la caisse
+// depuis la 24.09). Trois signes collés au prix suffisent.
+function _parUnite(p){var u=_umDe(p);return (u==='kg'||u==='L')?'<u class="ppu">/'+u+'</u>':'';}
 function _libPiece(p){
   var fr=(lang==='fr'),u=_umDe(p);
   if(u==='kg')return fr?'le kilo':'per kg';
@@ -22172,7 +22196,7 @@ function prixPieceVide(e,pid){
   _pieceSansPrix(p,document.getElementById('pc-'+pid));
 }
 // Réglages › Type de commerce › « Je vends surtout ».
-function choisirFacon(m){
+function choisirFacon(m,silencieux){
   var fr=(lang==='fr');
   if(role!=='patron'){showToast('🔒 '+(fr?'Réservé au patron':'Owner only'));return;}
   if(!DB||!DB.cfg)return;
@@ -22185,9 +22209,10 @@ function choisirFacon(m){
   save();
   majLigneFacon();try{majLigneFams();}catch(e){}
   try{renderProd(DB.articles);}catch(e){}
+  if(silencieux)return;
   showToast(m==='gros'
     ?('📦 '+(fr?'Caisse en gros : une touche vend le carton, la pièce reste en bas':'Wholesale: a tap sells the box, the unit stays below'))
-    :('🛒 '+(fr?'Caisse au détail : une touche vend une pièce':'Retail: a tap sells one unit')));
+    :('🛒 '+(fr?'Caisse au détail : une touche vend une pièce, le carton reste à une touche':'Retail: a tap sells one unit, the box stays one tap away')));
 }
 function majLigneFacon(){
   var r=document.getElementById('row-facon');if(!r)return;
@@ -24210,17 +24235,32 @@ function updatePUI(pid){
   var fc=document.getElementById('fcart');
   try{_guidePanier();}catch(e){}
   try{setTimeout(majCote,0);}catch(e){}
-  if(nb>0){fc.classList.remove('hide');document.getElementById('cc').textContent=fmtQ(nb);
+  // ⚠️ 25.05 — « 0.25 item » (sa capture du 11/12, ¼ kg de farine) : le
+  // compte additionnait les QUANTITÉS, kilos compris. Une pesée est un
+  // article ; les pièces se comptent toujours une à une.
+  var nbArt=_nbArticlesPanier();
+  try{document.body.classList.toggle('avec-panier',nb>0);}catch(e){}
+  if(nb>0){fc.classList.remove('hide');document.getElementById('cc').textContent=fmtQ(nbArt);
     // Les contenants d'abord quand il y en a : c'est le chiffre de la vente
     // en gros. Sans contenant, le compte de pièces, comme avant.
     var _rc=null;try{_rc=_resumeContenants();}catch(e){}
     document.getElementById('csb').textContent=_rc
       ?_rc
-      :(nb+' '+(lang==='fr'?'article'+(nb>1?'s':''):'item'+(nb>1?'s':'')));
+      :(nbArt+' '+(lang==='fr'?'article'+(nbArt>1?'s':''):'item'+(nbArt>1?'s':'')));
     document.getElementById('ctot').textContent=fmt(total);}
   else fc.classList.add('hide');
   try{_barreMaj(nb,total);}catch(e){}   // 24.03 — billets de la barre, jauge éclair
   try{majFabAjout();}catch(e){}
+}
+function _nbArticlesPanier(){
+  var n=(panierLibre||[]).length;
+  Object.keys(panier||{}).forEach(function(k){
+    var q=Number(panier[k])||0;if(!(q>0))return;
+    var m=k.split('-'),p=(DB.articles||[]).find(function(x){return String(x.id)===m[0];});
+    var pesee=false;try{pesee=!!(p&&(!m[1]||m[1]==='0')&&estMesure(p));}catch(e){}   // kilos, litres : une ligne = un article
+    n+=pesee?1:q;
+  });
+  return Math.round(n*100)/100;
 }
 function calcTotal(){return Object.entries(panier).reduce(function(s,e){var l=_ligneDe(e[0],e[1]);return s+(l?l.m.total:0);},0);}
 function calcBenTotal(){return Object.entries(panier).reduce(function(s,e){var l=_ligneDe(e[0],e[1]);return s+(l?(l.m.total-l.m.cout):0);},0);}
@@ -32035,7 +32075,17 @@ function ouvrirAjouter(){ouvrirChoixArticles();}
 function _doitDemanderFacon(){
   try{return role==='patron'&&!!DB&&!!DB.cfg&&!DB.cfg.facon&&!estDemo();}catch(e){return false;}
 }
-function ouvrirQuestionFacon(){
+// ⭐ 25.05 — « LE COMMERÇANT DOIT CONNAÎTRE À L'ARRIVÉE QU'ON PEUT VENDRE EN
+// GROS ET EN DÉTAIL PAR DÉFAUT » (le patron, 11/12). La question disait « Tu
+// vends surtout… » : un choix, comme si l'un fermait l'autre. Et la boutique
+// remplie par l'étagère (« Tout mettre dans ma caisse », le chemin de presque
+// toutes les boutiques neuves) ne la voyait JAMAIS : elle n'était posée qu'au
+// catalogue. Maintenant la carte AFFIRME d'abord (« les deux marchent déjà »),
+// puis pose la seule question qui reste — ce qu'une touche vend en premier —
+// et elle vient à l'arrivée, juste avant « Touche un article » (demarrageVendre).
+var _faconSuite=null,_faconVue=false;
+function ouvrirQuestionFacon(suite){
+  _faconSuite=(typeof suite==='function')?suite:null;
   var fr=(lang==='fr');
   var ico=function(k,fg){return '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="'+fg+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+k+'</svg>';};
   var sac=_ICOART.bag,carton='<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>';
@@ -32044,21 +32094,36 @@ function ouvrirQuestionFacon(){
       +'<span class="fq-ic" style="background:'+bg+'">'+ic+'</span>'
       +'<span class="fq-tx"><span class="fq-t">'+tit+'</span><span class="fq-s">'+sous+'</span><span class="fq-ex">'+ex+'</span></span></button>';
   };
-  var t=document.getElementById('fq-tit');if(t)t.textContent=fr?'Tu vends surtout…':'You mostly sell…';
+  var t=document.getElementById('fq-tit');if(t)t.textContent=fr?'Ta caisse vend au détail ET en gros':'Your till sells retail AND wholesale';
   var c=document.getElementById('fq-corps');
-  if(c)c.innerHTML='<div class="fq-sous">'+(fr?'Une seule question. Tu pourras changer dans Réglages.':'Just one question. You can change it in Settings.')+'</div>'
-    +carte('detail',fr?'Au détail':'Retail',fr?'à la pièce, au kg, au litre':'by the unit, kg or litre',
+  if(c)c.innerHTML='<div class="fq-deux"><span class="fq-ic" style="background:#FBEEDA">'+ico(sac,'#B4790F')+'</span><b>+</b>'
+      +'<span class="fq-ic" style="background:#E1F5EE">'+ico(carton,'#00695C')+'</span>'
+      +'<i>✓ '+(fr?'Les deux marchent déjà, sans rien régler.':'Both already work, nothing to set up.')+'</i></div>'
+    +'<div class="fq-q">'+(fr?'Une touche sur un article vend d\'abord…':'One tap on an item first sells…')+'</div>'
+    +carte('detail',fr?'Au détail':'Retail',fr?'la pièce, le kilo, le litre':'the unit, the kg, the litre',
            fr?'Savon · 600':'Soap · 600',ico(sac,'#B4790F'),'#FBEEDA')
-    +carte('gros',fr?'En gros':'Wholesale',fr?'au carton, au sac, au casier':'by the box, bag or crate',
+    +carte('gros',fr?'En gros':'Wholesale',fr?'le carton, le sac, le casier':'the box, the bag, the crate',
            fr?'Carton de 24 · 13 000':'Box of 24 · 13,000',ico(carton,'#00695C'),'#E1F5EE')
-    +'<div class="fq-note">ⓘ '+(fr?'Chez un grossiste, la pièce reste à une touche.':'Wholesalers can still sell single units in one tap.')+'</div>';
+    +'<div class="fq-note">ⓘ '+(fr?'L\'autre reste à une touche, sur la même tuile. Tu pourras changer dans Réglages.':'The other stays one tap away, on the same tile. You can change it in Settings.')+'</div>';
   document.getElementById('ov-facon').classList.add('show');
+  // À l'arrivée, la carte se DIT aussi (23.70 : la bulle du guide parle) —
+  // pour celui qui ne lit pas, c'est la voix qui porte la nouvelle.
+  if(_faconSuite){try{parler(fr?'Ta caisse vend au détail et en gros. Une touche vend d\'abord la pièce, ou le carton ?':'Your till sells retail and wholesale. Does one tap sell the unit, or the box?');}catch(e){}}
 }
 function repondreFacon(m){
   var b=document.getElementById(m==='gros'?'fq-gros':'fq-det');if(b)b.classList.add('on');
-  choisirFacon(m);
+  var suite=_faconSuite;_faconSuite=null;
+  choisirFacon(m,!!suite);   // à l'arrivée : pas de message en plus, la bulle « Touche un article » suit
   closeSheet('ov-facon');
+  if(suite){try{suite();}catch(e){}return;}
   ouvrirChoixArticles();
+}
+// Fermée sans répondre : à l'arrivée, la vente guidée continue quand même
+// (la question reviendra au catalogue, comme avant).
+function fermerQuestionFacon(){
+  var suite=_faconSuite;_faconSuite=null;
+  closeSheet('ov-facon');
+  if(suite){try{suite();}catch(e){}}
 }
 // « Autres façons d'ajouter » : la liste, la saisie rapide, l'article
 // détaillé, les voisines — et, en dernier, quelqu'un pour le faire.

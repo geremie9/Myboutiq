@@ -44,8 +44,9 @@ async function choisir(p, noms) {
   const q = await p.evaluate(() => ({ q: !!document.querySelector('#ov-facon.show'), cat: !!document.querySelector('#ov-choixart.show'),
     txt: ((document.getElementById('ov-facon') || {}).innerText || '').replace(/\s+/g, ' ') }));
   t(q.q && !q.cat, 'au premier ajout, une seule question passe avant le catalogue');
-  t(/Tu vends surtout/.test(q.txt) && /Au détail/.test(q.txt) && /En gros/.test(q.txt) && /Carton de 24/.test(q.txt),
-    `« Tu vends surtout… », au détail ou en gros, un exemple de chaque (« ${q.txt.slice(0, 90)}… »)`);
+  // 25.05 — la carte affirme d'abord que les deux marchent (« Tu vends surtout… » faisait croire à un choix).
+  t(/vend au détail ET en gros/.test(q.txt) && /Les deux marchent déjà/.test(q.txt) && /Au détail/.test(q.txt) && /En gros/.test(q.txt) && /Carton de 24/.test(q.txt),
+    `« Ta caisse vend au détail ET en gros », puis ce qu'une touche vend d'abord, un exemple de chaque (« ${q.txt.slice(0, 90)}… »)`);
   await clic(p, '#fq-gros'); await p.waitForTimeout(1500);
   const r = await p.evaluate(() => ({ facon: DB.cfg.facon, garde: JSON.parse(localStorage.getItem('myboutiq_v6')).cfg.facon,
     cat: !!document.querySelector('#ov-choixart.show'), q: !!document.querySelector('#ov-facon.show') }));

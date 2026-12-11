@@ -54,6 +54,8 @@ const neuve = () => { const d = nouvelleBoutique(); d.articles = []; d.ventes = 
   const { ctx, p, errs } = await ouvrirCaisse(b, port, neuve());
   await p.evaluate(() => { document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')); renderProd(DB.articles); etagereToutMettre(); });
   await p.waitForTimeout(4500);
+  // 25.05 — la carte « retail AND wholesale » passe d'abord (t435).
+  await p.evaluate(() => { const b = document.querySelector('#ov-facon.show #fq-det'); if (b) b.click(); }); await p.waitForTimeout(900);
   // La bulle désigne un article d'une tape, pas le riz au kilo
   const c = await p.evaluate(() => { const el = document.querySelector('.demo-cible'); const a = el && DB.articles.find(x => 'pc-' + x.id === el.id); return a ? { nm: a.nm, mes: seVendAuDetail(a), premier: DB.articles[0].nm } : null; });
   t(c && !c.mes && c.premier === 'Riz', `la bulle « Touche un article » désigne « ${c && c.nm} », qui part d'une tape (avant : le Riz, au kilo)`);
