@@ -7267,6 +7267,8 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
       <!-- 24.03 — la monnaie du matin se TAPE ici (elle ne se saisissait nulle part). -->
       <div class="fonds-card"><div style="font-size:11px;color:rgba(255,255,255,.6);font-weight:700;margin-bottom:5px" id="lbl-fonds">MONNAIE DU MATIN (dans le tiroir à l'ouverture)</div><input type="number" inputmode="numeric" id="clot-fonds-inp" class="fonds-inp" placeholder="0" oninput="poserFonds(this.value)" aria-label="Monnaie du matin"><span id="clot-fonds" style="display:none">0</span></div>
       <div class="rcd"><div class="rctit" id="lbl-resume-j">Résumé</div><div id="clot-det"></div></div>
+      <!-- ⭐ 25.05 — sa journée À VOIX HAUTE, là où il la regarde déjà. -->
+      <button type="button" class="bnxt" id="btn-ecouter-j" onclick="ecouterJournee()" style="background:#fff;color:var(--P,#1a1a1a);border:1.5px solid rgba(0,0,0,.15);margin-bottom:10px">🔊 <span id="lbl-ecouter-j">Écouter ma journée</span></button>
       <div class="pig"><label class="pl" id="lbl-especes">Espèces comptées</label><input class="pi" type="number" id="inp-compt" oninput="calcEcart()" inputmode="numeric" placeholder="Compte tes billets, tape le total" style="font-size:20px;font-weight:800"></div>
       <!-- ⭐ 24.06 — LA CAISSE DU SOIR AVEC LES BILLETS (voir _clotBilletsRendre) -->
       <div id="clot-bil" class="clot-bil" style="display:none"></div>
@@ -25115,8 +25117,11 @@ try{
   });
 }catch(e){}
 var _ditJournal=[];
-function parler(texte){
-  if(!voixActive()||!texte)return;
+// `exprès` (25.05) : un bouton « 🔊 » touché exprès parle même si la voix des
+// ventes est coupée — c'est lui qui le demande, à ce moment-là.
+function parler(texte,expres){
+  if(!texte)return;
+  if(!voixActive()&&!(expres&&window.speechSynthesis&&window.SpeechSynthesisUtterance))return;
   try{_ditJournal.push(String(texte));if(_ditJournal.length>30)_ditJournal.shift();}catch(e){}
   try{
     var s=window.speechSynthesis;
@@ -25217,11 +25222,49 @@ function _direApresVente(total,rendu,lignes,totalAvant){
     parler(dit.join(' '));
   }catch(e){}
 }
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 25.05 — LE BILAN DU SOIR, À VOIX HAUTE (le patron : « on se concentre
+//  sur les différenciateurs » face à l'agent de Meta). L'agent de Meta ne
+//  sait rien de la journée de la boutique ; la caisse, si. Celui qui lit mal
+//  ENTEND sa journée : ce qu'il a vendu, ce qui part le mieux, qui lui doit le
+//  plus, ce qu'il faut racheter, ce que MyVendeur a vendu pour lui.
+//  Les chiffres viennent du résumé du jour (_resumeDuJour), donc des mêmes
+//  fonctions que la clôture et Rapports. Le MÊME texte part sur WhatsApp au
+//  patron (supabase/functions/agent/patron.js, bilanDuSoir — copie
+//  identique, vérifiée au banc t435).
+//  o = { lang, ecrit (pour WhatsApp : « 47 500 F »), ouverte (avant la
+//        clôture : « Aujourd'hui… »), vendu, nb, gagne }
+// ══════════════════════════════════════════════════════════════════
+function bilanDuSoir(r,o){
+  o=o||{};
+  var fr=o.lang!=='en',ecrit=!!o.ecrit;
+  var N=function(n){n=Math.round(Number(n)||0);return ecrit?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' F':String(n)+' francs';};
+  var net=function(s){return String(s==null?'':s).replace(/[<>"`*_~]/g,' ').replace(/\s+/g,' ').trim().slice(0,40);};
+  var p=[],v=(r&&r.ventes)||{};
+  var nb=o.nb!=null?Number(o.nb)||0:Number(v.n)||0,vendu=o.vendu!=null?o.vendu:v.total;
+  var deb=o.ouverte?(fr?'Aujourd\'hui : ':'Today: '):(fr?'Journée fermée. ':'Day closed. ');
+  p.push(deb+nb+(fr?' vente':' sale')+(nb>1?'s':'')+', '+N(vendu)+(fr?' vendus':' sold')+(Number(o.gagne)>0?(', '+N(o.gagne)+(fr?' gagnés':' earned')):'')+'.');
+  var t=(r&&Array.isArray(r.top7)?r.top7:[])[0];
+  if(t&&net(t.nm))p.push(fr?('Cette semaine, ce qui part le mieux : '+net(t.nm)+'.'):('This week, your best seller: '+net(t.nm)+'.'));
+  var d=r&&r.dettes;
+  if(d&&Number(d.total)>0&&d.top&&d.top[0]&&net(d.top[0].nm))p.push(fr?('On te doit '+N(d.total)+' ; '+net(d.top[0].nm)+' te doit le plus : '+N(d.top[0].du)+'.'):('People owe you '+N(d.total)+'; '+net(d.top[0].nm)+' owes the most: '+N(d.top[0].du)+'.'));
+  var b=(r&&Array.isArray(r.bas)?r.bas:[]).slice(0,3).map(function(x){return net(x&&x.nm);}).filter(function(x){return !!x;});
+  if(b.length)p.push(fr?('À racheter : '+b.join(', ')+'.'):('To restock: '+b.join(', ')+'.'));
+  var m=r&&r.myvendeur;
+  if(m&&Number(m.n)>0&&Number(m.total)>0)p.push(fr?('MyVendeur t\'a fait vendre '+N(m.total)+' cette semaine.'):('MySeller sold '+N(m.total)+' for you this week.'));
+  if(!o.ouverte)p.push(fr?'Repose-toi bien, à demain !':'Rest well, see you tomorrow!');
+  return p.join(ecrit?'\n':' ');
+}
 function _direCloture(vendu,gagne,nb){
+  try{parler(bilanDuSoir(_resumeDuJour(),{lang:lang,vendu:vendu,gagne:gagne,nb:nb}));}catch(e){}
+}
+// « 🔊 Écouter ma journée » (feuille de la clôture) : un geste exprès, donc
+// la voix parle même si elle a été coupée pour les ventes.
+function ecouterJournee(){
   try{
-    var fr=(lang==='fr');
-    parler(fr?('Journée fermée. '+nb+' vente'+(nb>1?'s':'')+', '+_nombreParlable(vendu)+' francs vendus'+(gagne>0?(', '+_nombreParlable(gagne)+' francs gagnés'):'')+'. Repose-toi bien, à demain !')
-             :('Day closed. '+nb+' sales, '+_nombreParlable(vendu)+' francs sold. See you tomorrow!'));
+    var vj=getCaisseSales(),vendu=vj.reduce(function(s,v){return s+(Number(v.total)||0);},0);
+    var g=0;try{recalcTotaux();g=totalB-totalDepJour();}catch(e){}
+    parler(bilanDuSoir(_resumeDuJour(),{lang:lang,vendu:vendu,nb:vj.length,gagne:g,ouverte:true}),true);
   }catch(e){}
 }
 function direMonnaie(){
@@ -38379,7 +38422,7 @@ function clotBillet(v,d){
   if(!tot){var ec=document.getElementById('ecart-cd');if(ec)ec.style.display='none';}
   try{if(d>0&&navigator.vibrate)navigator.vibrate(15);}catch(e){}
 }
-function ouvrirClot(){_clotDetail();try{var _fi=document.getElementById('clot-fonds-inp');if(_fi){var _fv=fondsDuJour();_fi.value=_fv>0?String(_fv):'';}}catch(e){}document.getElementById('inp-compt').value='';document.getElementById('ecart-cd').style.display='none';try{_clotBilletsRendre();}catch(e){}document.getElementById('ov-clot').classList.add('show');}
+function ouvrirClot(){_clotDetail();try{var _fi=document.getElementById('clot-fonds-inp');if(_fi){var _fv=fondsDuJour();_fi.value=_fv>0?String(_fv):'';}}catch(e){}document.getElementById('inp-compt').value='';document.getElementById('ecart-cd').style.display='none';try{_clotBilletsRendre();}catch(e){}try{document.getElementById('lbl-ecouter-j').textContent=(lang==='fr'?'Écouter ma journée':'Listen to my day');}catch(e){}document.getElementById('ov-clot').classList.add('show');}
 function _clotDetail(){var att=caisseAttendue(),_dc=totalDepCaisseJour(),_dh=totalDepJour()-_dc;var _pb={};try{_pb=paiementBreakdown(getCaisseSales())||{};}catch(e){}var _mob=(Number(_pb.orange)||0)+(Number(_pb.mtn)||0)+(Number(_pb.moov)||0),_cre=Number(_pb.credit)||0;document.getElementById('clot-det').innerHTML='<div class="rrow"><span class="rlbl">'+(lang==='fr'?'Monnaie du matin':'Opening cash')+'</span><span class="rval a">'+fmt(fondsDuJour())+'</span></div><div class="rrow"><span class="rlbl">+ '+(lang==='fr'?'Ventes en espèces':'Cash sales')+'</span><span class="rval g">'+fmt(totalEspecesJour())+'</span></div>'+((_mob>0)?('<div class="rrow"><span class="rlbl">'+(lang==='fr'?'Ventes mobile money (hors caisse)':'Mobile money sales (not in cash drawer)')+'</span><span class="rval">'+fmt(_mob)+'</span></div>'):'')+((_cre>0)?('<div class="rrow"><span class="rlbl" style="color:#B45309">'+(lang==='fr'?'Crédit accordé (à récupérer, hors caisse)':'Credit given (to collect)')+'</span><span class="rval" style="color:#B45309">'+fmt(_cre)+'</span></div>'):'')+((totalRembEspecesJour()>0)?('<div class="rrow"><span class="rlbl">+ '+(lang==='fr'?'Remboursements de crédit (espèces)':'Credit repayments (cash)')+'</span><span class="rval g">'+fmt(totalRembEspecesJour())+'</span></div>'):'')+((totalRembMobileJour()>0)?('<div class="rrow"><span class="rlbl" style="color:var(--M)">'+(lang==='fr'?'remboursements mobile money (hors caisse)':'mobile money repayments (not in drawer)')+'</span><span class="rval" style="color:var(--M)">'+fmt(totalRembMobileJour())+'</span></div>'):'')+((consignesDuJour()!==0)?('<div class="rrow"><span class="rlbl" style="color:var(--O)">'+(lang==='fr'?'dont consignes (à rendre)':'incl. deposits (to give back)')+'</span><span class="rval" style="color:var(--O)">'+fmt(consignesDuJour())+'</span></div>'):'')+((_dc>0)?('<div class="rrow"><span class="rlbl">− '+(lang==='fr'?'Dépenses payées de la caisse':'Expenses paid from till')+'</span><span class="rval r">-'+fmt(_dc)+'</span></div>'):'')+((_dh>0)?('<div class="rrow"><span class="rlbl" style="color:var(--M)">'+(lang==='fr'?'dépenses hors caisse (le tiroir n\'y touche pas)':'expenses not from till')+'</span><span class="rval" style="color:var(--M)">-'+fmt(_dh)+'</span></div>'):'')+((totalFournCaisseJour()>0)?('<div class="rrow"><span class="rlbl">− '+(lang==='fr'?'Fournisseurs payés de la caisse':'Suppliers paid from till')+'</span><span class="rval r">-'+fmt(totalFournCaisseJour())+'</span></div>'):'')+'<div class="rrow"><span class="rlbl">'+(lang==='fr'?'Caisse attendue (espèces)':'Expected cash drawer')+'</span><span class="rval" style="font-size:17px;font-weight:900">'+fmt(att)+'</span></div>'
   // 24.41 — le bénéfice n'est pas de l'argent dans le tiroir (revue design) : sous le compte, en gris.
   +'<div class="rrow clot-ben"><span class="rlbl">'+t('benefice')+(totalDepJour()>0?(lang==='fr'?' NET (dépenses déduites)':' NET'):'')+'</span><span class="rval">'+fmt(totalB-totalDepJour())+'</span></div>';}
@@ -43758,6 +43801,10 @@ function _resumeDuJour(){
   var bas=[];
   (DB.articles||[]).forEach(function(p){
     if(!p||p.supprime||p.archive)return;
+    // ⚠️ 25.05 — un article JAMAIS compté se lit 0 : il partait dans « épuisés »
+    // (et l'assistant du patron, puis le bilan du soir, disaient « à racheter »
+    // pour tout ce que le commerçant ne compte pas). Même règle que la caisse.
+    try{if(_stockJamaisCompte(p))return;}catch(e){}
     var st=getStk(p),al=Number(p.al)||0;
     if(st<=0||(al>0&&st<=al))bas.push({nm:String(p.nm||'').slice(0,40),stk:Math.round(st*100)/100});
   });
