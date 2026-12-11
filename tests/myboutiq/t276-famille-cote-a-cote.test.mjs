@@ -52,7 +52,8 @@ t(g.planche === 'rgb(168, 120, 60)' && g.dessus === '3px' && g.levre >= 4 && g.f
 // Dedans comme dehors : la famille ouverte.
 await p.locator('#pc-30 .pnm-ov').click(); await p.waitForTimeout(500);
 const v = await p.evaluate(() => { const t = document.querySelector('.vinline .vtile'); if (!t) return null; const ov = t.querySelector('.vt-ov'), os = getComputedStyle(ov), im = t.querySelector('img, .pmedia');
-  return { h: Math.round(im.getBoundingClientRect().height), levre: parseFloat(os.borderBottomWidth), px: parseFloat(getComputedStyle(t.querySelector('.vt-px')).fontSize) }; });
+  // 25.08 — la photo est dans sa carte (marges comprises) : on mesure la place de la photo, jusqu'à la planche.
+  return { h: Math.round(ov.getBoundingClientRect().top - t.getBoundingClientRect().top), levre: parseFloat(os.borderBottomWidth), px: parseFloat(getComputedStyle(t.querySelector('.vt-px')).fontSize) }; });
 t(v && v.h >= 86 && v.levre >= 4 && v.px >= 17, `dans la famille ouverte, la même taille et la même planche (${JSON.stringify(v)})`);
 t(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 await ctx.close(); await b.close(); s.close(); fin();

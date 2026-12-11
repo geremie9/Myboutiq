@@ -66,15 +66,17 @@ const e = await p.evaluate(() => {
   const a = im(60), c = im(61), lab = id => document.querySelector('#pc-' + id + ' .pcard-overlay').getBoundingClientRect().height;
   const g = document.getElementById('pgrid'), sep = g.querySelector('.etg-sep');
   return {
-    det: a && a.classList.contains('dt') && /^blob:/.test(a.src) && getComputedStyle(a).mixBlendMode === 'normal' && /drop-shadow/.test(getComputedStyle(a).filter),
-    cadre: med(61).classList.contains('dtc') && getComputedStyle(c).borderTopWidth === '3px' && getComputedStyle(c).borderTopColor === 'rgb(255, 255, 255)',
+    // 25.08 — « pas de professionnalisme dans le design » : détourée ou pas,
+    // chaque photo est dans la même carte blanche (même taille, même ombre).
+    det: a && a.classList.contains('dt') && /^blob:/.test(a.src) && getComputedStyle(a).mixBlendMode === 'normal' && getComputedStyle(a).backgroundColor === 'rgb(255, 255, 255)' && /rgba/.test(getComputedStyle(a).boxShadow),
+    cadre: med(61).classList.contains('dtc') && getComputedStyle(c).backgroundColor === 'rgb(255, 255, 255)' && Math.round(c.getBoundingClientRect().width) === Math.round(a.getBoundingClientRect().width),
     vide: getComputedStyle(document.querySelector('#pc-61 .pnm-ov')).display, l61: Math.round(lab(61)), l60: Math.round(lab(60)),
     h: Math.round(document.getElementById('pc-60').getBoundingClientRect().height),
     meuble: g.style.getPropertyValue('--meuble-h'), sepTop: sep ? Math.round(sep.getBoundingClientRect().top - g.getBoundingClientRect().top) : -1,
   };
 });
-t(e.det, 'la photo détourée est posée sur la planche, avec son ombre, sans `multiply`');
-t(e.cadre, 'la photo d\'un savon couleur de table est encadrée de blanc, comme une affichette');
+t(e.det, 'la photo détourée est dans sa carte blanche, avec son ombre, sans `multiply`');
+t(e.cadre, 'la photo d\'un savon couleur de table est dans la MÊME carte blanche que la détourée (25.08)');
 t(e.vide === 'none' && Math.abs(e.l61 - e.l60) <= 1, `« Prix ? » d'un article au nom de fichier : plus de bande blanche vide, même hauteur que l'étiquette d'à côté (${e.l61} / ${e.l60} px)`);
 t(e.h <= 144, `la tuile garde sa hauteur (${e.h} px)`);
 t(e.sepTop > 0 && e.meuble === e.sepTop + 'px', `le meuble s'arrête avant « Tu vends aussi… ? » (${e.meuble}, suggestions à ${e.sepTop} px)`);
