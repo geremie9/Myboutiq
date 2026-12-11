@@ -7481,6 +7481,8 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
       <div class="pig"><label class="pl" id="agr-l-prenom">Son prénom (facultatif)</label><input class="pi sm" type="text" id="agr-prenom" maxlength="20" placeholder="ex : Grâce"></div>
       <div class="pig"><label class="pl" id="agr-l-ton">Il parle aux clients</label><div class="agr-ch" id="agr-ton"></div></div>
       <div class="pig"><label class="pl" id="agr-l-remise">Il peut baisser le prix jusqu'à</label><div class="agr-ch" id="agr-remise"></div><div class="agr-ex" id="agr-remise-ex"></div></div>
+      <!-- ⭐ 25.05 — le crédit intelligent : ce qu'il peut accorder SEUL à un bon payeur. -->
+      <div class="pig"><label class="pl" id="agr-l-credit">💳 Crédit qu'il peut accorder seul à un bon payeur</label><div class="agr-ch" id="agr-credit"></div><div class="agr-ex" id="agr-credit-ex"></div></div>
       <div class="pig"><label class="pl" id="agr-l-liv">🛵 Livraison : quartiers et prix</label><div style="position:relative"><textarea class="pi sm" id="agr-liv" maxlength="300" rows="2" placeholder="ex : Akwa 1 000 F, Bonamoussadi 1 500 F. Pas de livraison le dimanche." style="padding-right:52px;resize:vertical"></textarea><button type="button" id="mic-agrliv" onclick="dicterDans('agr-liv','mic-agrliv')" aria-label="Dicter" style="position:absolute;right:6px;top:8px;width:40px;height:40px;border:none;border-radius:12px;background:var(--P);color:#fff;font-size:18px;cursor:pointer">🎤</button></div></div>
       <div class="pig"><label class="pl" id="agr-l-pay">💰 Le client peut payer par</label><div class="agr-ch" id="agr-pay"></div></div>
       <div class="pig"><label class="pl" id="agr-l-hor">🕘 Horaires</label><input class="pi sm" type="text" id="agr-hor" maxlength="120" placeholder="ex : 8 h – 20 h, fermé le dimanche"></div>
@@ -8638,7 +8640,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.04'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.05'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -32352,7 +32354,7 @@ function agtRendreCommandes(){
     return '<div class="agc-c"><div class="agc-t">🛍️ '+(qui||(fr?'Client WhatsApp':'WhatsApp customer'))+' <b style="float:right">'+fmt(Number(d.total)||0)+'</b></div>'
       +(d.confirmee?'<div class="agc-s" style="color:#15803D;font-weight:800">✅ '+(fr?'Confirmée au client par WhatsApp':'Confirmed to the customer on WhatsApp')+'</div>':'')
       +(d.paye&&Number(d.paye.montant)>0?'<div class="agc-s" style="color:#15803D;font-weight:900">💰 '+(fr?'Payé ':'Paid ')+fmt(Number(d.paye.montant)||0)+(d.paye.operateur?' ('+escH(String(d.paye.operateur).slice(0,20))+')':'')+(fr?' — confirmé par l\'opérateur':' — confirmed by the operator')+'</div>':'')
-      +(d.credit?'<div class="agc-s" style="color:#B45309;font-weight:800">🧾 '+(fr?'Vente à crédit préparée par toi sur WhatsApp':'Credit sale you prepared on WhatsApp')+(d.credit.echeance&&/^\d{4}-\d{2}-\d{2}$/.test(String(d.credit.echeance))?(fr?' · à payer avant le ':' · due ')+escH(String(d.credit.echeance).split('-').reverse().join('/')):'')+'</div>':'')
+      +(d.credit?'<div class="agc-s" style="color:#B45309;font-weight:800">🧾 '+(d.credit.parVendeur?(fr?'Crédit accordé par MyVendeur (bon payeur, ou ton ✅)':'Credit granted by MySeller (good payer, or your ✅)'):(fr?'Vente à crédit préparée par toi sur WhatsApp':'Credit sale you prepared on WhatsApp'))+(d.credit.echeance&&/^\d{4}-\d{2}-\d{2}$/.test(String(d.credit.echeance))?(fr?' · à payer avant le ':' · due ')+escH(String(d.credit.echeance).split('-').reverse().join('/')):'')+'</div>':'')
       +'<div class="agc-s">'+lignes.map(_agtLigneTxt).join('<br>')+'</div>'
       +(d.livraison?'<div class="agc-s">📍 '+escH(String(d.livraison))+'</div>':'')
       +'<div class="agc-b">'+(d.credit?'<button class="bnxt" onclick="agtPreparerCredit(\''+id+'\')">🧾 '+(fr?'Enregistrer la vente à crédit':'Record the credit sale')+'</button>':'<button class="bnxt" onclick="agtPreparer(\''+id+'\')">✅ '+(fr?'Préparer la livraison':'Prepare delivery')+'</button>')
@@ -32516,9 +32518,10 @@ function _agrMetierDefaut(){
 var _agr=null;
 function _agrLire(){
   var a=(DB&&DB.cfg&&DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
-  var r=Number(a.remiseMax);
+  var r=Number(a.remiseMax),cm=Math.round(Number(a.creditMax));
   var mis=Array.isArray(a.missions)?a.missions.filter(function(x){return AGT_MISSIONS.some(function(m){return m[0]===x;});}):[];
   return {metier:AGT_METIERS.some(function(x){return x[0]===a.metier;})?a.metier:_agrMetierDefaut(),ton:(a.ton==='tu'||a.ton==='vous')?a.ton:'',remiseMax:(isFinite(r)&&r>=0&&r<=50)?r:10,
+    creditMax:(isFinite(cm)&&cm>0&&cm<=10000000)?cm:0,
     paiement:Array.isArray(a.paiement)?a.paiement.filter(function(k){return AGT_PAIEMENTS.some(function(p){return p[0]===k;});}):[],
     missions:mis.length?mis:['repondre','commandes','bilan']};
 }
@@ -32896,6 +32899,17 @@ function _agrRendre(){
       exz.innerHTML=escH(String(ex.nm||'').slice(0,30))+' '+fmt(px)+' → '+(fr?'jamais moins de ':'never below ')+'<b>'+fmt(pl)+'</b>'+(pl>Math.floor(px*(1-g.remiseMax/100))?(' <span>('+(fr?'ton prix d\'achat':'your cost price')+')</span>'):'');}
     else exz.textContent='';
   }
+  // ⭐ 25.05 — le plafond de crédit (dette comprise). 0 : il me demande toujours.
+  var zc=document.getElementById('agr-credit');
+  if(zc){
+    var lc=document.getElementById('agr-l-credit');if(lc)lc.textContent='💳 '+(fr?'Crédit qu\'il peut accorder seul à un bon payeur':'Credit it can grant alone to a good payer');
+    var paliers=[0,10000,25000,50000,100000];if(g.creditMax&&paliers.indexOf(g.creditMax)<0)paliers.push(g.creditMax);
+    zc.innerHTML=paliers.map(function(n){return _agrBtn(g.creditMax===n,'_agr.creditMax='+n+';_agrRendre()',n?fmt(n):(fr?'Toujours me demander':'Always ask me'));}).join('');
+    var ce=document.getElementById('agr-credit-ex');
+    if(ce)ce.textContent=g.creditMax
+      ?(fr?('Un client qui a déjà remboursé 2 crédits, sans retard : jusqu\'à '+fmt(g.creditMax)+' dette comprise. Au-delà, ou un client en retard : il te demande ✅ / ❌.'):('A customer who repaid 2 credits on time: up to '+fmt(g.creditMax)+', debt included. Beyond that, or late payers: it asks you ✅ / ❌.'))
+      :(fr?'Il ne fait jamais crédit seul : il te demande ✅ / ❌ sur WhatsApp. Un client en retard est toujours refusé.':'It never grants credit alone: it asks you ✅ / ❌ on WhatsApp. Late payers are always refused.');
+  }
   document.getElementById('agr-pay').innerHTML=AGT_PAIEMENTS.map(function(p){return _agrBtn(g.paiement.indexOf(p[0])>=0,"_agrBascule('paiement','"+p[0]+"')",p[1]+' '+(fr?p[2]:p[3]));}).join('');
   document.getElementById('agr-mis').innerHTML=AGT_MISSIONS.map(function(m){
     var cout=m[4]==='0'?(fr?'gratuit':'free'):(m[4]+(fr?' rép.':' ans.'));
@@ -32918,6 +32932,7 @@ function agtReglagesEnregistrer(essayer){
   a.prenom=champ('agr-prenom',20);
   a.ton=_agr.ton||null;
   a.remiseMax=_agr.remiseMax;
+  a.creditMax=_agr.creditMax||0;
   a.livraison=champ('agr-liv',300);
   a.paiement=_agr.paiement.slice(0,5);
   a.horaires=champ('agr-hor',120);

@@ -156,3 +156,16 @@ Le patron : « faciliter les inscriptions à travers l'agent WhatsApp… en quel
   - Seulement si le patron a écrit au numéro de MyBoutiQ depuis moins de 23 h 30 (fenêtre gratuite de Meta). Sinon, la contre-offre habituelle : aucun message payant.
   - Jamais sous le prix d'achat ni le plancher de l'app, jamais sous la moitié du prix, une fois par article et par conversation, jamais à un prix déjà refusé. Une question vit 2 h.
   - Limite connue : un patron à plusieurs boutiques n'est interrogé que pour sa première (sa conversation vit sous elle).
+
+## 25.05 — se différencier de l'agent de WhatsApp : le bilan du soir et le crédit intelligent
+
+Le patron : « nous continuons à construire l'agent, en sachant que WhatsApp a déjà déployé le sien ; concentrons-nous sur les différenciateurs ». La règle retenue : chaque nouvelle fonction utilise une donnée ou une action de la caisse ; ce que l'agent de Meta peut faire sans MyBoutiQ, on ne le construit pas. Bancs : t435 (22), t436 (22).
+
+- **Le bilan du soir** (`bilanDuSoir`, dans index.html ET patron.js, copies identiques vérifiées mot pour mot au banc) : vendu, ce qui part le mieux (7 jours), qui doit le plus, à racheter, ce que MyVendeur a vendu. Les chiffres viennent de `DB.resume`.
+  - Dans la caisse : la clôture le dit à voix haute (voix du téléphone, gratuite, hors ligne), et « 🔊 Écouter ma journée » dans la feuille de clôture le redit, même voix des ventes coupée (`parler(texte, exprès)`).
+  - Sur WhatsApp (`bilanAEnvoyer`, action `relances` de chaque heure) : seulement au patron, dans la fenêtre gratuite de 24 h, après 20 h (`cfg.agent.bilanHeure`, 17 à 22), une fois par jour, avec les chiffres du jour et au moins une vente ; en vocal aussi si la voix Azure est ouverte. Mission « bilan » respectée.
+  - Trouvé en route : un article jamais compté se lisait 0 et partait dans « épuisés » (`_resumeDuJour`) : l'assistant du patron et le bilan disaient « à racheter » pour tout ce qu'il ne compte pas.
+- **Le crédit intelligent** (`demander_credit`, `confianceCredit`, `echeanceSure`) : le modèle ne décide jamais.
+  - La confiance est lue dans la caisse : dette (`client.credit`), échéance (`client.date`), crédits et remboursements (`client.hist`). En retard → refusé par le code ; au moins 2 crédits remboursés et sous le plafond du patron (`cfg.agent.creditMax`, réglé dans « Régler mon vendeur », 0 par défaut = jamais seul) → accordé ; sinon → le patron répond ✅ / ❌ (même mécanisme que les planchers) ; sans fiche client → jamais.
+  - Le crédit vaut pour UNE commande, jusqu'au montant accordé. La commande arrive dans « Commandes WhatsApp » (« Crédit accordé par MyVendeur ») et « Enregistrer la vente à crédit » fait la vraie vente : reçu, stock, dette, échéance.
+- À déployer avec la fonction agent (v8, avec 25.04).
