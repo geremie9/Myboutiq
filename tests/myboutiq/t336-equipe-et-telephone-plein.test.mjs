@@ -47,6 +47,10 @@ await p.evaluate(() => {
   window.__plein = true;
 });
 const v1 = await vendre(p, { lignes: [[2, 2]] });
+// ⚠️ La vente s'écrit à l'image suivante (24.04, `_apresImage`) : au plus tard
+// 250 ms après. Vu au banc complet (25.05, machine chargée) : la lecture
+// partait avant l'écriture, toasts vides. On attend que la file soit vidée.
+await p.waitForFunction(() => !_fileImage.length, null, { timeout: 5000 }).catch(() => {});
 const r2 = await p.evaluate(() => ({ toast: window.__toasts.join(' / '), sec: localStorage.getItem('myboutiq_secours') || '' }));
 t(/Téléphone plein/.test(r2.toast) && /Ne ferme pas/.test(r2.toast), `hors ligne, téléphone plein : « ${r2.toast.slice(0, 110)} » (avant : « gardé en ligne seulement », sans réseau)`);
 t(v1.v && r2.sec.includes(v1.v.id), 'la vente est gardée de côté, dans une petite clé à part');

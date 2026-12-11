@@ -59,7 +59,7 @@ const bulle = p => p.evaluate(() => { const e = document.getElementById('demo-bu
 }
 {
   const { ctx, p } = await ouvrirCaisse(b, port, nouvelleBoutique(), { vendeur: 'Ibrahim' });
-  await p.evaluate(() => { DB.cfg.accueil = 1; try { demarrageVendre(); } catch (e) {} });
+  await p.evaluate(() => { DB.cfg.accueil = 1; try { demarrageVendre(true); } catch (e) {} });
   await p.waitForTimeout(800);
   t(!(await carte(p)).vue, 'le vendeur ne la voit pas : la façon de vendre est le choix du patron');
   await ctx.close();

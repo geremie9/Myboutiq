@@ -2198,7 +2198,16 @@ body.ov-ouverte.ov-ouverte .retour-pouce{display:none}
 /* 24.09 — en vente, la photo reste entière : le gros ne s'y pose plus (voir
    _marquerGrosTuiles) ; la barre du bas le propose après une touche. */
 #s-caisse #pgrid.verrou .pcard:not(.etg) .pbas{display:none!important}
-#s-caisse #pgrid.verrou .pcard.a-carton:not(.etg) .ppr-ov::after{content:"📦";font-size:.62em;margin-left:3px;vertical-align:1px}
+#s-caisse #pgrid.verrou .pcard.a-carton:not(.etg):not(.a-pgv) .ppr-ov::after{content:"📦";font-size:.62em;margin-left:3px;vertical-align:1px}
+/* ⭐ 25.06 — « on peut avoir besoin du gros à tout moment » : le 📦 à côté du
+   prix devient un BOUTON (il n'était qu'un dessin). Une touche vend le carton
+   ou le sac, sans passer par la pièce. Assez grand pour un pouce : la zone
+   déborde du dessin (::before), pas la tuile. */
+#s-caisse #pgrid .pcard .ppr-ov .pgv{position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:top;height:17px;margin-left:5px;padding:0 5px;border:none;border-radius:6px;background:#FDE7C7;color:#92400E;line-height:1;cursor:pointer;font:inherit}
+#s-caisse #pgrid .pcard .ppr-ov .pgv::before{content:"";position:absolute;inset:-9px -7px}
+#s-caisse #pgrid .pcard .ppr-ov .pgv svg{width:14px;height:14px}
+#s-caisse #pgrid .pcard .ppr-ov .pgv:active{filter:brightness(.9)}
+#s-caisse #pgrid .pcard .ppr-ov:has(.pgv){overflow:visible}
 .fbil .qct.qct-o{flex:1.5 1 0;font-size:15px;gap:6px}
 .fbil .qct.qct-o small{font-size:12px;font-weight:800;opacity:.9}
 .fbil .bil{flex:0 1 92px;height:46px;font-size:18px;border-radius:10px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.2),0 6px 16px rgba(26,26,46,.18)}
@@ -8649,7 +8658,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.05'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.06'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -15472,7 +15481,7 @@ function etagereToutMettre(){
     _etgGuideFait=true;
     setTimeout(function(){
       try{if(Object.keys(panier||{}).length||(panierLibre||[]).length)return;}catch(x){}
-      try{demarrageVendre();}catch(x){}
+      try{demarrageVendre(true);}catch(x){}   // 25.05 — il a fini de remplir : la carte gros et détail, puis la bulle
     },3800);
   }
 }
@@ -16246,11 +16255,17 @@ function finirDemarrage(){
 }
 // Le pas 3 : la même bulle que la boutique d'exemple, sur SES articles.
 var _guideReel=false;
-function demarrageVendre(){
+function demarrageVendre(avecFacon){
   // ⭐ 25.05 — à l'arrivée, avant sa première vente : « ta caisse vend au
   // détail ET en gros » (voir ouvrirQuestionFacon). Une fois, et seulement
   // pour la boutique neuve remplie par l'étagère (cfg.accueil).
-  try{if(!_faconVue&&_doitDemanderFacon()&&DB.cfg.accueil===1){_faconVue=true;ouvrirQuestionFacon(function(){demarrageVendre();});return;}}catch(e){}
+  // ⚠️ Seulement quand il a FINI de remplir (« Tout mettre dans ma caisse » :
+  // avecFacon). Vu au banc complet (t245) : après un seul article touché sur
+  // l'étagère, la carte s'ouvrait à 0,9 s, en plein milieu de ses ajouts, et
+  // prenait les touches suivantes (Sucre, Huile, « Changer le prix »). Celui
+  // qui ajoute un par un garde la bulle, qui ne bloque rien ; la question lui
+  // est posée au catalogue, comme avant.
+  try{if(avecFacon===true&&!_faconVue&&_doitDemanderFacon()&&DB.cfg.accueil===1){_faconVue=true;ouvrirQuestionFacon(function(){demarrageVendre();});return;}}catch(e){}
   _guideReel=true;
   try{window.scrollTo({top:0,behavior:'smooth'});}catch(e){}
   setTimeout(function(){try{_guideDemo(1);}catch(e){}},350);
@@ -16273,7 +16288,36 @@ function _marquerGrosTuiles(){
     // dès qu'on touche la tuile (`_offreCarton`). En « Modifier », les puces
     // reviennent : c'est là qu'il règle les prix.
     c.classList.toggle('a-carton',!!(b&&b.querySelector('.pbarre:not(.vide),.pgros:not(.vide)')));
+    // ⭐ 25.06 — LE GROS À TOUT MOMENT (le patron, 11/12). En vente, le gros
+    // ne se proposait qu'APRÈS une touche sur la pièce (la barre du bas) : pour
+    // vendre un sac de riz, il fallait d'abord poser un kilo. Le 📦 à côté du
+    // prix devient un bouton : une touche, un carton (ou un sac). Seulement
+    // quand le prix du gros est connu, et pas sur une famille (ses sortes
+    // ont chacune leur carton, dans leur panneau).
+    try{_boutonGrosTuile(c);}catch(e){}
   });}catch(e){}
+}
+function _boutonGrosTuile(c){
+  var o=c.querySelector('.ppr-ov');if(!o)return;
+  var vieux=o.querySelector('.pgv');
+  var verrou=!!(document.getElementById('pgrid')||{classList:{contains:function(){return false;}}}).classList.contains('verrou');
+  var p=null,g=null;
+  if(verrou&&c.classList.contains('a-carton')&&!c.classList.contains('etg')){
+    var id=String(c.id||'').replace(/^pc-/,'');
+    p=(DB.articles||[]).find(function(a){return String(a.id)===id;})||null;
+    if(p&&!(p.vr&&p.vr.length)){try{g=_grosDe(p,null);}catch(e){g=null;}}
+  }
+  var ok=!!(g&&g.px>0&&g.n>1);
+  c.classList.toggle('a-pgv',ok);
+  if(!ok){if(vieux)vieux.remove();return;}
+  if(vieux)return;
+  var fr=(lang!=='en'),mot=g.mot||_motContenant(p)||(fr?'carton':'box');
+  var bt=document.createElement('button');
+  bt.type='button';bt.className='pgv';
+  bt.setAttribute('aria-label',(fr?'Vendre 1 ':'Sell 1 ')+mot+' · '+fmt(g.px));
+  bt.setAttribute('onclick','vendreGros(event,'+JSON.stringify(String(p.id))+')');   // setAttribute : pas d'échappement HTML (l'id est déjà réduit à [A-Za-z0-9_.-])
+  bt.innerHTML=_iconeCont(mot);
+  o.appendChild(bt);
 }
 var _renderProdBase=renderProd;
 // ⚠️ 23.65 — LA GRILLE SE RECONSTRUIT, LE PANNEAU DES VARIANTES REVIENT.
