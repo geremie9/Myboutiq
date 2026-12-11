@@ -7,7 +7,7 @@
 //    « ?site », jamais une invitation.
 //  · /accueil explique le vendeur WhatsApp tel que le code le fait (prix
 //    plancher, dette du seul client qui écrit, capture ≠ paiement, le
-//    patron reprend la main) et dit où on en est : pilote en février 2027.
+//    patron reprend la main) et dit où on en est : pilote en janvier 2027 (25.07 : avancé de février).
 //  · Ses boutons ouvrent la bonne porte de la caisse (?entrer=…).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +25,7 @@ const ko = Math.round(zlib.gzipSync(ACC).length / 1024), koCaisse = Math.round(z
 t(ko <= 20 && koCaisse / ko > 20, `/accueil : ${ko} Ko compressés, contre ${koCaisse} Ko pour la caisse (×${Math.round(koCaisse / ko)})`);
 t(!/<script[^>]+src=/i.test(ACC), 'aucun script téléchargé : la page vit seule');
 const txt = ACC.replace(/<[^>]+>/g, ' ');
-t(/Pilote : février 2027/.test(txt) && /attend la validation de Meta/.test(txt), 'elle dit où en est le vendeur WhatsApp : pilote en février 2027, WhatsApp attend Meta');
+t(/Pilote : janvier 2027/.test(txt) && /attend la validation de Meta/.test(txt), 'elle dit où en est le vendeur WhatsApp : pilote en janvier 2027, WhatsApp attend Meta');
 t(/jamais sous ton prix d'achat/.test(txt) && /capture d'écran n'est jamais un paiement/.test(txt) && /il se tait/.test(txt),
   'les trois garanties dites sont celles du code (plancher, capture, le patron reprend la main)');
 // 24.92 — le patron : « trop de choses sur le site ; mon numéro WhatsApp en gros caractères ».

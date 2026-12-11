@@ -25,7 +25,7 @@ Tant que `AGENT_CLE_ANTHROPIC` n'est pas posé, la porte reçoit mais ne répond
 4. **App Review** des permissions (section 2), avec la vidéo (section 3).
 5. **Embedded Signup v4** configuré avec la coexistence (le commerçant garde son app WhatsApp Business). ⚠️ La v2 est retirée depuis le 15/10/2026.
 6. **Numéro de MyBoutiQ** (+237 689 335 389 ou un autre) branché avec le rôle `myboutiq` dans `agent_numeros` : c'est là que les patrons parlent à leur caisse.
-7. **Pilote** : 3 à 5 boutiques, en février, une à la fois (`agent_boutiques`, puis `agent_numeros` avec le `phone_number_id` reçu).
+7. **Pilote** : 3 à 5 boutiques, en janvier 2027 (avancé de février le 11/12), une à la fois (`agent_boutiques`, puis `agent_numeros` avec le `phone_number_id` reçu).
 
 ## 2. Les permissions à demander, et quoi écrire
 
