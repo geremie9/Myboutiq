@@ -35,7 +35,8 @@ const m = await p.evaluate(() => {
   const carte = id => { const c = document.getElementById('pc-' + id), e = c.querySelector('.pmedia img') || c.querySelector('.vtile>img') || c.querySelector('.pmedia svg'), cs = getComputedStyle(e), r = R(e);
     return { w: Math.round(r.width), h: Math.round(r.height), fond: cs.backgroundColor, rayon: parseFloat(cs.borderTopLeftRadius), ombre: cs.boxShadow !== 'none' }; };
   const etiq = id => Math.round(R(document.querySelector('#pc-' + id + ' .ppr-ov, #pc-' + id + ' .vt-px')).top - R(document.getElementById('pc-' + id)).top);   // depuis le haut de SA tuile
-  const chips = [...document.querySelectorAll('#s-caisse .tpil, #s-caisse #btn-libre')].filter(e => R(e).width > 0).map(e => ({ h: Math.round(R(e).height), r: parseFloat(getComputedStyle(e).borderTopLeftRadius) }));
+  // 25.11 — « Montant libre » est monté dans la ligne de recherche : il a la forme du champ et du micro (vérifié par t441).
+  const chips = [...document.querySelectorAll('#s-caisse .tpil')].filter(e => R(e).width > 0).map(e => ({ h: Math.round(R(e).height), r: parseFloat(getComputedStyle(e).borderTopLeftRadius) }));
   const nav = document.querySelector('.bnav').getBoundingClientRect(), plus = document.querySelector('.nadd i').getBoundingClientRect();
   return { c: [20, 23, 24, 25, 26, 27].map(id => Object.assign({ id }, carte(id))), e: [20, 23, 24, 25, 26, 27].map(etiq), chips, monte: Math.round(nav.top - plus.top) };
 });

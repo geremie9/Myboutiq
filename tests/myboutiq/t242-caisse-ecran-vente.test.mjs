@@ -34,10 +34,12 @@ await p.evaluate(() => navTo('rapports', document.querySelectorAll('#s-caisse .b
 t(await p.evaluate(() => /J'ai gagné/i.test(document.getElementById('s-rapports').innerText)), 'le bénéfice est dans Rapports, en tête');
 await p.evaluate(() => navTo('caisse', document.querySelector('#s-rapports .bnav .ni'))); await p.waitForTimeout(400);
 
-// Une seule ligne pour les catégories et « Montant libre ».
-const l = await p.evaluate(() => { const tb = document.getElementById('tabs-c').getBoundingClientRect(), ml = document.getElementById('btn-libre').getBoundingClientRect();
-  return { meme: Math.abs((tb.top + tb.height / 2) - (ml.top + ml.height / 2)) < 6, h: Math.round(ml.height), droite: Math.round(ml.right), lbl: getComputedStyle(document.getElementById('sec-lbl')).display === 'none' || document.getElementById('sec-lbl').getBoundingClientRect().height === 0 }; });
-t(l.meme && l.h >= 36 && l.droite <= 360, `« Montant libre » est sur la ligne des catégories (${l.h} px, bord droit à ${l.droite})`);
+// 25.11 — « Montant libre » est monté à côté du micro (capture du patron du
+// 12/12 : entre lui et « Vides », un rayon et demi). Toujours sans la ligne
+// « TOUS LES ARTICLES », et toujours un vrai bouton.
+const l = await p.evaluate(() => { const sb = document.getElementById('btn-mic').getBoundingClientRect(), ml = document.getElementById('btn-libre').getBoundingClientRect();
+  return { meme: Math.abs((sb.top + sb.height / 2) - (ml.top + ml.height / 2)) < 4, h: Math.round(ml.height), droite: Math.round(ml.right), lbl: getComputedStyle(document.getElementById('sec-lbl')).display === 'none' || document.getElementById('sec-lbl').getBoundingClientRect().height === 0 }; });
+t(l.meme && l.h >= 40 && l.droite <= 360, `« Montant libre » est sur la ligne de recherche, à côté du micro (${l.h} px, bord droit à ${l.droite})`);
 await p.locator('#btn-libre').tap(); await p.waitForTimeout(300);
 t(await p.evaluate(() => document.getElementById('ov-libre').classList.contains('show')), 'et il ouvre toujours sa feuille');
 await p.evaluate(() => closeSheet('ov-libre')); await p.waitForTimeout(250);
