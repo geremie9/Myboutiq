@@ -4586,18 +4586,12 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
 .hg,.ccl,.calc-lbl,.cond-tag{font-size:12px}
 .sl{font-size:11px}
 /* ⭐ 25.13 — la puce carton d'une SORTE, dessinée comme celle d'un article
-   seul (voir `_creerTuileVar`) : en vente, le 📦 à côté du prix ; en
-   « Modifier », la pastille sur la photo avec son prix ou « ? ». */
-.gv-q{display:none}
+   seul (voir `_creerTuileVar`) : en vente, le 📦 à côté du prix. */
 .vtile .vt-px .pgv{position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:top;height:17px;margin-left:5px;padding:0 5px;border:none;border-radius:6px;background:#FDE7C7;color:#92400E;line-height:1;cursor:pointer}
 .vtile .vt-px .pgv::before{content:"";position:absolute;inset:-9px -7px}
 .vtile .vt-px .pgv svg{width:14px;height:14px;pointer-events:none}
-/* En « Modifier », la puce garde sa place SOUS le prix (24.17 : sur la photo,
-   elle cachait le haut des bouteilles) ; elle dit la même chose que dehors :
-   son prix, ou « ? » tant qu'il n'est pas posé — plus « = 15 L ». */
-.vgrid:not(.v-liste) .vtile.vt-pastille .vt-gros.vt-barre.vide .gv-n{display:none}
-.vgrid:not(.v-liste) .vtile.vt-pastille .vt-gros.vt-barre.vide .gv-q{display:inline;font-weight:900;font-size:12px}
-.vgrid:not(.v-liste) .vtile.vt-pastille .vt-gros.vt-barre.vide i{display:none}
+.vinline .vgrid .vtile .vt-px .vt-gros.vt-pgv,.pfam .pfam-g.vgrid .vtile .vt-px .vt-gros.vt-pgv{position:relative!important;top:auto!important;right:auto!important;display:inline-flex!important;width:auto!important;min-height:0!important;height:17px!important;margin:0 0 0 5px!important;padding:0 5px!important;border-radius:6px!important;background:#FDE7C7!important;color:#92400E!important;box-shadow:none!important;vertical-align:top}
+.vtile .vt-gros.vt-cache{display:none!important}
 /* Plus grandes, mais pas plus hautes : la feuille « Ajouter au stock » d'un
    article au carton tient pile dans 360 × 740 (t252), elle débordait de 6 px. */
 .pl,.fl{line-height:1.1;margin-bottom:3px}
@@ -21269,23 +21263,24 @@ function _creerTuileVar(p,v){
     // barre SOUS le prix, Locale et Coco « 📦 = 15 L », « = 20 L » — alors que
     // dehors, en vente (« Bloqué »), un carton qui a son prix est le petit 📦
     // À CÔTÉ du prix (une touche, un carton), et un carton sans prix ne se
-    // montre pas. Même règle dedans. En « Modifier », la puce reste sous le
-    // prix (24.17), avec son prix ou « ? » — ce que dit celle de dehors.
+    // montre pas. Même règle dedans. En « Modifier », rien ne change : la
+    // puce reste sous le prix (24.17) et dit ce que dit la barre de dehors
+    // en façon « gros » (« = 24 / carton · prix ? », t238).
     try{
       var _gb=d.querySelector('.vt-gros.vt-barre'),_vx=!!(venteVerrouillee&&venteVerrouillee());
       if(_gb&&_vx){
         if(_gb.hasAttribute('data-grosv')&&!d.querySelector('[data-etage],[data-grosn]')){
+          // Le MÊME élément (ses gestes et son `data-grosv` restent) : il
+          // passe à côté du prix et prend l'allure du 📦 de dehors.
           var _pxEl=d.querySelector('.vt-px');
           if(_pxEl){
-            var _bt=document.createElement('span');_bt.className='pgv vt-pgv';_bt.setAttribute('role','button');
-            _bt.setAttribute('data-grosv',_gb.getAttribute('data-grosv'));_bt.setAttribute('data-grosvn',_gb.getAttribute('data-grosvn')||'');
-            _bt.setAttribute('aria-label',(lang==='fr'?'Vendre 1 ':'Sell 1 ')+(_gb.getAttribute('title')||''));
-            _bt.innerHTML=_iconeCont(_motContenant(p,v));
-            _pxEl.appendChild(_bt);
+            _gb.className='vt-gros pgv vt-pgv';_gb.setAttribute('role','button');
+            _gb.setAttribute('aria-label',(lang==='fr'?'Vendre 1 ':'Sell 1 ')+(_gb.getAttribute('title')||''));
+            _gb.innerHTML=_iconeCont(_motContenant(p,v));
+            _pxEl.appendChild(_gb);
           }
-          _gb.remove();
-        }else if(_gb.classList.contains('vide'))_gb.remove();
-      }else if(_gb)d.classList.add('vt-pastille');
+        }else if(_gb.classList.contains('vide'))_gb.classList.add('vt-cache');
+      }
     }catch(e){}
     _replierPhotoVar(d,_mediaVar(p,v));
     _brancherVar(d,p,v);
@@ -21738,7 +21733,7 @@ function _barreGrosV(p,mot,px,n){
   // la taille s'écrit avec le prix, sur la seconde ligne. Même règle ici.
   return px>0
     ?('<b>'+_montantCarte(px)+'</b><i>'+_iconeCont(mot)+' '+taille+'</i>')
-    :('<b>'+_iconeCont(mot)+'<span class="gv-n"> = '+escH(_avecUnite(p,n))+'</span><span class="gv-q">?</span></b><i>'+escH(mot)+' · '+(fr?'prix ?':'price?')+'</i>');   /* 24.11 : ce qu'il y a dedans · 25.13 : « ? » en pastille, comme dehors */
+    :('<b>'+_iconeCont(mot)+' = '+escH(_avecUnite(p,n))+'</b><i>'+escH(mot)+' · '+(fr?'prix ?':'price?')+'</i>');   /* 24.11 : ce qu'il y a dedans */
 }
 function _chipGrosVariante(p,v,cercle){
   if(!p||!v||_estGrosDeVariante(v))return '';
@@ -25891,6 +25886,18 @@ function _offreCartonBarre(){
 function cartonOffre(){
   var c=_offreCartonBarre();if(!c)return;
   eclairStop();
+  // ⚠️ 25.13 — LE SAC SANS PRIX, DEMANDÉ ICI AUSSI. Sa vente du 24/11 :
+  // « = 50 kg » touché a vendu un sac de riz au prix du kilo (40 000 F) ;
+  // la 24.17 avait mis la question sur la puce de la famille. En vente, la
+  // famille montre maintenant son carton comme dehors (rien sans prix) : le
+  // sac passe par cette barre, qui ne demandait rien — ni pour une famille,
+  // ni pour un article seul. La même question, pour tous.
+  try{
+    if(seVendAuDetail(c.p)&&!(c.g.px>0)){
+      var _fr=(lang!=='en'),_px=Number((c.v&&c.v.px)||c.p.px)||0,_tot=Math.round(_px*c.g.n),_u=uniteArt(c.p);
+      if(!confirm(_fr?('Vendre 1 '+c.g.mot+' de '+fmtQ(c.g.n)+' '+_u+' ('+fmt(_tot)+') ?'):('Sell 1 '+c.g.mot+' of '+fmtQ(c.g.n)+' '+_u+' ('+fmt(_tot)+')?')))return;
+    }
+  }catch(e){}
   if(!seVendAuDetail(c.p)){
     // La pièce posée devient le carton (s'il en reste une hors des cartons déjà là).
     var lots=0;try{((_grosPanier[c.key]||{}).lots||[]).forEach(function(l){lots+=Number(l.n)||0;});}catch(e){}

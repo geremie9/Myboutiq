@@ -37,7 +37,12 @@ const sorte = (p, nm) => p.evaluate(nm => {
   const x = Array.from(document.querySelectorAll('#vinline-lst .vtile')).find(e => (e.querySelector('.vt-nm') || {}).textContent === nm);
   if (!x) return null;
   const g = x.querySelector('.vt-gros');
-  return { prix: x.querySelector('.vt-px').textContent, unite: !!x.querySelector('.g-unite'), gros: g ? g.innerText.replace(/\s+/g, ' ') : '' };
+  // 25.13 — en vente (« Bloqué »), le carton d'une sorte est le 📦 à côté
+  // du prix, comme celui d'un article seul : son prix se lit dans la barre
+  // du bas après une touche, plus sur la tuile (t443).
+  const pgv = !!x.querySelector('.vt-px .vt-pgv');
+  return { prix: x.querySelector('.vt-px').textContent, unite: !!x.querySelector('.g-unite'), pgv,
+    gros: g && getComputedStyle(g).display !== 'none' ? g.innerText.replace(/\s+/g, ' ') : '' };
 }, nm);
 const toucher = (p, nm, sel) => p.evaluate(([nm, sel]) => {
   const x = Array.from(document.querySelectorAll('#vinline-lst .vtile')).find(e => (e.querySelector('.vt-nm') || {}).textContent === nm);
@@ -60,13 +65,15 @@ const ligne = (p, k) => p.evaluate(k => {
     `en gros, la famille : la bouteille en haut, son carton le moins cher en bas (« ${f.prix} » · « ${f.barre.replace(/\s+/g, ' ')} »)`);
   await p.locator('#pc-30 .pbas .pbarre').click(); await p.waitForTimeout(500);
   t(await p.evaluate(() => document.querySelectorAll('#vinline-lst .vtile').length === 3), 'la barre ouvre les sortes, comme la tuile');
-  await p.evaluate(() => { DB.cfg.venteDeverrouillee = false; });   /* 24.13 — en vente (« Bloqué ») : en « Modifier », la puce d'un carton qui a son prix ouvre la feuille qui le corrige (t330) */
+  await p.evaluate(() => { DB.cfg.venteDeverrouillee = false; try { renderVarLst(varArtCours); } catch (e) {} });   /* 24.13 — en vente (« Bloqué ») : en « Modifier », la puce d'un carton qui a son prix ouvre la feuille qui le corrige (t330). 25.13 — le panneau se redessine en vente, comme il l'est à la première touche */
 
   // ── 2) DEDANS (carrés) : LE CORPS = UNE BOUTEILLE, LA PUCE = UN CARTON ──
   const l1 = await sorte(p, '1 L'), l5 = await sorte(p, '5 L');
-  t(!!l1 && /900/.test(l1.prix) && !/10\s?000/.test(l1.prix) && /10\s?000/.test(l1.gros) && !l1.unite,
-    `« 1 L » : la bouteille en haut, le carton sur sa puce, comme au détail (« ${l1 && l1.prix} · ${l1 && l1.gros} »)`);
-  t(!!l5 && /4\s?000/.test(l5.prix) && /carton/.test(l5.gros), `« 5 L », carton sans prix : sa puce le dit (« ${l5 && l5.prix} · ${l5 && l5.gros} »)`);
+  t(!!l1 && /900/.test(l1.prix) && !/10\s?000/.test(l1.prix) && l1.pgv && !l1.unite,
+    `« 1 L » : la bouteille en haut, le 📦 de son carton à côté, comme dehors (« ${l1 && l1.prix} · ${l1 && l1.pgv} »)`);
+  // 25.13 — un carton sans prix ne se montre pas sur la tuile, dedans comme
+  // dehors ; la barre du bas le propose après une touche (plus bas).
+  t(!!l5 && /4\s?000/.test(l5.prix) && !l5.pgv && !l5.gros, `« 5 L », carton sans prix : rien sur la tuile, comme dehors (« ${l5 && l5.prix} · ${l5 && l5.gros} »)`);
   await toucher(p, '1 L'); await p.waitForTimeout(250);
   let c = await ligne(p, '30-1');
   t(c.q === 1 && c.lots === 0 && c.total === 900, `toucher « 1 L » met UNE bouteille : ${c.q}, ${c.total} F`);
@@ -126,7 +133,7 @@ const ligne = (p, k) => p.evaluate(k => {
   t(/dès 900/.test(f), `au détail, la famille garde « ${f} »`);
   await p.locator('#pc-30').click(); await p.waitForTimeout(500);
   const l1 = await sorte(p, '1 L');
-  t(!!l1 && /900/.test(l1.prix) && /10\s?000/.test(l1.gros), `« 1 L » : la pièce en grand, le carton sur sa puce (« ${l1 && l1.prix} · ${l1 && l1.gros} »)`);
+  t(!!l1 && /900/.test(l1.prix) && l1.pgv, `« 1 L » : la pièce en grand, le 📦 de son carton à côté, comme dehors (« ${l1 && l1.prix} · ${l1 && l1.pgv} »)`);
   await toucher(p, '1 L'); await p.waitForTimeout(250);
   const c = await ligne(p, '30-1');
   t(c.q === 1 && c.total === 900, `la touche vend une bouteille, comme toujours au détail (${c.q}, ${c.total} F)`);
@@ -188,7 +195,7 @@ const ligne = (p, k) => p.evaluate(k => {
   t(await p.evaluate(() => !document.getElementById('pc-40').classList.contains('incomplete')), 'en gros, la famille aux seuls prix de sac n\'est pas « à compléter »');
   await p.locator('#pc-40').click(); await p.waitForTimeout(500);
   const r = await sorte(p, 'Parfumé');
-  t(!!r && /prix \?|—/i.test(r.prix) && /15\s?000/.test(r.gros), `en haut le kilo dit qu'il n'a pas de prix, en bas le sac a le sien (« ${r && r.prix} · ${r && r.gros} »)`);
+  t(!!r && /prix \?|—/i.test(r.prix) && r.pgv, `le kilo dit qu'il n'a pas de prix, le 📦 du sac (qui a le sien) à côté, comme dehors (« ${r && r.prix} · ${r && r.pgv} »)`);
   await p.evaluate(() => { window.__toasts = []; });
   await toucher(p, 'Parfumé'); await p.waitForTimeout(250);
   let c = await ligne(p, '40-1');

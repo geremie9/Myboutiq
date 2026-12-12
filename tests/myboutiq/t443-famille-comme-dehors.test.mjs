@@ -82,7 +82,8 @@ async function fermerFamille(p) { await p.evaluate(() => { try { fermerVarInline
   // 3. Le carton d'une sorte, comme celui d'un article seul.
   await toucher(p, 12);
   const hu = await p.evaluate(() => [...document.querySelectorAll('.vinline .vtile')].map(e => ({
-    nm: e.querySelector('.vt-nm').textContent, pgv: !!e.querySelector('.vt-px .pgv'), barre: !!e.querySelector('.vt-gros') })));
+    nm: e.querySelector('.vt-nm').textContent, pgv: !!e.querySelector('.vt-px .pgv'),
+    barre: [...e.querySelectorAll('.vt-gros:not(.vt-pgv)')].some(g => getComputedStyle(g).display !== 'none') })));
   const mayor = hu.find(x => x.nm === 'Mayor'), locale = hu.find(x => x.nm === 'Locale');
   t(mayor && mayor.pgv && !mayor.barre, `Mayor : le 📦 à côté du prix, comme le Diamaor dehors (${JSON.stringify(mayor)})`);
   t(locale && !locale.pgv && !locale.barre, `Locale, sans prix de bidon : rien, comme dehors (était « 📦 = 15 L ») (${JSON.stringify(locale)})`);
@@ -144,14 +145,15 @@ async function fermerFamille(p) { await p.evaluate(() => { try { fermerVarInline
   await ctx.close();
 }
 
-// ── En « Modifier » : la puce dit la même chose que dehors ──
+// ── En « Modifier » : la puce reste sous le prix (24.17) et dit ce que dit
+// la barre de dehors (t238) ; le micro rentre à sa place, panier vide ──
 {
   const { ctx, p, errs } = await ouvrirCaisse(b, port, boutique(false), { tactile: true });
   await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(1200);
   await toucher(p, 12);
   const pu = await p.evaluate(() => [...document.querySelectorAll('.vinline .vtile')].map(e => { const g = e.querySelector('.vt-gros'); return { nm: e.querySelector('.vt-nm').textContent, puce: g ? g.innerText.replace(/\s+/g, ' ').trim() : '' }; }));
   const lo = pu.find(x => x.nm === 'Locale'), ma = pu.find(x => x.nm === 'Mayor');
-  t(lo && lo.puce === '?', `Locale en « Modifier » : « ? », comme dehors (était « = 15 L ») — « ${lo && lo.puce} »`);
+  t(lo && /15/.test(lo.puce) && /prix \?/.test(lo.puce), `Locale en « Modifier » : sa puce dit le bidon et qu'il n'a pas de prix, pour qu'il le pose — « ${lo && lo.puce} »`);
   t(ma && /20\s?300/.test(ma.puce), `Mayor : son prix de carton (« ${ma && ma.puce} »)`);
   await fermerFamille(p);
   const mv = await p.evaluate(() => document.getElementById('mic-pouce').classList.contains('dans-panier'));

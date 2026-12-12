@@ -29,11 +29,14 @@ const ouvrir = async id => { await p.evaluate(id => { viderPanier(); varQtys = {
 for (const id of [5, 2]) {
   await ouvrir(id);
   const m = await p.evaluate(() => [...document.querySelectorAll('#vinline-lst .vtile')].map(t => {
-    const g = t.querySelector('.vt-gros'), im = t.firstElementChild, ir = im.getBoundingClientRect(), gr = g ? g.getBoundingClientRect() : null;
+    // 25.13 — en vente, le carton d'une sorte est le 📦 à côté de son prix
+    // (comme dehors) ; un sac sans prix ne se montre pas (t443).
+    const g = [...t.querySelectorAll('.vt-gros')].find(x => getComputedStyle(x).display !== 'none'), im = t.firstElementChild, ir = im.getBoundingClientRect(), gr = g ? g.getBoundingClientRect() : null;
     let sur = 0; for (let x = ir.left + 2; x < ir.right - 2; x += 3) for (let y = ir.top + 2; y < ir.bottom - 2; y += 3) { const e = document.elementFromPoint(x, y); if (e && e.closest('.vt-gros')) sur++; }
-    return { sur, sous: gr ? gr.top >= ir.bottom - 1 : null, txt: g ? g.textContent.replace(/\s+/g, ' ').trim() : '' };
+    return { sur, sous: gr ? gr.top >= ir.bottom - 1 : true, pgv: !!(g && g.closest('.vt-px')), vu: !!g };
   }));
-  t(m.length === 2 && m.every(x => x.sur === 0 && x.sous), `${id === 5 ? 'Huile' : 'Riz'} : les puces (${m.map(x => x.txt).join(' · ')}) sont sous le prix, aucune sur la photo`);
+  t(m.length === 2 && m.every(x => x.sur === 0 && x.sous) && (id === 5 ? m.every(x => x.pgv) : m.every(x => !x.vu)),
+    `${id === 5 ? 'Huile : le 📦 de chaque bidon à côté du prix' : 'Riz : sac sans prix, rien sur la tuile'} — aucune puce sur la photo (${JSON.stringify(m)})`);
 }
 
 // ── 2) LE CARTON QUI A SON PRIX : TOUJOURS UNE TOUCHE ───────────────────
@@ -43,15 +46,20 @@ await p.tap('#vinline-lst .vtile >> nth=0 >> .vt-gros'); await p.waitForTimeout(
 t(await lue() === null && await p.evaluate(() => (panier['5-1'] || varQtys[1] || 0) === 15), 'le bidon de Diamaor (21 000 F) se vend d\'une touche, sans question : 15 bouteilles');
 
 // ── 3) LE SAC DE RIZ SANS PRIX : DEMANDÉ D'ABORD ────────────────────────
+// 25.13 — comme pour un article seul : on touche le riz (1 kg), la barre du
+// bas propose le sac ; la question de la 24.17 est maintenant sur ce chemin.
 await ouvrir(2);
+await p.tap('#vinline-lst .vtile >> nth=0'); await p.waitForTimeout(400);
+const sac = p.locator('#fbil .qct-o');
+t(await sac.count() === 1 && /sac/.test(await sac.innerText()), `après le kilo, la barre propose le sac (« ${(await sac.count()) ? (await sac.innerText()).replace(/\s+/g, ' ') : ''} »)`);
 await question(false);
-await p.tap('#vinline-lst .vtile >> nth=0 >> .vt-gros'); await p.waitForTimeout(250);
+if (await sac.count()) { await sac.tap(); await p.waitForTimeout(300); }
 const q1 = await lue();
-t(/Vendre 1 sac de 50 kg/.test(q1 || '') && /40\s?000/.test((q1 || '').replace(/[  ]/g, ' ')), `une touche sur « = 50 kg » demande : « ${q1} »`);
-t(await p.evaluate(() => !(panier['2-1'] > 0) && !(varQtys[1] > 0)), '« Annuler » : rien n\'est vendu (avant : 50 kg, 40 000 F, d\'une touche)');
+t(/Vendre 1 sac de 50 kg/.test(q1 || '') && /40\s?000/.test((q1 || '').replace(/[\u00a0\u202f]/g, ' ')), `une touche sur « sac » demande : « ${q1} »`);
+t(await p.evaluate(() => (panier['2-1'] || 0) === 1), '« Annuler » : seul le kilo reste (avant : 50 kg, 40 000 F, d\'une touche)');
 await question(true);
-await p.tap('#vinline-lst .vtile >> nth=0 >> .vt-gros'); await p.waitForTimeout(250);
-t(await p.evaluate(() => (panier['2-1'] || varQtys[1] || 0) === 50), '« OK » : le sac de 50 kg part, comme il l\'a demandé');
+if (await p.locator('#fbil .qct-o').count()) { await p.locator('#fbil .qct-o').tap(); await p.waitForTimeout(300); }
+t(await p.evaluate(() => (panier['2-1'] || 0) === 51), `« OK » : le sac de 50 kg part, avec le kilo déjà posé (${await p.evaluate(() => panier['2-1'])} kg)`);
 
 t(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 await ctx.close(); await b.close(); s.close();

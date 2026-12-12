@@ -26,7 +26,7 @@ await p.evaluate(() => {
   window.__dit = []; parler = window.__parlerVrai; window.speechSynthesis.speak = u => window.__dit.push(u.text); window.speechSynthesis.cancel = () => {};
 });
 const etat = () => p.evaluate(() => { const m = document.getElementById('mic-pouce'), r = m.getBoundingClientRect();
-  return { vu: getComputedStyle(m).display !== 'none' && r.width >= 56, rouge: m.classList.contains('ecoute'), bas: innerHeight - r.bottom, droite: innerWidth - r.right, texte: m.innerText.trim(), panier: JSON.parse(JSON.stringify(panier)) }; });
+  return { vu: getComputedStyle(m).display !== 'none' && r.width >= 56, rouge: m.classList.contains('ecoute'), bas: innerHeight - r.bottom, droite: innerWidth - r.right, texte: m.textContent.trim(), panier: JSON.parse(JSON.stringify(panier)) }; });
 
 // ── 1. Il est là, sous le pouce ── (25.08 : 58 px au lieu de 66, pour moins couvrir les articles)
 let e = await etat();
@@ -50,11 +50,14 @@ await p.mouse.click(60, 300); await p.waitForTimeout(600);
 t(/Bonjour|Bonsoir/.test(await p.evaluate(() => window.__dit.join(' | '))), 'il attend le geste suivant');
 t(!e.rouge && e.texte === 'Parle', 'la commande arrivée : le bouton redevient calme');
 
-// ── 3. Panier rempli : il monte au-dessus de la barre « Encaisser » ──
-const chev = await p.evaluate(() => { const m = document.getElementById('mic-pouce').getBoundingClientRect(), f = document.querySelector('#fcart .cpill').getBoundingClientRect(); return { micBas: m.bottom, barreHaut: f.top }; });
+// ── 3. Panier rempli : il se range DANS la barre, sans cacher « Encaisser » ──
+// 25.13 — posé au-dessus de la barre, il couvrait le prix d'une tuile (capture
+// du patron, le « 20 F » du Cube Maggi) : il se range maintenant entre le
+// total et « Encaisser » (t443).
 await p.waitForTimeout(400);
-const chev2 = await p.evaluate(() => { const m = document.getElementById('mic-pouce').getBoundingClientRect(), f = document.querySelector('#fcart .cpill').getBoundingClientRect(); return { micBas: m.bottom, barreHaut: f.top }; });
-t(chev2.micBas <= chev2.barreHaut + 1, `il ne cache pas « Encaisser » (bas du micro ${Math.round(chev2.micBas)} ≤ haut de la barre ${Math.round(chev2.barreHaut)})`);
+const chev2 = await p.evaluate(() => { const m = document.getElementById('mic-pouce').getBoundingClientRect(), enc = document.getElementById('btn-enc').getBoundingClientRect(), tot = document.getElementById('ctot').getBoundingClientRect();
+  return { micDroite: m.right, encGauche: enc.left, micGauche: m.left, totDroite: tot.right }; });
+t(chev2.micDroite <= chev2.encGauche && chev2.micGauche >= chev2.totDroite, `il ne cache ni « Encaisser » ni le total (micro ${Math.round(chev2.micGauche)}–${Math.round(chev2.micDroite)}, total jusqu'à ${Math.round(chev2.totDroite)}, « Encaisser » dès ${Math.round(chev2.encGauche)})`);
 
 // ── 4. Une tape pendant l'écoute l'arrête ──
 await p.evaluate(() => { viderPanier(); window.__sr.repond = false; window.__sr.arrets = 0; });

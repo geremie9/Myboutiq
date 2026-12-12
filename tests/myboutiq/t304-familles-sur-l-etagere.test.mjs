@@ -43,7 +43,10 @@ t(/2/.test(bd.txt) && /✕/.test(bd.txt) && bd.q === 1, `la pastille « ${bd.txt
 // ── 3. Le casier d'une sorte : la barre de sa tuile ──
 // 24.13 — en vente (« Bloqué ») : en « Modifier », la puce ouvre la feuille qui la corrige (t330).
 const cs = await p.evaluate(() => { DB.cfg.venteDeverrouillee = false; viderPanier(); const ch = document.querySelector('#pv-50-501 [data-grosv]'); const txt = ch ? ch.innerText.replace(/\s+/g, ' ') : ''; if (ch) ch.click(); return { txt, q: panier['50-501'] || 0, total: calcTotal() }; });
-t(cs.q === 12 && cs.total === 7800 && /7\s?800/.test(cs.txt), `le casier d'Ananas se vend depuis sa tuile : 12 pour 7 800 F (« ${cs.txt} »)`);
+// 25.13 — en vente, le casier d'une sorte est le 📦 à côté de son prix,
+// comme celui d'un article seul (t443) : il ne porte plus le montant, la
+// barre du bas le dit. Ce qui compte : une touche, un casier, au bon prix.
+t(cs.q === 12 && cs.total === 7800, `le casier d'Ananas se vend depuis le 📦 de sa tuile : ${cs.q} pour ${cs.total} F`);
 
 // ── 4. Une grande famille : 5 sortes et « +3 », qui déplie sur place ──
 const gf = await p.evaluate(() => { const f = document.getElementById('pc-60'); return { n: f.querySelectorAll('.vtile').length, plus: (f.querySelector('.pfam-plus') || {}).textContent || '' }; });
