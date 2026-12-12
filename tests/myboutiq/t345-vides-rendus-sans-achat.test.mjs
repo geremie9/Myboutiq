@@ -12,7 +12,9 @@ const d = nouvelleBoutique();               // article 1 : Bière 65 cl, consign
 const { p, errs } = await ouvrirCaisse(b, port, d);
 
 // 24.96 — « Vides » vit dans la ligne des rayons : effacé = invisible (sa place reste, rien ne glisse).
-const vu = () => p.evaluate(() => { const c = getComputedStyle(document.getElementById('vides-chip')); return c.display !== 'none' && c.visibility !== 'hidden'; });
+// « Vu » = qu'on peut le toucher. 25.13 : panier plein, il reste à sa place,
+// pâli et intouchable (invisible, il laissait un trou à gauche des rayons).
+const vu = () => p.evaluate(() => { const c = getComputedStyle(document.getElementById('vides-chip')); return c.display !== 'none' && c.visibility !== 'hidden' && c.pointerEvents !== 'none' && Number(c.opacity) >= 0.6; });
 t(await vu(), `boutique avec consignes : le bouton « Vides » est sur la caisse`);
 
 await vendre(p, { lignes: [[1, 12]], consigne: { prises: 12 } });     // 12 bières, 12 bouteilles emportées
@@ -38,7 +40,7 @@ t(clo.v === true, `la clôture garde l'opération et la marque clôturée`);
 // Panier plein : le bouton s'efface (la feuille de paiement a déjà la consigne)
 await p.evaluate(() => { try { document.querySelectorAll('.ov').forEach(x => x.classList.remove('show')); } catch (e) {} addPanier(DB.articles.find(x => x.id === 3)); });
 await p.waitForTimeout(200);
-t(!(await vu()), `un article au panier : le bouton « Vides » s'efface`);
+t(!(await vu()), `un article au panier : le bouton « Vides » se pâlit et ne se touche plus`);
 await p.evaluate(() => viderPanier());
 
 // Boutique sans consigne : pas de bouton
