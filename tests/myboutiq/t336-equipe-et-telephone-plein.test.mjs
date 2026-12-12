@@ -48,7 +48,7 @@ await p.evaluate(() => {
 });
 const v1 = await vendre(p, { lignes: [[2, 2]] });
 // ⚠️ La vente s'écrit à l'image suivante (24.04, `_apresImage`) : au plus tard
-// 250 ms après. Vu au banc complet (25.05, machine chargée) : la lecture
+// 250 ms après. Vu au banc complet (25.08, machine chargée) : la lecture
 // partait avant l'écriture, toasts vides. On attend que la file soit vidée.
 await p.waitForFunction(() => !_fileImage.length, null, { timeout: 5000 }).catch(() => {});
 const r2 = await p.evaluate(() => ({ toast: window.__toasts.join(' / '), sec: localStorage.getItem('myboutiq_secours') || '' }));

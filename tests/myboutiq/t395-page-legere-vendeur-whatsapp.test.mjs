@@ -7,7 +7,7 @@
 //    « ?site », jamais une invitation.
 //  · /accueil explique le vendeur WhatsApp tel que le code le fait (prix
 //    plancher, dette du seul client qui écrit, capture ≠ paiement, le
-//    patron reprend la main) et dit où on en est : pilote en janvier 2027 (25.07 : avancé de février).
+//    patron reprend la main) et dit où on en est : pilote en janvier 2027 (25.08 : avancé de février).
 //  · Ses boutons ouvrent la bonne porte de la caisse (?entrer=…).
 import fs from 'node:fs';
 import path from 'node:path';

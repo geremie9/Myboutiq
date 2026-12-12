@@ -1,4 +1,4 @@
-// t435 — 25.05 : « LE COMMERÇANT DOIT CONNAÎTRE À L'ARRIVÉE QU'ON PEUT VENDRE
+// t438 — 25.08 : « LE COMMERÇANT DOIT CONNAÎTRE À L'ARRIVÉE QU'ON PEUT VENDRE
 // EN GROS ET EN DÉTAIL PAR DÉFAUT » (le patron, 11/12, avec deux captures).
 // Mesuré avant : la boutique remplie par l'étagère (« Tout mettre dans ma
 // caisse », le chemin des boutiques neuves) ne voyait JAMAIS la question gros
@@ -9,7 +9,7 @@
 // la barre du panier, et « 500 F » sur le riz sans dire que c'est le kilo.
 import { chromium, serveur, compteur } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
-const { t, fin } = compteur('t435');
+const { t, fin } = compteur('t438');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 const neuve = () => { const d = nouvelleBoutique(); d.articles = []; d.ventes = []; return d; };

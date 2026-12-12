@@ -141,6 +141,9 @@ export function reglages(db) {
     // boutique ni cfg.parrainCode (qui en contient les 5 premiers chiffres) :
     // le reçu part chez tous les clients, et le code boutique ouvre la porte.
     invite: (() => { const x = String((db && db.cfg && db.cfg.invite) || a.invite || ''); return /^[A-Z0-9]{5,10}$/.test(x) && !/^PR/.test(x) ? x : null; })(),   // l'app range le code dans cfg.invite (24.84)
+    // 25.05 — le plafond de crédit que le vendeur peut accorder SEUL à un bon
+    // payeur (dette comprise). 0 = jamais seul : il demande au patron.
+    creditMax: (() => { const n = Math.round(Number(a.creditMax)); return Number.isFinite(n) && n > 0 && n <= 10000000 ? n : 0; })(),
   };
 }
 // Le plus bas que la boutique accepte, en francs entiers. Jamais sous le prix
@@ -158,6 +161,31 @@ export function limiteDe(o, cfg, ap, cle) {
   const apx = ap && ap.px && entier(ap.px[cle]) > 0 ? entier(ap.px[cle]) : 0;
   const mur = Math.max(entier(o.pa) > 0 ? entier(o.pa) : 0, entier(o.pxMin) > 0 ? entier(o.pxMin) : 0);
   return { plancher: apx ? Math.min(entier(o.px) || 0, Math.max(apx, mur)) : prixPlancher({ px: o.px, pa: o.pa, pxMin: o.pxMin }, cfg), mur };
+}
+// ⭐ 25.05 — LA CONFIANCE D'UN CLIENT, LUE DANS LA CAISSE (client.credit =
+// sa dette, client.date = son échéance, client.hist = ses crédits et ses
+// remboursements). Rien d'inventé : sans fiche, « inconnu ».
+//  · risque : il doit encore, et son échéance est dépassée ;
+//  · bon    : au moins 2 crédits pris, et remboursés (rien en retard) ;
+//  · moyen  : le reste (nouveau à crédit, ou histoire trop courte).
+export function confianceCredit(cl, maintenant = Date.now()) {
+  if (!cl) return { niveau: 'inconnu', dette: 0 };
+  const dette = Math.max(0, Math.round(Number(cl.credit) || 0));
+  const auj = new Date(maintenant).toISOString().slice(0, 10);
+  if (dette > 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(cl.date || '')) && String(cl.date) < auj) return { niveau: 'risque', dette, echeance: String(cl.date) };
+  const h = Array.isArray(cl.hist) ? cl.hist : [];
+  const credits = h.filter(x => x && x.type === 'credit' && Number(x.amt) > 0);
+  const pris = credits.reduce((k, x) => k + Number(x.amt), 0);
+  const paye = h.filter(x => x && x.type === 'payment' && !x.annul && Number(x.amt) > 0).reduce((k, x) => k + Number(x.amt), 0);
+  if (credits.length >= 2 && paye > 0 && paye + 1 >= pris - dette) return { niveau: 'bon', dette, credits: credits.length };
+  return { niveau: 'moyen', dette, credits: credits.length };
+}
+// L'échéance demandée, bornée : demain au plus tôt, 30 jours au plus tard ;
+// sans date lisible, dans 7 jours (comme la caisse).
+export function echeanceSure(x, maintenant = Date.now()) {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')) ? Date.parse(String(x) + 'T12:00:00Z') : NaN;
+  const t = Number.isFinite(d) ? Math.min(Math.max(d, maintenant + 864e5), maintenant + 30 * 864e5) : maintenant + 7 * 864e5;
+  return new Date(t).toISOString().slice(0, 10);
 }
 // Le carton (ou le sac, le casier) : umSac unités au prix pxGros — comme la
 // caisse le vend (_grosDe, index.html). Rien si le patron n'a pas mis de prix.
@@ -280,6 +308,7 @@ export const CONSIGNE = [
   'Si le client dit « comme la dernière fois », « la même chose », ou revient sans préciser, appelle derniere_commande. Quand il dit une préférence durable (sa taille, sa couleur, sa marque, son quartier), garde-la avec noter_preference, sans le lui annoncer.',
   'Si l\'outil lien_paiement existe et que le client veut payer maintenant par mobile money une commande créée, appelle-le : le lien part tout seul après ta réponse. Sans cet outil, donne les moyens de paiement des infos de la boutique.',
   'Une commande créée n\'est PAS payée : dis au client que le commerçant confirme et donne le moyen de paiement (voir les infos de la boutique). Ne promets jamais une livraison, un délai ou un cadeau que les infos de la boutique ne donnent pas.',
+  'Si le client veut payer plus tard (« à crédit », « je paie vendredi », « mets sur mon compte »), appelle demander_credit avec le total et la date qu\'il promet ; ne décide jamais toi-même d\'un crédit, et suis la réponse de l\'outil.',
 ].join('\n');
 function blocBoutique(v) {
   return 'Boutique : ' + v.nom + '\n'
@@ -339,13 +368,17 @@ export const OUTILS = [
   { name: 'lien_paiement', strict: true,
     description: 'Envoie au client un lien pour payer par Orange Money ou MTN MoMo la dernière commande créée dans cette conversation.',
     input_schema: objet({}) },
+  // 25.05 — le crédit intelligent : la décision vient de la caisse, pas du modèle.
+  { name: 'demander_credit', strict: true,
+    description: 'Le client veut payer plus tard (à crédit). Rend « accepté » avec la date, « refusé » avec la raison, ou « en attente du patron ». Ne promets jamais un crédit sans cet outil.',
+    input_schema: objet({ montant: { type: 'integer', description: 'Le total de la commande qu\'il veut prendre à crédit.' }, echeance: NUL({ type: 'string', description: 'La date à laquelle il promet de payer, au format AAAA-MM-JJ, s\'il la dit.' }) }) },
 ];
 
 // Les outils de LA boutique, selon ses missions. L'ordre reste celui
 // d'OUTILS (il est dans le préfixe du cache de cette boutique).
 export function outilsPour(cfg, options = {}) {
   const sansCommandes = !cfg.missions.includes('commandes');
-  return OUTILS.filter(o => !(sansCommandes && (o.name === 'negocier' || o.name === 'creer_commande' || o.name === 'lien_paiement'))
+  return OUTILS.filter(o => !(sansCommandes && (o.name === 'negocier' || o.name === 'creer_commande' || o.name === 'lien_paiement' || o.name === 'demander_credit'))
     && !(o.name === 'lien_paiement' && !options.paiementLien));
 }
 // Les images du client : bornées, vérifiées, en blocs pour l'API.
@@ -569,8 +602,14 @@ export function executer(nom, entree, ctx) {
     }
     if (!lignes.length) return { ok: false, contenu: 'Commande vide.' };
     const total = Math.round(lignes.reduce((k, l) => k + l.qte * l.px, 0));
+    // ⭐ 25.05 — un crédit accordé (demander_credit, ou le « ✅ » du patron)
+    // vaut pour UNE commande, jusqu'au montant accordé.
+    const cr = conv.credit && conv.credit.ok ? conv.credit : null;
+    if (cr && total > cr.max) return { ok: false, contenu: 'Le crédit accordé couvre ' + argent(cr.max, v.sym || 'F') + ' et la commande fait ' + argent(total, v.sym || 'F') + ' : réduis la commande, ou redemande avec demander_credit.' };
     const c = { id: 'wa_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), source: 'whatsapp', statut: 'nouvelle', tel: propre(tel, 20),
-      nom: propre(e.nom_client, 40) || null, livraison: propre(e.livraison, 120) || null, lignes, total };
+      nom: propre(e.nom_client, 40) || null, livraison: propre(e.livraison, 120) || null, lignes, total,
+      ...(cr ? { credit: { clientId: cr.clientId, echeance: cr.echeance, parVendeur: true } } : {}) };
+    if (cr) conv.credit = null;
     conv.commandes = conv.commandes || []; conv.commandes.push(c);
     ctx.actions.push({ type: 'commande', commande: c });
     noter(conv, 'commande', 'Commande prise : ' + lignes.map(l => l.qte + ' × ' + l.nm).join(', ') + ' = ' + argent(total, v.sym || 'F'));
@@ -578,6 +617,34 @@ export function executer(nom, entree, ctx) {
     conv.historique = [...(Array.isArray(conv.historique) ? conv.historique : []), { ts: Date.now(), total, lignes: lignes.map(l => ({ id: l.id, vid: l.vid, nm: l.nm, qte: l.qte, px: l.px, ...(l.gros ? { gros: l.gros } : {}) })) }].slice(-5);
     conv.interet = null;
     return { ok: true, contenu: { commande: c.id, total: argent(total, v.sym || 'F'), statut: 'enregistrée, à confirmer par le commerçant' } };
+  }
+  if (nom === 'demander_credit') {
+    // ⭐ 25.05 — LE CRÉDIT INTELLIGENT. Le modèle ne décide JAMAIS : le code
+    // lit l'histoire du client dans la caisse (confianceCredit) et le plafond
+    // du patron (cfg.agent.creditMax). L'agent de Meta n'a pas cette histoire.
+    const M = entier(e.montant);
+    if (!(M > 0)) return { ok: false, contenu: 'Montant illisible.' };
+    const now = ctx.maintenant || Date.now(), cl = ctx.client, cf = confianceCredit(cl, now);
+    const ech = echeanceSure(e.echeance, now), echFr = ech.split('-').reverse().join('/');
+    conv.credit = null;
+    if (!cl) return { ok: true, contenu: { accepte: false, consigne: 'Ce numéro n\'a pas de fiche client dans la boutique : pas de crédit sans le commerçant. Propose de payer à la commande ou à la livraison ; si le client insiste, passe la main avec la raison autre.' } };
+    if (cf.niveau === 'risque') {
+      noter(conv, 'refus', 'Crédit refusé : ' + propre(cl.nm, 30) + ' doit déjà ' + argent(cf.dette, v.sym || 'F') + ' depuis le ' + String(cf.echeance).split('-').reverse().join('/'), now);
+      return { ok: true, contenu: { accepte: false, consigne: 'Ce client doit déjà ' + argent(cf.dette, v.sym || 'F') + ', à payer avant le ' + String(cf.echeance).split('-').reverse().join('/') + ' (dépassé). Pas de nouveau crédit tant que ce n\'est pas réglé : dis-le avec respect, et propose de payer comptant ou de régler d\'abord sa dette.' } };
+    }
+    const plafond = v.cfg.creditMax;
+    if (cf.niveau === 'bon' && plafond > 0 && cf.dette + M <= plafond) {
+      conv.credit = { ok: true, max: M, echeance: ech, clientId: String(cl.id) };
+      noter(conv, 'credit', 'Crédit accordé : ' + propre(cl.nm, 30) + ', ' + argent(M, v.sym || 'F') + ' à payer avant le ' + echFr + ' (bon payeur, sous ton plafond)', now);
+      return { ok: true, contenu: { accepte: true, montant: argent(M, v.sym || 'F'), a_payer_avant: echFr, note: 'Crédit accordé. Dis au client la date, puis crée la commande avec creer_commande.' } };
+    }
+    if (ctx.peutDemander && !ctx.demande && !conv.demandeCredit) {
+      conv.demandeCredit = M;
+      ctx.demande = { type: 'credit', cle: 'credit', nom: propre(cl.nm, 30), prop: M, montant: M, echeance: ech, dette: cf.dette, niveau: cf.niveau, clientId: String(cl.id), affiche: M, plancher: M };
+      noter(conv, 'demande', 'Crédit demandé au patron : ' + propre(cl.nm, 30) + ', ' + argent(M, v.sym || 'F') + ' avant le ' + echFr, now);
+      return { ok: true, contenu: { accepte: false, en_attente_patron: true, consigne: 'Dis au client que tu demandes tout de suite au patron et que tu reviens vers lui. Ne promets rien.' } };
+    }
+    return { ok: true, contenu: { accepte: false, consigne: 'Le commerçant décide lui-même de ce crédit : dis au client que tu lui poses la question, et passe la main avec la raison autre (résume : crédit demandé, montant, date).' } };
   }
   if (nom === 'voir_credit_client') {
     const cl = ctx.client;
@@ -774,7 +841,7 @@ export async function repondre({ client, db, conv, tel, texte, images = [], cred
   // bouge pas, et c'est le canal sûr pour une consigne.
   if (/Horaires :/.test(v.cfg.infos || '')) consignes = [...consignes, 'Il est ' + heureBoutique(db, maintenant) + ' (heure de la boutique). Si la boutique est fermée maintenant d\'après ses horaires, dis au client quand sa commande sera confirmée (à l\'ouverture), sans inventer.'];
   for (const c of consignes) if (propre(c, 400)) conv.messages.push({ role: 'system', content: propre(c, 400) });
-  const ctx = { v, db, conv, tel, client: clientDuNumero(db, tel), actions, photos: [], appris, peutDemander };
+  const ctx = { v, db, conv, tel, client: clientDuNumero(db, tel), actions, photos: [], appris, peutDemander, maintenant };
   const corps = () => ({
     model: modele,
     max_tokens: 4000,

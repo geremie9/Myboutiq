@@ -73,7 +73,7 @@ const prixPad = async (p, prix, nom) => {
   t(!g2.includes('Riz') && g2.includes('Huile') && await p.evaluate(() => /Tu vends aussi/.test(document.getElementById('pgrid').textContent)),
     'la suggestion « Riz » s\'en va, les autres restent sous « Tu vends aussi… ? »');
   await p.waitForTimeout(1300);
-  // 25.05 — un seul article ajouté : pas de carte qui bloque ses ajouts suivants (t435), la bulle seule.
+  // 25.08 — un seul article ajouté : pas de carte qui bloque ses ajouts suivants (t438), la bulle seule.
   t(await p.evaluate(() => !document.querySelector('#ov-facon.show')), 'un article ajouté sur l\'étagère : aucune carte ne bloque la suite de ses ajouts');
   const bulle = await p.evaluate(() => { const x = document.getElementById('demo-bulle'); return x && getComputedStyle(x).display !== 'none' ? x.textContent : ''; });   // fixe : pas d'offsetParent
   t(/Touche un article pour le vendre/.test(bulle), `et on lui montre aussitôt comment le vendre : « ${bulle.trim().slice(0, 45)} »`);

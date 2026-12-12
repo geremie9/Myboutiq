@@ -21,7 +21,7 @@
 //
 //  Sans dépendance, comme cerveau.js : le client Claude est injecté.
 // ═══════════════════════════════════════════════════════════════════
-import { propre, argent, deviseDe, fuseauDe, MODELE_RAPIDE, vitrine, chercher } from './cerveau.js';
+import { propre, argent, deviseDe, fuseauDe, MODELE_RAPIDE, vitrine, chercher, reglages } from './cerveau.js';
 
 const TOURS_MAX = 4;
 const fin9 = (s) => String(s || '').replace(/\D/g, '').slice(-9);
@@ -81,6 +81,59 @@ export const OUTILS_PATRON = [
   { name: 'annuler_operation', strict: true, description: 'Annule l\'opération préparée et pas encore confirmée, ou la dernière opération envoyée si la caisse ne l\'a pas encore appliquée.', input_schema: objet({}) },
   { name: 'rappel_dette', strict: true, description: 'Prépare un rappel poli pour un client qui doit de l\'argent : le montant exact de la caisse et un lien qui ouvre WhatsApp avec le message prêt. Le patron n\'a qu\'à appuyer sur Envoyer.', input_schema: objet({ nom: { type: 'string' } }) },
 ];
+
+// ═══════════════════════════════════════════════════════════════════
+//  ⭐ 25.05 — LE BILAN DU SOIR (le patron : « on se concentre sur les
+//  différenciateurs » face à l'agent de Meta, qui ne sait rien de la
+//  journée de la boutique). COPIE IDENTIQUE de bilanDuSoir (index.html),
+//  vérifiée au banc t435 : le patron entend dans l'app et lit sur WhatsApp
+//  la MÊME journée. Les chiffres viennent de DB.resume (_resumeDuJour).
+// ═══════════════════════════════════════════════════════════════════
+export function bilanDuSoir(r,o){
+  o=o||{};
+  var fr=o.lang!=='en',ecrit=!!o.ecrit;
+  var N=function(n){n=Math.round(Number(n)||0);return ecrit?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ')+' F':String(n)+' francs';};
+  var net=function(s){return String(s==null?'':s).replace(/[<>"`*_~]/g,' ').replace(/\s+/g,' ').trim().slice(0,40);};
+  var p=[],v=(r&&r.ventes)||{};
+  var nb=o.nb!=null?Number(o.nb)||0:Number(v.n)||0,vendu=o.vendu!=null?o.vendu:v.total;
+  var deb=o.ouverte?(fr?'Aujourd\'hui : ':'Today: '):(fr?'Journée fermée. ':'Day closed. ');
+  p.push(deb+nb+(fr?' vente':' sale')+(nb>1?'s':'')+', '+N(vendu)+(fr?' vendus':' sold')+(Number(o.gagne)>0?(', '+N(o.gagne)+(fr?' gagnés':' earned')):'')+'.');
+  var t=(r&&Array.isArray(r.top7)?r.top7:[])[0];
+  if(t&&net(t.nm))p.push(fr?('Cette semaine, ce qui part le mieux : '+net(t.nm)+'.'):('This week, your best seller: '+net(t.nm)+'.'));
+  var d=r&&r.dettes;
+  if(d&&Number(d.total)>0&&d.top&&d.top[0]&&net(d.top[0].nm))p.push(fr?('On te doit '+N(d.total)+' ; '+net(d.top[0].nm)+' te doit le plus : '+N(d.top[0].du)+'.'):('People owe you '+N(d.total)+'; '+net(d.top[0].nm)+' owes the most: '+N(d.top[0].du)+'.'));
+  var b=(r&&Array.isArray(r.bas)?r.bas:[]).slice(0,3).map(function(x){return net(x&&x.nm);}).filter(function(x){return !!x;});
+  if(b.length)p.push(fr?('À racheter : '+b.join(', ')+'.'):('To restock: '+b.join(', ')+'.'));
+  var m=r&&r.myvendeur;
+  if(m&&Number(m.n)>0&&Number(m.total)>0)p.push(fr?('MyVendeur t\'a fait vendre '+N(m.total)+' cette semaine.'):('MySeller sold '+N(m.total)+' for you this week.'));
+  if(!o.ouverte)p.push(fr?'Repose-toi bien, à demain !':'Rest well, see you tomorrow!');
+  return p.join(ecrit?'\n':' ');
+}
+// Faut-il envoyer le bilan du soir à CE patron, maintenant ? Rend
+// { jour, texte (WhatsApp), parle (vocal) } ou null. Règles, toutes dans le code :
+//  · le numéro est bien celui du patron, et la boutique a la mission « bilan » ;
+//  · il a écrit au numéro de MyBoutiQ depuis moins de 23 h 30 (fenêtre
+//    gratuite de Meta : hors fenêtre il faudrait un message modèle payant) ;
+//  · il est au moins 20 h à la boutique (cfg.agent.bilanHeure, 17 à 22) ;
+//  · pas déjà envoyé aujourd'hui ; les chiffres sont bien d'aujourd'hui ;
+//  · au moins une vente (un bilan vide n'apprend rien et dérange).
+export function bilanAEnvoyer({ conv, db, tel, maintenant = Date.now() }) {
+  if (!db || !db.cfg || !estPatron(db, tel)) return null;
+  if (!reglages(db).missions.includes('bilan')) return null;
+  if (!(conv && Number(conv.dernier) > 0 && maintenant - Number(conv.dernier) < 23.5 * 3600e3)) return null;
+  const fuseau = fuseauDe(db);
+  const jour = new Intl.DateTimeFormat('fr-CA', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(maintenant));
+  const heure = Number(new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, hour: '2-digit', hourCycle: 'h23' }).format(new Date(maintenant)));
+  const h = Number(db.cfg.agent && db.cfg.agent.bilanHeure);
+  const h0 = Number.isInteger(h) && h >= 17 && h <= 22 ? h : 20;
+  if (!(heure >= h0)) return null;
+  if (conv.bilanJour === jour) return null;
+  const r = db.resume;
+  if (!r || r.jour !== jour || !(r.ventes && Number(r.ventes.n) > 0)) return null;
+  const lang = db.cfg.lang === 'en' ? 'en' : 'fr';
+  const nom = propre(db.cfg.nom, 40) || (lang === 'en' ? 'Your shop' : 'Ta boutique');
+  return { jour, texte: '🌙 *' + nom + '* — ' + (lang === 'en' ? 'your evening summary' : 'ton bilan du soir') + '\n\n' + bilanDuSoir(r, { lang, ecrit: true }), parle: bilanDuSoir(r, { lang }) };
+}
 
 // Le numéro d'un client, au format de wa.me : chiffres seulement, avec
 // l'indicatif du pays de la boutique si le client l'a noté sans (« 677 11 22 33 »).

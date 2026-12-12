@@ -1,4 +1,4 @@
-// t436 — 25.06 : « ON PEUT AVOIR BESOIN DU GROS À TOUT MOMENT » (le patron, 11/12).
+// t439 — 25.08 : « ON PEUT AVOIR BESOIN DU GROS À TOUT MOMENT » (le patron, 11/12).
 // En vente (caisse verrouillée), le gros ne se proposait qu'APRÈS une touche
 // sur la pièce : la barre du bas montrait « sac 25 000 » une fois le kilo posé.
 // Le petit 📦 à côté du prix n'était qu'un dessin (un ::after en CSS) : le
@@ -6,7 +6,7 @@
 // carton ou un sac, sans passer par la pièce, à n'importe quel moment.
 import { chromium, serveur, compteur } from './lib.mjs';
 import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
-const { t, fin } = compteur('t436');
+const { t, fin } = compteur('t439');
 const { s, port } = await serveur();
 const b = await chromium.launch();
 

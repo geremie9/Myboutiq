@@ -41,7 +41,7 @@ const m = await p.evaluate(() => {
   return { gros, marque: getComputedStyle(c.querySelector('.ppr-ov'), '::after').content + (c.querySelector('.ppr-ov .pgv') ? ' bouton📦' : ''), th: Math.round(r.height), voisin: Math.round(document.getElementById('pc-4').getBoundingClientRect().height) };
 });
 t(m.gros === 0, 'en vente, rien du gros ne se pose sur la photo : elle reste entière');
-// 25.06 : le 📦 est devenu un bouton qui vend le gros (t436).
+// 25.08 : le 📦 est devenu un bouton qui vend le gros (t439).
 t(/📦/.test(m.marque), `un petit 📦 à côté du prix dit qu'il y a un carton (${m.marque})`);
 t(Math.abs(m.th - m.voisin) <= 2, `la tuile garde la hauteur de ses voisines (${m.th} / ${m.voisin} px)`);
 

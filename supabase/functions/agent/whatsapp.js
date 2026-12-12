@@ -193,7 +193,7 @@ export async function traiter(ev, S, suivi = {}) {
   // messages : on repart d'une page blanche (le prix de chaque réponse
   // grandit avec l'historique). On garde le nom, l'anti-doublon et le silence.
   if ((conv.dernier && maintenant - conv.dernier > 24 * 3600e3) || (Array.isArray(conv.messages) && conv.messages.length > 80)) {
-    conv.messages = []; conv.modele = null; conv.accords = {}; conv.contre = {}; conv.commandes = []; conv.main = null; conv.demandes = {};
+    conv.messages = []; conv.modele = null; conv.accords = {}; conv.contre = {}; conv.commandes = []; conv.main = null; conv.demandes = {}; conv.credit = null; conv.demandeCredit = null;
   }
   conv.dernier = maintenant;
 
@@ -393,9 +393,15 @@ async function envoyerDemande(S, code, pl, d, client, nomClient, maintenant) {
   if (!mb) return;
   const cp = pl.cp;
   cp.demandes = (Array.isArray(cp.demandes) ? cp.demandes : []).filter(x => maintenant - x.ts < DEMANDE_MS).slice(-4);
-  cp.demandes.push({ client: String(client), nomClient: court(nomClient, 30), cle: d.cle, nom: court(d.nom, 50), prop: d.prop, affiche: d.affiche, plancher: d.plancher, ts: maintenant });
+  const credit = d.type === 'credit';
+  cp.demandes.push({ type: credit ? 'credit' : 'prix', client: String(client), nomClient: court(nomClient, 30), cle: d.cle, nom: court(d.nom, 50), prop: d.prop, affiche: d.affiche, plancher: d.plancher,
+    ...(credit ? { montant: d.montant, echeance: d.echeance, clientId: d.clientId } : {}), ts: maintenant });
   await S.ecrireConv(code, pl.tel, 'patron', cp);
-  await S.envoyer(mb.numeroId, mb.jeton, messageBoutons(pl.tel, '💬 ' + (court(nomClient, 30) || 'Un client') + ' veut *' + court(d.nom, 50) + '* à ' + enF(d.prop) + '\n(affiché ' + enF(d.affiche) + ', ta limite ' + enF(d.plancher) + ')\n\nTu acceptes ?', BOUTONS_PLANCHER));
+  // ⭐ 25.05 — le crédit : ce que la caisse sait de ce client, en une ligne.
+  const texte = credit
+    ? '💳 ' + court(d.nom, 30) + ' veut payer plus tard : *' + enF(d.montant) + '*, avant le ' + String(d.echeance).split('-').reverse().join('/') + '.\n(' + (d.dette > 0 ? 'Il te doit déjà ' + enF(d.dette) : 'Il ne te doit rien') + (d.niveau === 'bon' ? ' · il rembourse bien' : d.niveau === 'moyen' ? ' · peu d\'historique' : '') + ')\n\nTu acceptes ?'
+    : '💬 ' + (court(nomClient, 30) || 'Un client') + ' veut *' + court(d.nom, 50) + '* à ' + enF(d.prop) + '\n(affiché ' + enF(d.affiche) + ', ta limite ' + enF(d.plancher) + ')\n\nTu acceptes ?';
+  await S.envoyer(mb.numeroId, mb.jeton, messageBoutons(pl.tel, texte, BOUTONS_PLANCHER));
 }
 const OUI_PL = (x) => /^\s*✅/.test(x) || /^\s*(oui|ok|j accepte|accepte|d accord|vas y|yes)\b/i.test(sansAcc(x));
 const NON_PL = (x) => /^\s*❌/.test(x) || /^\s*(non|refuse|no)\b/i.test(sansAcc(x));
@@ -408,6 +414,7 @@ async function gererDemande(ev, S, n, conv, code, texte, maintenant) {
   if (!oui && !non) return null;
   const d = att[att.length - 1];
   conv.demandes = att.filter(x => x !== d);
+  if (d.type === 'credit') return repondreCredit(ev, S, n, conv, code, d, oui, maintenant);
   const appris = (S.lireConv && await S.lireConv(code, PLANCHERS_TEL, 'patron')) || {};
   appris.px = appris.px || {}; appris.refus = appris.refus || {};
   if (oui) { appris.px[d.cle] = Math.min(Number(appris.px[d.cle]) || Infinity, d.prop); }
@@ -431,6 +438,28 @@ async function gererDemande(ev, S, n, conv, code, texte, maintenant) {
     ? '✅ Noté : ' + d.nom + ' à ' + enF(d.prop) + '. Je le dis au client, et la prochaine fois j\'accepte ce prix sans te déranger.'
     : '❌ Noté : je reste à ' + enF(d.plancher) + ' minimum pour ' + d.nom + ', et je ne te redemande pas pour ' + enF(d.prop) + '.'));
   return { fait: oui ? 'plancher-accepte' : 'plancher-refuse' };
+}
+// ⭐ 25.05 — sa réponse à « Awa veut payer plus tard : tu acceptes ? ».
+// ✅ : le crédit vaut pour UNE commande de ce client, jusqu'au montant ; la
+// vente arrive dans « Commandes WhatsApp » avec « Enregistrer la vente à
+// crédit » (la vraie caisse : reçu, stock, dette, échéance).
+async function repondreCredit(ev, S, n, conv, code, d, oui, maintenant) {
+  const ech = String(d.echeance).split('-').reverse().join('/');
+  const cc = (await S.lireConv(code, d.client, 'client')) || { messages: [] };
+  cc.messages = Array.isArray(cc.messages) ? cc.messages : [];
+  cc.credit = oui ? { ok: true, max: d.montant, echeance: d.echeance, clientId: d.clientId } : null;
+  cc.messages.push({ role: 'system', content: oui ? 'Le patron accepte le crédit : ' + enF(d.montant) + ' à payer avant le ' + ech + '. Crée la commande avec creer_commande.' : 'Le patron refuse le crédit cette fois : propose de payer à la commande ou à la livraison.' });
+  noter(cc, oui ? 'credit' : 'refus', oui ? 'Le patron a accordé un crédit de ' + enF(d.montant) + ' à ' + d.nom + ', avant le ' + ech : 'Le patron a refusé un crédit de ' + enF(d.montant) + ' à ' + d.nom, maintenant);
+  await S.ecrireConv(code, d.client, 'client', cc);
+  const nb = await S.numeroBoutique(code);
+  if (nb) await S.envoyer(nb.numeroId, nb.jeton, messageTexte(d.client, oui
+    ? '✅ Bonne nouvelle : le patron accepte. Tu pourras payer ' + enF(d.montant) + ' avant le ' + ech + '. Je prépare ta commande ?'
+    : '🙏 Le patron ne peut pas faire crédit cette fois. Tu peux payer à la commande ou à la livraison.'));
+  await S.ecrireConv(code, ev.de, 'patron', conv);
+  await S.envoyer(ev.numeroId, n.jeton, messageTexte(ev.de, oui
+    ? '✅ Noté : crédit de ' + enF(d.montant) + ' pour ' + d.nom + ', à payer avant le ' + ech + '. La vente arrivera dans Commandes WhatsApp.'
+    : '❌ Noté : pas de crédit pour ' + d.nom + '.'));
+  return { fait: oui ? 'credit-accepte' : 'credit-refuse' };
 }
 async function verifierEtAppliquer(ev, S, n, conv, code, saisi, maintenant, fini) {
   const op = conv.op;

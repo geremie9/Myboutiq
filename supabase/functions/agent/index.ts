@@ -37,8 +37,8 @@ import { synthAzure, VOIX_DEFAUT } from './voix.js';
 import { CAMPAY, jetonCampay, lienCampay, verifierSignatureCampay } from './campay.js';
 import { apprendreOffres } from './offres.js';
 import { politique, politiqueEssai, lireReglages, coutUSD } from './recharge.js';
-import { signatureValide, verifierAbonnement, lireWebhook, traiterSur, messageTexte } from './whatsapp.js';
-import { repondrePatron, codeWaValide, hacherCodeWa } from './patron.js';
+import { signatureValide, verifierAbonnement, lireWebhook, traiterSur, messageTexte, messageAudio } from './whatsapp.js';
+import { repondrePatron, codeWaValide, hacherCodeWa, bilanAEnvoyer } from './patron.js';
 import { transcrireGroq } from './transcrire.js';
 import { DEMO_CODE, boutiqueDemo, nomVendeur, CONSIGNE_DEMO, rappel, messageRefus, boutiqueVisiteur, CONSIGNE_VISITEUR, rappelVisiteur } from './demo.js';
 
@@ -454,6 +454,32 @@ async function relancesDuJour(maintenant = Date.now()) {
   return n;
 }
 
+// ⭐ 25.05 — LE BILAN DU SOIR SUR WHATSAPP (patron.js, bilanAEnvoyer : les
+// règles). Chaque heure, avec la relance : les patrons qui ont écrit au
+// numéro de MyBoutiQ depuis moins de 23 h 30 (gratuit chez Meta) reçoivent,
+// une fois par jour après 20 h, le bilan écrit — et en vocal si la voix
+// Azure est ouverte. Rien n'est envoyé hors de la fenêtre gratuite.
+async function bilansDuSoir(maintenant = Date.now()) {
+  const { data: mb } = await db.from('agent_numeros').select('phone_number_id, jeton').eq('role', 'myboutiq').eq('actif', true).limit(1).maybeSingle();
+  if (!mb) return 0;
+  const jeton = jetonDe(mb.jeton), nid = String(mb.phone_number_id);
+  const { data } = await db.from('agent_conversations').select('code, tel, data').eq('canal', 'patron')
+    .neq('code', 'inscription').neq('tel', 'planchers').gte('maj_le', new Date(maintenant - 23.5 * 3600e3).toISOString()).limit(300);
+  let n = 0;
+  for (const c of data || []) {
+    const { data: b } = await db.from('boutiques').select('data').eq('code', c.code).eq('actif', true).maybeSingle();
+    const x = bilanAEnvoyer({ conv: c.data, db: b && b.data, tel: c.tel, maintenant });
+    if (!x) continue;
+    await fetch(GRAPH + '/' + nid + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: JSON.stringify(messageTexte(c.tel, x.texte)) }).catch(() => {});
+    try { const mid = await servicesWhatsApp('').synthese(nid, jeton, x.parle); if (mid) await fetch(GRAPH + '/' + nid + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton, 'Content-Type': 'application/json' }, body: JSON.stringify(messageAudio(c.tel, mid)) }); } catch (_e) { /* voix fermée : le texte est parti */ }
+    const conv = c.data && typeof c.data === 'object' ? c.data : {};
+    conv.bilanJour = x.jour;
+    await db.from('agent_conversations').update({ data: conv }).eq('code', c.code).eq('tel', c.tel).eq('canal', 'patron');
+    n++;
+  }
+  return n;
+}
+
 // ⭐ 06/12/2026 — LA RELANCE UNIQUE (« le mode commerçant absent ») : une
 // commande WhatsApp pas traitée après 2 h fait sonner le téléphone du patron
 // UNE fois de plus. Appelée chaque heure par pg_cron (agent-relances), avec
@@ -474,7 +500,7 @@ async function relances(req: Request): Promise<Response> {
     await db.from('agent_propositions').update({ data: { ...d, relance: new Date().toISOString() } }).eq('id', p.id);
     n++;
   }
-  return rep({ ok: true, relances: n, clients: await relancesDuJour() });
+  return rep({ ok: true, relances: n, clients: await relancesDuJour(), bilans: await bilansDuSoir().catch(() => 0) });
 }
 
 Deno.serve(async (req: Request) => {
