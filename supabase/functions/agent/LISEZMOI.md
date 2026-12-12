@@ -170,3 +170,12 @@ Le patron : « nous continuons à construire l'agent, en sachant que WhatsApp a 
   - Le crédit vaut pour UNE commande, jusqu'au montant accordé. La commande arrive dans « Commandes WhatsApp » (« Crédit accordé par MyVendeur ») et « Enregistrer la vente à crédit » fait la vraie vente : reçu, stock, dette, échéance.
 - À déployer avec la fonction agent (v8, avec 25.04).
 - Publié en 25.05 (11/12/2026), banc complet ×2 : 3 992 ✅. Le bilan à voix haute marche dans la caisse dès la publication ; le bilan sur WhatsApp et le crédit attendent la fonction agent v8.
+
+## 25.06 — le réassort chez le grossiste, proposé par MyVendeur
+
+Le patron : « go » pour le 3e différenciateur. La liste « À commander » existait déjà dans Stock (vitesse de vente sur 30 jours, cartons, plus urgent d'abord, « Envoyer la liste ») : on ne la refait pas, on la donne à MyVendeur. Banc : t437 (13).
+- `_texteCommande` (index.html) : le message au grossiste, sorti de `partagerCommande`. Le même texte part de la liste et de WhatsApp.
+- `_reassortResume` → `DB.resume.reassort` : `{ n, zero, texte, tel, fourn }`, recalculé au plus toutes les 5 minutes (le résumé est refait à chaque vente). `tel` seulement s'il n'y a qu'UN fournisseur avec un numéro : on ne devine jamais à qui envoyer.
+- `commande_grossiste` (patron.js) : outil de lecture. « commande » → le message et un lien wa.me (chez le grossiste s'il est connu). Le patron envoie depuis SON WhatsApp : aucun message payant.
+- Le bilan du soir ÉCRIT (WhatsApp) le propose : « 📦 N articles à commander : réponds « commande »… ». Le bilan dit à voix haute, non.
+- À déployer avec la fonction agent v8.

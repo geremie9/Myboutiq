@@ -8640,7 +8640,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.05'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.06'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -25254,6 +25254,8 @@ function bilanDuSoir(r,o){
   if(b.length)p.push(fr?('À racheter : '+b.join(', ')+'.'):('To restock: '+b.join(', ')+'.'));
   var m=r&&r.myvendeur;
   if(m&&Number(m.n)>0&&Number(m.total)>0)p.push(fr?('MyVendeur t\'a fait vendre '+N(m.total)+' cette semaine.'):('MySeller sold '+N(m.total)+' for you this week.'));
+  var ra=r&&r.reassort;
+  if(ecrit&&ra&&Number(ra.n)>0)p.push(fr?('📦 '+ra.n+' article'+(ra.n>1?'s':'')+' à commander : réponds « commande » et je prépare le message pour ton grossiste.'):('📦 '+ra.n+' item'+(ra.n>1?'s':'')+' to order: reply “order” and I will prepare the message for your supplier.'));
   if(!o.ouverte)p.push(fr?'Repose-toi bien, à demain !':'Rest well, see you tomorrow!');
   return p.join(ecrit?'\n':' ');
 }
@@ -34858,6 +34860,22 @@ function renderCommande(c,q30,q30v){
 function partagerCommande(){
   var fr=(lang!=='en');
   if(!_cmdLignes.length)return;
+  var txt=_texteCommande(_cmdLignes);
+  try{
+    if(navigator.share){navigator.share({text:txt});return;}
+  }catch(e){}
+  try{
+    navigator.clipboard.writeText(txt);
+    showToast('📋 '+(fr?'Liste copiée — colle-la dans WhatsApp':'List copied'));
+    return;
+  }catch(e){}
+  try{window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}catch(e){}
+}
+// ⭐ 25.06 — le message au grossiste, sorti de partagerCommande : le MÊME
+// texte part de la liste « À commander » et de MyVendeur sur WhatsApp
+// (résumé du jour → commande_grossiste, patron.js).
+function _texteCommande(_cmdLignes){
+  var fr=(lang!=='en');
   var vus={},ordre=[];
   _cmdLignes.forEach(function(l){
     var k=txtNorm(l.fam||l.nm);
@@ -34896,15 +34914,28 @@ function partagerCommande(){
     +_cmdLignes.length+' '+(fr?('article'+(_cmdLignes.length>1?'s':'')):('item'+(_cmdLignes.length>1?'s':'')))
     +(zero?(' · '+zero+' '+(fr?'à zéro':'out of stock')):'')+'\n\n'
     +corps;
+  return txt;
+}
+// ⭐ 25.06 — CE QU'IL FAUT RACHETER, POUR MYVENDEUR (le patron : « trouvons
+// de nouvelles façons de nous différencier de l'agent de WhatsApp »). Les
+// lignes de « À commander » (vitesse de vente sur 30 jours, cartons) et le
+// message prêt pour le grossiste. Calculé au plus toutes les 5 minutes :
+// le résumé est refait à CHAQUE sauvegarde, et une vente ne doit jamais
+// attendre une liste de courses.
+var _reassortGarde={ts:0,v:null};
+function _reassortResume(){
+  if(_reassortGarde.v&&Date.now()-_reassortGarde.ts<5*60e3)return _reassortGarde.v;
+  var r={n:0};
   try{
-    if(navigator.share){navigator.share({text:txt});return;}
-  }catch(e){}
-  try{
-    navigator.clipboard.writeText(txt);
-    showToast('📋 '+(fr?'Liste copiée — colle-la dans WhatsApp':'List copied'));
-    return;
-  }catch(e){}
-  try{window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');}catch(e){}
+    var L=_lignesACommander(qteVendueParArticle(30),qteVendueParVariante(30));
+    if(L.length){
+      var fo=(DB.fournisseurs||[]).filter(function(f){return f&&String(f.tel||'').replace(/\D/g,'').length>=8;});
+      r={n:L.length,zero:L.filter(function(l){return l.b.ts<=0;}).length,texte:_texteCommande(L).slice(0,3000),
+        tel:fo.length===1?String(fo[0].tel).replace(/\D/g,'').slice(0,15):null,fourn:fo.length===1?String(fo[0].nm||'').slice(0,40):null};
+    }
+  }catch(e){r=null;}
+  _reassortGarde={ts:Date.now(),v:r};
+  return r;
 }
 // ══════════════════════════════════════════════════════════════════
 //  ⭐ 23.13 — CE QUE VAUT MA BOUTIQUE, ET L'INVENTAIRE
@@ -43843,6 +43874,8 @@ function _resumeDuJour(){
     // ventes chaque soir ». La caisse les a déjà : hier et les 7 jours, comptés
     // ICI avec les règles de Rapports (_rptVentes, qteVendueParArticle).
     hier:_resumePeriode(1,1),sem:_resumePeriode(6,0),
+    // ⭐ 25.06 — la liste de courses, pour « prépare ma commande » sur WhatsApp.
+    reassort:(function(){try{return _reassortResume();}catch(e){return null;}})(),
     top7:(function(){try{var q=qteVendueParArticle(7);return (DB.articles||[]).filter(function(p){return p&&(q[p.id]||0)>0;})
       .map(function(p){return {nm:String(p.nm||'').slice(0,40),q:Math.round(q[p.id]*100)/100,um:p.um||null};})
       .sort(function(a,c){return c.q-a.q;}).slice(0,8);}catch(e){return [];}})()};

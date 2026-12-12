@@ -46,6 +46,7 @@ export const CONSIGNE_PATRON = [
   'Tu es MyBoutiQ, l\'assistant du commerçant sur WhatsApp. Tu parles au PATRON de la boutique, de SA boutique seulement : ventes, caisse, stock, dettes de ses clients, ventes de ses vendeurs.',
   'Tu ne réponds qu\'avec les outils : n\'invente jamais un chiffre. Dis toujours l\'heure des chiffres que l\'outil te donne. Si l\'outil dit que les chiffres ne sont pas d\'aujourd\'hui, dis-le clairement.',
   'Pour un rappel de dette, donne le message et le lien de rappel_dette tels quels, sans rien changer au lien.',
+  'Pour « quoi racheter », « prépare ma commande », « commande » ou une commande au grossiste, appelle commande_grossiste et donne le lien tel quel, sans rien changer.',
   // ⭐ 06/12/2026 — ÉTAPE 2, LES ÉCRITURES (le patron : « tout enregistrer depuis
   // mon WhatsApp, mais avec un mot de passe » — « go pour tout »).
   'Tu peux PRÉPARER une écriture : arrivage (preparer_arrivage), dépense (preparer_depense), remboursement d\'une dette (preparer_remboursement), nouveau prix (preparer_prix), nouvel article (preparer_article), confirmer une commande WhatsApp (confirmer_commande), annuler l\'opération en cours (annuler_operation). Rien n\'est enregistré par toi : le patron reçoit un récapitulatif, appuie sur ✅ puis tape son code WhatsApp. Ne demande JAMAIS le code toi-même et ne l\'écris jamais. Supprimer un article, effacer des ventes, la clôture, les vendeurs et les mots de passe se font seulement dans l\'app : dis-le.',
@@ -79,6 +80,8 @@ export const OUTILS_PATRON = [
   { name: 'preparer_vente_credit', strict: true, description: 'Prépare une vente à crédit pour un client de la boutique : les articles, et la date à laquelle il doit payer s\'il la dit.', input_schema: objet({ client: { type: 'string' }, articles: { type: 'array', items: objet({ article: { type: 'string' }, sorte: NUL({ type: 'string' }), quantite: { type: 'number' } }) }, echeance: NUL({ type: 'string', description: 'La date de paiement promise, au format AAAA-MM-JJ, si le patron la dit.' }) }) },
   { name: 'confirmer_commande', strict: true, description: 'Prépare la confirmation d\'une commande WhatsApp en attente : le client reçoit « ta commande est confirmée ».', input_schema: objet({ client: NUL({ type: 'string', description: 'Nom ou numéro du client ; null s\'il n\'y a qu\'une commande en attente.' }) }) },
   { name: 'annuler_operation', strict: true, description: 'Annule l\'opération préparée et pas encore confirmée, ou la dernière opération envoyée si la caisse ne l\'a pas encore appliquée.', input_schema: objet({}) },
+  // ⭐ 25.06 — le réassort : la liste « À commander » de la caisse et le message prêt pour le grossiste.
+  { name: 'commande_grossiste', strict: true, description: 'Prépare la commande à envoyer au grossiste ou au fournisseur : ce qu\'il faut racheter (vitesse de vente, cartons), en un message prêt et un lien qui ouvre WhatsApp. Le patron n\'a qu\'à appuyer sur Envoyer.', input_schema: objet({}) },
   { name: 'rappel_dette', strict: true, description: 'Prépare un rappel poli pour un client qui doit de l\'argent : le montant exact de la caisse et un lien qui ouvre WhatsApp avec le message prêt. Le patron n\'a qu\'à appuyer sur Envoyer.', input_schema: objet({ nom: { type: 'string' } }) },
 ];
 
@@ -106,6 +109,8 @@ export function bilanDuSoir(r,o){
   if(b.length)p.push(fr?('À racheter : '+b.join(', ')+'.'):('To restock: '+b.join(', ')+'.'));
   var m=r&&r.myvendeur;
   if(m&&Number(m.n)>0&&Number(m.total)>0)p.push(fr?('MyVendeur t\'a fait vendre '+N(m.total)+' cette semaine.'):('MySeller sold '+N(m.total)+' for you this week.'));
+  var ra=r&&r.reassort;
+  if(ecrit&&ra&&Number(ra.n)>0)p.push(fr?('📦 '+ra.n+' article'+(ra.n>1?'s':'')+' à commander : réponds « commande » et je prépare le message pour ton grossiste.'):('📦 '+ra.n+' item'+(ra.n>1?'s':'')+' to order: reply “order” and I will prepare the message for your supplier.'));
   if(!o.ouverte)p.push(fr?'Repose-toi bien, à demain !':'Rest well, see you tomorrow!');
   return p.join(ecrit?'\n':' ');
 }
@@ -322,6 +327,20 @@ export function executerPatron(nom, entree, { db, maintenant, fuseau }) {
       const msg = texteRappel(propre(c.nm, 40), F(du), bout, en);
       return { nom: propre(c.nm, 40), doit: F(du), message: msg, ...(num ? { lien: 'https://wa.me/' + num + '?text=' + encodeURIComponent(msg) } : { note: 'Pas de numéro dans sa fiche : copie le message et envoie-le toi-même.' }) };
     }) } };
+  }
+  if (nom === 'commande_grossiste') {
+    // ⭐ 25.06 — calculé PAR LA CAISSE (_reassortResume : « À commander »,
+    // vitesse sur 30 jours, cartons) ; ici on ne recalcule rien. Le patron
+    // envoie depuis SON WhatsApp (lien wa.me) : aucun message payant.
+    const ra = r && r.reassort;
+    if (!r || !r.ts || !ra) return { ok: true, contenu: 'Cette liste arrive avec la prochaine mise à jour de MyBoutiQ sur le téléphone.' };
+    if (!(Number(ra.n) > 0)) return avec({ note: 'Rien à commander : aucun article n\'est à zéro ni sur le point de manquer.' });
+    const cc = db.cfg && db.cfg.pays && db.cfg.pays.cc || '237';
+    const num = ra.tel ? numeroWa(ra.tel, cc) : '';
+    const texte = String(ra.texte || '').replace(/[<>`]/g, ' ').slice(0, 3000);
+    return avec({ articles_a_commander: Number(ra.n), dont_a_zero: Number(ra.zero) || 0, message: texte,
+      lien: 'https://wa.me/' + num + '?text=' + encodeURIComponent(texte),
+      consigne: num ? 'Recopie le lien TEL QUEL : il ouvre WhatsApp chez ' + propre(ra.fourn, 40) + ', le message est prêt.' : 'Recopie le lien TEL QUEL : WhatsApp s\'ouvre avec le message prêt, le patron choisit son grossiste.' });
   }
   if (!r || !r.ts) return { ok: true, contenu: f.texte };
   if (nom === 'ventes_periode') {
