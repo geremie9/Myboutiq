@@ -41,7 +41,8 @@ const m = await p.evaluate(() => {
     ih: Math.round(ir.height), couvert, bw: Math.round(br.width), bh: Math.round(br.height), bandeCible: !!mil && bd.contains(mil), minis: bd.querySelectorAll('.fb-m').length, txt: bd.textContent.replace(/[  \s]/g, '') };
 });
 t(Math.abs(m.hf - m.ha) <= 3 && Math.abs(m.wf - m.wa) <= 3 && !/span 2/.test(m.rangs), `Huile tient UNE case, la taille d'un article : ${m.wf}×${m.hf} (article ${m.wa}×${m.ha} ; la 24.05 : deux rangées)`);
-t(m.img >= 70 && m.ih >= 85, `la photo de la sorte du moment est grande : ${m.img}×${m.ih} px (les étages : 30 px)`);
+// 25.08 — la photo est dans sa carte blanche, à la hauteur des cartes voisines (88 − 11 px de marges).
+t(m.img >= 70 && m.ih >= 75, `la photo de la sorte du moment est grande : ${m.img}×${m.ih} px (les étages : 30 px)`);
 // 24.10 — « certaines images ne se voient pas très bien à cause du bouton » (le patron, 23/11) :
 // la bande du haut (24.08) couvrait 34 px sur 88 de la photo. Elle passe sur le côté.
 t(m.couvert === 0, `la bande des autres sortes ne touche pas la photo : elle reste entière (${m.couvert} points couverts)`);

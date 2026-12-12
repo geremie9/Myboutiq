@@ -40,7 +40,9 @@ const m = await p.evaluate(() => {
   return { c: [20, 23, 24, 25, 26, 27].map(id => Object.assign({ id }, carte(id))), e: [20, 23, 24, 25, 26, 27].map(etiq), chips, monte: Math.round(nav.top - plus.top) };
 });
 const ref = m.c[1];
-t(m.c.every(x => Math.abs(x.w - ref.w) <= 1 && Math.abs(x.h - ref.h) <= 1), `chaque article dans une carte de même taille : ${m.c.map(x => x.w + '×' + x.h).join(' · ')} (famille, photo, sans photo, détourée, à fond)`);
+// La famille porte la bande de ses autres sortes à gauche (24.10) : sa carte commence après la bande —
+// même hauteur, même blanc, même ombre ; seule sa largeur cède la place à la bande.
+t(m.c.slice(1).every(x => Math.abs(x.w - ref.w) <= 1) && m.c.every(x => Math.abs(x.h - ref.h) <= 1) && m.c[0].w >= 70, `chaque article dans une carte de même taille : ${m.c.map(x => x.w + '×' + x.h).join(' · ')} (famille à bande, photo, sans photo, détourée, à fond)`);
 t(m.c.every(x => x.fond === 'rgb(255, 255, 255)' && x.rayon >= 8 && x.ombre), 'toutes blanches, coins arrondis, même ombre (avant : nue sur la planche, ou encadrée, ou paquet dessiné)');
 t(new Set(m.e).size === 1, `les étiquettes de prix sont à la même hauteur dans chaque tuile, famille comprise (${m.e.join(', ')} px)`);
 t(m.chips.length >= 3 && m.chips.every(x => x.h === m.chips[0].h && x.r === m.chips[0].r), `les boutons de rayons ont tous la même forme (${m.chips.map(x => x.h + 'px/r' + x.r).join(' · ')})`);

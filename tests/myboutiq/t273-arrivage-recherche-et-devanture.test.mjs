@@ -68,7 +68,8 @@ const c = await p.evaluate(() => {
     mots: tabs.map(x => x.textContent.trim()), dessins: tabs.every(x => x.querySelector('svg.tpil-ic')),
     hyg: boi && getComputedStyle(boi.querySelector('svg')).color,
     meuble: /gradient/.test(getComputedStyle(document.getElementById('pgrid')).backgroundImage),
-    paquet: !!ic && !med.classList.contains('pphoto') && getComputedStyle(ic).borderTopWidth === '4px' && /gradient/.test(getComputedStyle(med).backgroundImage),
+    // 25.08 — « pas de professionnalisme » : l'article sans photo est dans la MÊME carte blanche que les autres, son dessin à la couleur du rayon.
+    paquet: !!ic && !med.classList.contains('pphoto') && getComputedStyle(ic).backgroundColor === 'rgb(255, 255, 255)' && getComputedStyle(ic).color !== 'rgb(0, 0, 0)' && /gradient/.test(getComputedStyle(med).backgroundImage),
     h: Math.round(tu.getBoundingClientRect().height),
     planche: getComputedStyle(tu.querySelector('.pcard-overlay')).backgroundColor,
   };
@@ -77,7 +78,7 @@ t(c.store, 'le store de la devanture pend sous la barre du haut');
 t(c.dessins && c.mots[0] === 'Tout' && c.mots.includes('Alimentation') && c.mots.includes('Hygiène'), `chaque rayon a son dessin, et garde son mot (${c.mots.join(', ')})`);
 t(c.hyg === 'rgb(83, 74, 183)', `le dessin du rayon est dans la couleur de ses articles (Hygiène : ${c.hyg})`);
 t(c.meuble, 'les rangées sont dans un même meuble (mur et montants derrière la grille)');
-t(c.paquet && c.planche === 'rgb(168, 120, 60)' && c.h <= 124, `un article sans photo est un paquet posé sur la planche, la tuile reste à ${c.h} px`);
+t(c.paquet && c.planche === 'rgb(168, 120, 60)' && c.h <= 124, `un article sans photo est dans sa carte blanche sur la planche, la tuile reste à ${c.h} px`);
 t(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 await ctx.close();
 
