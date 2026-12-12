@@ -9,10 +9,11 @@ const b = await chromium.launch();
 const db = nouvelleBoutique(); db.cfg.facon = 'detail';
 const { ctx, p, errs } = await ouvrirCaisse(b, port, db, { tactile: true });
 await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(500);
-const barre = sc => p.evaluate(sc => [...document.querySelectorAll('#' + sc + ' .bnav > *')].map(x => ({ c: x.className, t: x.innerText.replace(/\s+/g, ' ').trim(), fond: x.querySelector('.ne,i') ? getComputedStyle(x.querySelector('.ne,i')).backgroundColor : '' })), sc);
+const barre = sc => p.evaluate(sc => [...document.querySelectorAll('#' + sc + ' .bnav > *')].map(x => ({ c: x.className, t: x.innerText.replace(/\s+/g, ' ').trim(), fond: x.querySelector('.ne,i') ? getComputedStyle(x.querySelector('.ne,i')).backgroundColor : '', dessin: x.querySelector('.ne') ? getComputedStyle(x.querySelector('.ne')).color : '' })), sc);
 const c = await barre('s-caisse');
 t(c.map(x => x.t).join(',') === 'Vendre,Stock,Ajouter,Ma journée,Dettes', `la barre du bas : ${c.map(x => x.t).join(' · ')}`);
-const fonds = c.filter(x => /\bni\b/.test(x.c)).map(x => x.fond);
+// 25.08 — la couleur du lieu est sur son DESSIN (au repos, plus de pastille ; le lieu actif reste plein).
+const fonds = c.filter(x => /\bni\b/.test(x.c)).map(x => /\bon\b/.test(x.c) ? x.fond : x.dessin);
 t(new Set(fonds).size === 4, `chaque lieu a sa couleur (${fonds.join(' / ')})`);
 t(fonds[0] === 'rgb(217, 119, 6)', 'le lieu où l\'on est est plein (orange pour Vendre)');
 for (const sc of ['s-stock', 's-rapports', 's-clients']) { const x = await barre(sc); t(x.length === 5 && x[2].t === 'Ajouter', `« Ajouter » au centre aussi dans ${sc.slice(2)}`); }

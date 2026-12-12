@@ -44,6 +44,14 @@ t(m.c.every(x => Math.abs(x.w - ref.w) <= 1 && Math.abs(x.h - ref.h) <= 1), `cha
 t(m.c.every(x => x.fond === 'rgb(255, 255, 255)' && x.rayon >= 8 && x.ombre), 'toutes blanches, coins arrondis, même ombre (avant : nue sur la planche, ou encadrée, ou paquet dessiné)');
 t(new Set(m.e).size === 1, `les étiquettes de prix sont à la même hauteur dans chaque tuile, famille comprise (${m.e.join(', ')} px)`);
 t(m.chips.length >= 3 && m.chips.every(x => x.h === m.chips[0].h && x.r === m.chips[0].r), `les boutons de rayons ont tous la même forme (${m.chips.map(x => x.h + 'px/r' + x.r).join(' · ')})`);
+const nav = await p.evaluate(() => {
+  const items = [...document.querySelector('#s-caisse .bnav, .bnav').querySelectorAll('.ni, .nadd')].filter(e => e.getBoundingClientRect().width > 0);
+  const nom = e => e.querySelector('.nl') || e;
+  return { fonds: items.filter(e => e.classList.contains('ni') && !e.classList.contains('on')).map(e => getComputedStyle(e.querySelector('.ne')).backgroundColor),
+    bas: items.map(e => { if (e.classList.contains('nadd')) return Math.round(e.getBoundingClientRect().bottom - parseFloat(getComputedStyle(e).paddingBottom)); return Math.round(nom(e).getBoundingClientRect().bottom); }) };
+});
+t(nav.fonds.every(c => c === 'rgba(0, 0, 0, 0)'), `au repos, plus de pastille de couleur : seul le lieu où l'on est s'allume (${nav.fonds.join(' · ')})`);
+t(Math.max(...nav.bas) - Math.min(...nav.bas) <= 3, `les cinq noms du bas sur la même ligne, « Ajouter » compris (${nav.bas.join(', ')} px)`);
 t(m.monte <= 14, `« + » ne monte plus que de ${m.monte} px au-dessus de la barre (avant : 20 px sur les prix)`);
 
 // Le total du jour : une petite pastille dans le coin, l'icône reste visible

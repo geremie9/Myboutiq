@@ -26,11 +26,11 @@ await p.evaluate(() => {
   window.__dit = []; parler = window.__parlerVrai; window.speechSynthesis.speak = u => window.__dit.push(u.text); window.speechSynthesis.cancel = () => {};
 });
 const etat = () => p.evaluate(() => { const m = document.getElementById('mic-pouce'), r = m.getBoundingClientRect();
-  return { vu: getComputedStyle(m).display !== 'none' && r.width >= 60, rouge: m.classList.contains('ecoute'), bas: innerHeight - r.bottom, droite: innerWidth - r.right, texte: m.innerText.trim(), panier: JSON.parse(JSON.stringify(panier)) }; });
+  return { vu: getComputedStyle(m).display !== 'none' && r.width >= 56, rouge: m.classList.contains('ecoute'), bas: innerHeight - r.bottom, droite: innerWidth - r.right, texte: m.innerText.trim(), panier: JSON.parse(JSON.stringify(panier)) }; });
 
-// ── 1. Il est là, sous le pouce ──
+// ── 1. Il est là, sous le pouce ── (25.08 : 58 px au lieu de 66, pour moins couvrir les articles)
 let e = await etat();
-t(e.vu && e.bas < 160 && e.droite < 30, `à la caisse : un micro de 66 px en bas à droite, sous le pouce (${Math.round(e.bas)} px du bas)`);
+t(e.vu && e.bas < 160 && e.droite < 30, `à la caisse : un micro de 58 px en bas à droite, sous le pouce (${Math.round(e.bas)} px du bas)`);
 t(e.texte === 'Parle', `il dit ce qu'il fait : « ${e.texte} »`);
 
 // ── 2. Une tape, une commande : au panier, et relue ──
