@@ -17,9 +17,12 @@ t(u[70] === 'L' && u[73] === 'L', `« Huile de palme » se vend au litre, quelle
 t(u[71] === 'pièce', '« Huile de palme 1 L » est une bouteille : à la pièce');
 t(u[72] === 'pièce', 'une huile de palme réglée « à la pièce » dans sa fiche le reste');
 await p.evaluate(() => { renderProd(DB.articles); document.getElementById('pc-70').click(); });
-await p.waitForTimeout(200);
+await p.waitForTimeout(300);
+// 25.08 — la tuile pose 1 L ; « ⚖ Autre » (la barre) ouvre la feuille, dont le choix remplace.
+const pose = await p.evaluate(() => panier['70-0']);
+await p.evaluate(() => mesureBarre()); await p.waitForTimeout(200);
 const f = await p.evaluate(() => ({ o: document.getElementById('ov-qte').classList.contains('show'), art: document.getElementById('qte-art').textContent }));
-t(f.o && /\/\s?L/.test(f.art), `la tuile ouvre la feuille des mesures (« ${f.art} »)`);
+t(pose === 1 && f.o && /\/\s?L/.test(f.art), `la tuile pose 1 L, « ⚖ Autre » ouvre la feuille des mesures (« ${f.art} »)`);
 await p.evaluate(() => qtePourMontant(500)); await p.waitForTimeout(100);
 t(await p.evaluate(() => panier['70-0'] === 0.5), '« pour 500 » : un demi-litre au panier');
 t(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));

@@ -19046,10 +19046,18 @@ function _vendreDose(p,d){
 // question des deux demandes, le patron a tranché le 23/11 : « une touche =
 // l'habitude ». Le badge « 1 ⚖ » de la tuile ouvre la feuille pour changer ;
 // tous les autres chemins (appui long, panier, vente rapide) l'ouvrent.
+// ⭐ 25.08 — « JE PRÉFÈRE CETTE FAÇON DE VENDRE EN KG, ET AUTRE PRODUIT COMME
+// LITRE OU AUTRE » (le patron, 11/12, sa capture de la barre « ½ kg · 2 kg ·
+// Autre · sac »). Cette barre ne venait qu'APRÈS trois ventes identiques (une
+// habitude) ; avant, la touche ouvrait la feuille « Quantité » — une question
+// de plus, sur chaque article neuf. Maintenant, sans habitude, une touche pose
+// UNE unité (1 kg, 1 L, 1 cuvette : mesuré en 24.13, ses ventes de riz font
+// 1 kg) et la barre propose aussitôt ½, 2, « Autre » (la feuille) et le sac.
 function vendreMesureTuile(p,v){
   _qteRemplace=null;_qteArt=p;_qteVar=v||null;
   var d=null;try{d=_doseHabituelle(p);}catch(e){}
   if(d&&_vendreDose(p,d))return;
+  if(_vendreDose(p,{k:'q',q:1}))return;   // 25.08 — une unité, la barre fait le reste (sortes d'une famille comprises)
   ouvrirQteMesure(p,false,v||null);
 }
 // Le badge « 1 ⚖ » : la feuille, et ce qu'il choisit REMPLACE ce qui est au panier.
@@ -26005,7 +26013,9 @@ function _barreMaj(nb,total){
   if(om)L=L.slice(0,oc?0:1);
   var _u=om?(function(){try{return uniteArt(om.p);}catch(e){return 'kg';}})():'';
   box.innerHTML=(om?(om.alt.map(function(x){
-      return '<button type="button" class="qct qct-m" onclick="mesureBarre('+x+')">⚖ '+escH(_qteCourt(x))+' <small>'+escH(_u)+'</small></button>';
+      // 25.08 — « 2 cuvette » : le pluriel des mesures du marché (kg et L ne s'accordent pas).
+      var _ux=(x>1&&_u!=='kg'&&_u!=='L'&&!/[sxz]$/i.test(_u))?_u+'s':_u;
+      return '<button type="button" class="qct qct-m" onclick="mesureBarre('+x+')">⚖ '+escH(_qteCourt(x))+' <small>'+escH(_ux)+'</small></button>';
     }).join('')+'<button type="button" class="qct qct-m qct-n" onclick="mesureBarre()">⚖ '+escH(fr?'Autre':'Other')+'</button>'):'')
     +(oc?('<button type="button" class="qct qct-o" onclick="cartonOffre()">'+(function(){try{return _iconeCont(oc.g.mot);}catch(e){return '📦';}})()
       +' '+escH(oc.g.mot||'carton')+(oc.g.px>0?(' <small>'+escH(_fmtBillet(Math.round(oc.g.px)))+'</small>'):(' <small>'+escH((fr?'de ':'of ')+oc.g.n)+'</small>'))+'</button>'):'')

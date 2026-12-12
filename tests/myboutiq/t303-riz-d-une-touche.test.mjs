@@ -14,9 +14,10 @@ d.articles[3].um = 'L'; d.articles[3].px = 1300;                            // H
 const { ctx, p, errs } = await ouvrirCaisse(b, port, d);
 const touche = (id) => p.evaluate((id) => { window.__toasts = []; document.querySelectorAll('.ov').forEach(x => x.classList.remove('show')); document.getElementById('pc-' + id).click(); return { feuille: document.getElementById('ov-qte').classList.contains('show'), q: panier[id + '-0'] || 0, total: calcTotal(), toast: window.__toasts.slice(-1)[0] || '', hab: document.getElementById('qte-hab').innerText.replace(/\s+/g, ' ').trim() }; }, id);
 
-// ── 1. Pas encore de ventes : la feuille, comme avant (rien n'est deviné) ──
+// ── 1. Pas encore de ventes : 25.08, une touche pose 1 kg, la barre propose le reste ──
+// (le patron, 11/12 : « je préfère cette façon de vendre en kg » — avant, la feuille s'ouvrait)
 let r = await touche(2);
-t(r.feuille && r.q === 0 && r.hab === '', 'première fois : la feuille s\'ouvre, rien n\'est ajouté au hasard');
+t(!r.feuille && r.q === 1, `première fois : une touche pose 1 kg, sans feuille (${r.q} kg) — la barre propose ½, 2, « Autre »`);
 await p.evaluate(() => viderPanier());
 
 // ── 2. Trois ventes d'1 kg : la tuile vend le kilo d'une touche ──
@@ -59,7 +60,10 @@ const melange = await p.evaluate(async () => {
   viderPanier(); return true;
 });
 r = await touche(4);
-t(r.feuille && r.q === 0 && /Comme d'habitude/i.test(r.hab) && /1 L/.test(r.hab) && /½|0,5 L|0.5 L/.test(r.hab), `huile vendue 1 L, ½ L, 2 L… : pas d'habitude nette, la feuille s'ouvre avec ses doses en tête (« ${r.hab} »)`);
+t(!r.feuille && r.q === 1, `huile vendue 1 L, ½ L, 2 L… : pas d'habitude nette, une touche pose 1 L (25.08)`);
+// « ⚖ Autre » sur la barre : la feuille, ses doses en tête (le choix remplace le litre posé)
+r = await p.evaluate(() => { mesureBarre(); return { feuille: document.getElementById('ov-qte').classList.contains('show'), hab: document.getElementById('qte-hab').innerText.replace(/\s+/g, ' ').trim() }; });
+t(r.feuille && /Comme d'habitude/i.test(r.hab) && /1 L/.test(r.hab) && /½|0,5 L|0.5 L/.test(r.hab), `« ⚖ Autre » ouvre la feuille avec ses doses en tête (« ${r.hab} »)`);
 const vt = await p.evaluate(() => { qteDose(0); return { q: panier['4-0'], f: document.getElementById('ov-qte').classList.contains('show') }; });
 t(vt.q > 0 && !vt.f, `une dose d'habitude se vend d'une touche dans la feuille (${vt.q} L)`);
 // Une vente annulée ne fait pas une habitude.

@@ -80,11 +80,10 @@ for (const facon of ['detail', 'gros']) {
   await p.locator('#pc-6 .pbas > *').first().click(); await p.waitForTimeout(250);
   t(await q(p, '6-0') === 25, `${F}, toucher sa barre = un carton de 24 (${await q(p, '6-0')})`);
   await p.locator('#pc-20 .ppr-ov').click(); await p.waitForTimeout(300);
-  const qte = await p.evaluate(() => !!document.querySelector('#ov-qte.show'));
-  t(qte && await q(p, '20-0') === 0, `${F}, toucher le sucre demande les kilos, jamais un sac d'office`);
-  await p.evaluate(() => document.getElementById('ov-qte').classList.remove('show'));
+  // 25.08 — une touche pose 1 kg (la barre propose ½, 2, « Autre », le sac) : jamais un sac d'office.
+  t(await q(p, '20-0') === 1, `${F}, toucher le sucre pose 1 kg, jamais un sac d'office (${await q(p, '20-0')})`);
   await p.locator('#pc-20 .pbas > *').first().click(); await p.waitForTimeout(250);
-  t(await q(p, '20-0') === 50, `${F}, la barre du sucre = un sac de 50 kg (${await q(p, '20-0')})`);
+  t(await q(p, '20-0') === 51, `${F}, la barre du sucre ajoute un sac de 50 kg (${await q(p, '20-0')} kg)`);
   await p.evaluate(() => viderPanier());
 
   // ── 4) LE CARTON SANS PRIX ──

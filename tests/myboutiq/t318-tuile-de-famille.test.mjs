@@ -53,9 +53,12 @@ t(await p.evaluate(() => /1/.test((document.querySelector('#pc-105 .fam-band .fb
 await p.evaluate(() => { document.querySelectorAll('.ov').forEach(x => x.classList.remove('show')); viderPanier(); varQtys = {}; });
 
 // ── 3. Une famille au kilo : la photo ouvre la feuille des mesures ──
-await p.click('#pc-202 .vtile', { position: { x: 55, y: 80 } });
+await p.click('#pc-202 .vtile', { position: { x: 55, y: 80 } }); await p.waitForTimeout(300);
+// 25.08 — la photo pose 1 kg de la sorte du moment ; « ⚖ Autre » ouvre sa feuille (le choix remplace).
+const pose = await p.evaluate(() => panier['202-1']);
+await p.evaluate(() => mesureBarre()); await p.waitForTimeout(200);
 const f = await p.evaluate(() => ({ ouverte: document.getElementById('ov-qte').classList.contains('show'), art: document.getElementById('qte-art').textContent }));
-t(f.ouverte && /Riz parfumé/.test(f.art), `Riz (au kilo) : la sorte du moment ouvre sa feuille — « ${f.art} »`);
+t(pose === 1 && f.ouverte && /Riz parfumé/.test(f.art), `Riz (au kilo) : la sorte du moment, 1 kg d'une touche, « ⚖ Autre » ouvre sa feuille — « ${f.art} »`);
 await p.evaluate(() => { qtePourMontant(200); });
 t(await p.evaluate(() => panier['202-1'] === 0.25), 'pour 200 : 0,25 kg de riz parfumé (800 le kilo)');
 await p.evaluate(() => { viderPanier(); varQtys = {}; });

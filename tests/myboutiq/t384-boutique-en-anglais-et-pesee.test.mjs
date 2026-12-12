@@ -27,7 +27,9 @@ const neuve = () => { const d = nouvelleBoutique(); d.articles = []; d.ventes = 
   // La feuille de pesée parle anglais jusqu'au bout
   const sugar = await p.evaluate(() => DB.articles.find(x => x.nm === 'Sugar').id);
   await p.evaluate(() => document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')));
+  // 25.08 — la tuile pose 1 kg ; avant sa 1re vente la barre attend (24.77), le badge « ⚖ » ouvre la pesée.
   await p.click('#pc-' + sugar); await p.waitForTimeout(400);
+  await p.evaluate(id => changerQteMesure(DB.articles.find(x => x.id === id)), sugar); await p.waitForTimeout(300);
   const f = await p.evaluate(() => ({ vu: document.getElementById('ov-qte').classList.contains('show'), add: document.getElementById('qte-add').textContent, autre: document.getElementById('qte-autre-t').textContent }));
   t(f.vu && f.add === 'Add to basket' && f.autre === 'Other', `la pesée en anglais : « ${f.add} », « ${f.autre} » (avant : « Ajouter au panier »)`);
   t(!errs.length, `aucune erreur JavaScript (${errs.slice(0, 2).join(' / ')})`);
@@ -67,6 +69,9 @@ const neuve = () => { const d = nouvelleBoutique(); d.articles = []; d.ventes = 
   const riz = await p.evaluate(() => DB.articles.find(x => x.nm === 'Riz').id);
   await p.evaluate(() => document.querySelectorAll('.ov').forEach(o => o.classList.remove('show')));
   await p.click('#pc-' + riz); await p.waitForTimeout(400);
+  // 25.08 — une touche pose 1 kg (plus de feuille d'office) ; le badge « ⚖ » ouvre la pesée, qui remplace.
+  t(await p.evaluate(r => panier[r + '-0'] === 1 && !document.getElementById('ov-qte').classList.contains('show'), riz), 'le riz : une touche pose 1 kg, sans feuille (25.08)');
+  await p.evaluate(r => changerQteMesure(DB.articles.find(x => x.id === r)), riz); await p.waitForTimeout(300);
   const vis = sel => p.evaluate(sel => { const e = document.querySelector(sel); return !!e && !!e.offsetParent; }, sel);
   t(await vis('#ov-qte .qte-b') && await vis('#qte-mt .qte-mt-ch button') && await vis('#qte-autre-b'), 'la pesée montre les montants, les poids et « ✏️ Autre »');
   t(!(await vis('#qte-inp')) && !(await vis('#qte-mt-i')) && !(await vis('#qte-add')), 'les deux champs à taper et « Ajouter au panier » attendent « Autre » (avant : cinq zones)');
@@ -79,6 +84,7 @@ const neuve = () => { const d = nouvelleBoutique(); d.articles = []; d.ventes = 
   // « Autre » : il tape 1,5 kg
   await p.evaluate(() => viderPanier());
   await p.click('#pc-' + riz); await p.waitForTimeout(400);
+  await p.evaluate(r => changerQteMesure(DB.articles.find(x => x.id === r)), riz); await p.waitForTimeout(300);
   await p.locator('#qte-autre-b').click(); await p.waitForTimeout(200);
   t(await vis('#qte-inp') && await vis('#qte-mt-i') && await vis('#qte-add') && !(await vis('#qte-autre-b')), '« ✏️ Autre » ouvre les deux champs et « Ajouter au panier »');
   await p.locator('#qte-inp').fill('1.5'); await p.locator('#qte-add').click(); await p.waitForTimeout(300);

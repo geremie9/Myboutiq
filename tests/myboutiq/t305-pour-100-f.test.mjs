@@ -35,8 +35,11 @@ r = await pour(91, 100);
 t(r.q > 0 && r.total === 100, `pour 100 F, ça passe (${r.q} kg)`);
 
 // ── 3. La cuvette de tomates : du vrac, elle se vend pour 100 F ──
-const cv = await p.evaluate(() => { viderPanier(); window.__toasts = []; document.querySelectorAll('.ov').forEach(x => x.classList.remove('show')); document.getElementById('pc-92').click(); const f = document.getElementById('ov-qte').classList.contains('show'); const l = document.getElementById('qte-poids-l').textContent; const b100 = [...document.querySelectorAll('#qte-mt button')].find(x => x.textContent.trim() === '100'); if (b100) b100.click(); return { f, l, q: panier['92-0'] || 0, total: calcTotal() }; });
-t(cv.f && /En cuvette/.test(cv.l), `la tuile de la cuvette ouvre la feuille des doses (« ${cv.l} »)`);
+const cvq = await p.evaluate(() => { viderPanier(); window.__toasts = []; document.querySelectorAll('.ov').forEach(x => x.classList.remove('show')); document.getElementById('pc-92').click(); return panier['92-0'] || 0; });
+await p.waitForTimeout(300);   // la barre se pose juste après la touche
+const cv = await p.evaluate((q1) => { mesureBarre(); const f = document.getElementById('ov-qte').classList.contains('show'); const l = document.getElementById('qte-poids-l').textContent; const b100 = [...document.querySelectorAll('#qte-mt button')].find(x => x.textContent.trim() === '100'); if (b100) b100.click(); return { q1, f, l, q: panier['92-0'] || 0, total: calcTotal() }; }, cvq);
+// 25.08 — une touche pose 1 cuvette ; « ⚖ Autre » (la barre) ouvre la feuille des doses, qui REMPLACE.
+t(cv.q1 === 1 && cv.f && /En cuvette/.test(cv.l), `la tuile pose 1 cuvette, « ⚖ Autre » ouvre la feuille des doses (« ${cv.l} »)`);
 t(cv.total === 100 && cv.q === 0.05, `pour 100 F de tomates : ${cv.q} cuvette, ${cv.total} F`);
 // Trois cuvettes entières vendues : une touche en vend une, comme le kilo.
 for (let i = 0; i < 3; i++) await vendre(p, { lignes: [[92, 1]] });

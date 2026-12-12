@@ -33,9 +33,13 @@ await p.setViewportSize({ width: 360, height: 640 });
 // ── 1) LA TUILE : LE KILO, LE LITRE, LA CUVETTE, LE KILO À SAC ─────────
 for (const [id, nm] of [[40, 'Sucre'], [41, 'Huile'], [42, 'Tomates'], [43, 'Riz']]) {
   await p.evaluate(id => { renderProd(DB.articles); document.getElementById('pc-' + id).scrollIntoView({ block: 'center' }); }, id);
-  await p.tap('#pc-' + id); await p.waitForTimeout(200);
+  // 25.08 — la tuile pose UNE unité (1 kg, 1 L, 1 cuvette) et la barre propose ½, 2, « ⚖ Autre » ;
+  // « Autre » ouvre la feuille (« pour un montant », ¼ · ½ · 1 · 2 · 5), dont le choix remplace.
+  await p.tap('#pc-' + id); await p.waitForTimeout(300);
+  const pose = await p.evaluate(id => panier[id + '-0'], id);
+  await p.tap('#fbil .qct-n'); await p.waitForTimeout(250);
   const f = await feuille(p);
-  t(f.ouverte && f.montant && f.poids === 5 && f.panier === '{}', `${nm} : la tuile ouvre la feuille (« pour un montant », ¼ · ½ · 1 · 2 · 5), rien n'est posé avant (${f.art})`);
+  t(pose === 1 && f.ouverte && f.montant && f.poids === 5, `${nm} : la tuile pose 1 (${pose}), « ⚖ Autre » ouvre la feuille (« pour un montant », ¼ · ½ · 1 · 2 · 5) (${f.art})`);
   await fermer(p);
 }
 
@@ -52,7 +56,7 @@ f = await feuille(p);
 t(f.ouverte && !f.pave, '« Au kilo » dans le pavé du sac : la feuille des mesures');
 await fermer(p);
 await p.evaluate(() => venteRapide(40)); await p.waitForTimeout(150);
-t((await feuille(p)).ouverte, 'la vente rapide du sucre : la feuille');
+t(await p.evaluate(() => panier['40-0'] === 1), 'la vente rapide du sucre : 1 kg, comme la tuile (25.08), la barre propose le reste');
 await fermer(p);
 await p.evaluate(() => venteRapideSorte(44, 2)); await p.waitForTimeout(150);
 f = await feuille(p);
@@ -60,7 +64,7 @@ t(f.ouverte && f.panier === '{}' && /crue/.test(f.art), `la vente rapide d'une s
 await fermer(p);
 await p.evaluate(() => { renderProd(DB.articles); document.getElementById('pc-44').scrollIntoView({ block: 'center' }); });
 await p.tap('#pc-44 .vtile', { position: { x: 55, y: 80 } }); await p.waitForTimeout(200);
-t((await feuille(p)).ouverte, 'la tuile d\'une famille au kilo (sa sorte du moment) : la feuille');
+t(await p.evaluate(() => Object.keys(panier).some(k => /^44-/.test(k) && panier[k] === 1)), 'la tuile d\'une famille au kilo (sa sorte du moment) : 1 kg de cette sorte (25.08)');
 await fermer(p);
 
 // ── 3) LA DOSE HABITUELLE : UNE TOUCHE SUR LA TUILE (choix du patron, 23/11) ─
@@ -96,7 +100,7 @@ await ctx.close();
   await p.evaluate(() => { renderProd(DB.articles); const a = DB.articles.find(x => x.nm === 'Riz'); document.getElementById('pc-' + a.id).scrollIntoView({ block: 'center' }); });
   const id = await p.evaluate(() => DB.articles.find(x => x.nm === 'Riz').id);
   await p.tap('#pc-' + id); await p.waitForTimeout(200);
-  t((await feuille(p)).ouverte, 'et le riz de l\'étagère se vend par la feuille');
+  t(await p.evaluate(id => panier[id + '-0'] === 1, id), 'et le riz de l\'étagère se vend au kilo d\'une touche (25.08)');
   await ctx.close();
 }
 

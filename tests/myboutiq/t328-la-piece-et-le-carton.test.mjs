@@ -101,7 +101,7 @@ const su = await p.evaluate(() => { const x = DB.articles.find(a => a.id === 60)
 t(su.um === 'kg' && su.n === 50 && su.mot === 'sac' && su.px === 32000 && su.nm === 'Sucre', `le sucre se vend au kilo, sac de 50 kg à 32 000 (${JSON.stringify(su)})`);
 await p.evaluate(() => { DB.cfg.venteDeverrouillee = false; save(); });
 await voir(60); await p.waitForTimeout(150); await p.tap('#pc-60'); await p.waitForTimeout(200);
-t(await p.evaluate(() => document.getElementById('ov-qte').classList.contains('show') && panier['60-0'] === undefined), 'en vente, sa tuile ouvre la feuille des mesures (24.08), comme tout ce qui se pèse');
+t(await p.evaluate(() => !document.getElementById('ov-qte').classList.contains('show') && panier['60-0'] === 1), 'en vente, sa tuile pose 1 kg (25.08), comme tout ce qui se pèse — la barre propose le reste, jamais un sac d\'office');
 await p.evaluate(() => { document.querySelectorAll('.ov.show').forEach(o => o.classList.remove('show')); viderPanier(); DB.cfg.venteDeverrouillee = true; save(); });
 // L'unité seule, sans sac : elle s'enregistre.
 await p.evaluate(() => ouvrirPieceCarton(61)); await p.waitForTimeout(150);

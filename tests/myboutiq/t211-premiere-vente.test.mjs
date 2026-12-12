@@ -97,10 +97,12 @@ const prixPad = async (p, prix, nom) => {
   // ── 4) LA PREMIÈRE VENTE, EN VRAIS CLICS ──
   await p.evaluate(() => { document.querySelectorAll('.ov').forEach(x => x.classList.remove('show')); window.__toasts = []; });
   await p.locator('#pc-' + riz.id).click(); await p.waitForTimeout(300);
-  // 24.08 — Riz se vend au kilo : la feuille des mesures s'ouvre (¼ · ½ · 1 · 2 · 5,
-  // « pour un montant »). Il touche « 1 ».
-  t(await ouvert(p, 'ov-qte'), 'toucher « Riz » ouvre la feuille des mesures (il est au kilo)');
-  await p.locator('#ov-qte [onclick="qteRapide(1)"]').click(); await p.waitForTimeout(300);
+  // 25.08 — Riz se vend au kilo : une touche pose 1 kg, et la barre propose
+  // aussitôt ½ kg, 2 kg, « Autre » et le sac (le patron, 11/12 : « je préfère
+  // cette façon »). Avant (24.08) : la feuille des mesures s'ouvrait.
+  // (Sa toute première vente garde un seul bouton, « Encaisser » : la barre attend la suivante, 24.77.)
+  t(!(await ouvert(p, 'ov-qte')) && await p.evaluate(id => panier[id + '-0'] === 1, riz.id),
+    'toucher « Riz » pose 1 kg, sans feuille à remplir (il est au kilo)');
   // 22.98 : le nombre et le total ouvrent toujours le panier (corriger une
   // quantité, un prix négocié)…
   await p.locator('#fcart .csum').click(); await p.waitForTimeout(400);

@@ -20,11 +20,17 @@ const { ctx, p, errs } = await ouvrirCaisse(b, port, d);
 await p.evaluate(() => { parler = window.__parlerVrai; window.__dit = []; window.speechSynthesis.speak = u => window.__dit.push(u.text); window.speechSynthesis.cancel = () => {}; });
 
 // ── 1. Toucher la sorte : la feuille des mesures, à SON prix ──
-const f = await p.evaluate(() => { viderPanier(); varQtys = {}; document.querySelectorAll('#pc-202 .vtile')[1].click(); return { ouverte: document.getElementById('ov-qte').classList.contains('show'), art: document.getElementById('qte-art').textContent, montant: !!document.querySelector('#qte-mt button') }; });
-t(f.ouverte && /Riz brisé — 500/.test(f.art) && f.montant, `toucher « Riz brisé » : la feuille (« ${f.art} »), avec « pour un montant » (avant : 1 kg posé)`);
+// 25.08 — la touche pose 1 kg de la sorte ; « ⚖ Autre » (la barre) ouvre sa feuille, à SON prix,
+// avec « pour un montant » — le défaut de la 24.00 (1 kg, et rien d'autre) ne revient pas.
+const pose = await p.evaluate(() => { viderPanier(); varQtys = {}; document.querySelectorAll('#pc-202 .vtile')[1].click(); return panier['202-2']; });
+await p.waitForTimeout(300);
+const f = await p.evaluate(() => { mesureBarre(); return { ouverte: document.getElementById('ov-qte').classList.contains('show'), art: document.getElementById('qte-art').textContent, montant: !!document.querySelector('#qte-mt button') }; });
+t(pose === 1 && f.ouverte && /Riz brisé — 500/.test(f.art) && f.montant, `toucher « Riz brisé » : 1 kg, et « ⚖ Autre » ouvre sa feuille (« ${f.art} »), avec « pour un montant » (24.00 : 1 kg, et rien d'autre)`);
 let r = await p.evaluate(() => { qtePourMontant(200); return { panier: JSON.parse(JSON.stringify(panier)), tot: calcTotal() }; });
 t(r.panier['202-2'] === 0.4 && r.tot === 200, `« pour 200 » : 0,4 kg de riz brisé, 200 F (${JSON.stringify(r.panier)})`);
-r = await p.evaluate(() => { document.querySelectorAll('#pc-202 .vtile')[0].click(); qteRapide(0.25); return { panier: JSON.parse(JSON.stringify(panier)), tot: calcTotal() }; });
+r = await p.evaluate(() => { document.querySelectorAll('#pc-202 .vtile')[0].click(); return 0; });
+await p.waitForTimeout(300);   // 25.08 : 1 kg posé, puis « ⚖ Autre » → ¼ (qui remplace le kilo)
+r = await p.evaluate(() => { mesureBarre(); qteRapide(0.25); return { panier: JSON.parse(JSON.stringify(panier)), tot: calcTotal() }; });
 t(r.panier['202-1'] === 0.25 && r.tot === 400, `« ¼ » sur le riz parfumé : 0,25 kg à 800 = 200 F (total ${r.tot})`);
 
 // ── 2. À la voix ──

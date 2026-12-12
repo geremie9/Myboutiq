@@ -45,9 +45,12 @@ t(r2.um === 'pc' && r2.g === '21000/20300', `« 1 pièce » : Diamaor et Mayor s
 await p.evaluate(() => { document.querySelectorAll('.ov.show').forEach(o => o.classList.toggle('show', false)); DB.cfg.venteDeverrouillee = false; save(); renderProd(DB.articles); });
 const lid = await p.evaluate(() => DB.articles.find(a => /Locale/.test(a.nm) && a.id !== 5).id);
 await p.evaluate(id => document.getElementById('pc-' + id).scrollIntoView({ block: 'center' }), lid); await p.waitForTimeout(150);
-await p.tap('#pc-' + lid); await p.waitForTimeout(250);
+await p.tap('#pc-' + lid); await p.waitForTimeout(300);
+// 25.08 — la tuile pose 1 L ; « ⚖ Autre » (la barre) ouvre la feuille des mesures.
+const lpose = await p.evaluate(id => panier[id + '-0'], lid);
+await p.tap('#fbil .qct-n'); await p.waitForTimeout(250);
 const fl = await p.evaluate(() => ({ ouverte: document.getElementById('ov-qte').classList.contains('show'), tit: document.getElementById('qte-tit').textContent }));
-t(fl.ouverte && /en L/.test(fl.tit), `Huile Locale ouvre la feuille des mesures (« ${fl.tit} »), comme le sucre`);
+t(lpose === 1 && fl.ouverte && /en L/.test(fl.tit), `Huile Locale : 1 L d'une touche, « ⚖ Autre » ouvre la feuille (« ${fl.tit} »), comme le sucre`);
 await p.evaluate(() => { document.querySelectorAll('.ov.show').forEach(o => o.classList.toggle('show', false)); viderPanier(); varQtys = {}; ouvrirVar(DB.articles.find(a => a.id === 5)); }); await p.waitForTimeout(300);
 await p.tap('#var-lst .vtile >> nth=0', { position: { x: 60, y: 60 } }); await p.waitForTimeout(250);
 t(await p.evaluate(() => ((varQtys[1] || 0) === 1 || panier['5-1'] === 1) && !document.getElementById('ov-qte').classList.contains('show')), 'Diamaor, touchée : une bouteille au panier, sans feuille des litres');

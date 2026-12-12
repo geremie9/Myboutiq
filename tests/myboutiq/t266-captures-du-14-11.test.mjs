@@ -30,7 +30,8 @@ const f = await p.evaluate(() => [...document.querySelectorAll('.vtile')].map(v 
     grosLibre: !gr || gr.bottom <= px.top + 1 || gr.top >= px.bottom || gr.left >= px.right, grosSurPhoto: !gr || (gr.top >= im.top && gr.bottom <= im.bottom),
     grosSousNom: !gr || gr.top >= nm.bottom - 1, imgW: Math.round(im.width) }; }));
 t(f.length === 2 && f.every(x => x.photo), 'deux sortes, chacune avec SA photo');
-t(f.every(x => x.imgHaut <= 1 && x.imgH >= 70 && x.prixSous && x.nomSous), `la photo est en haut, entière ; le prix puis le nom dessous, sur l'étiquette (photo ${f[0].imgH} px)`);
+// 25.08 — la photo est dans sa carte blanche : 6 px de marge en haut, comme toutes les tuiles (t437).
+t(f.every(x => x.imgHaut <= 7 && x.imgH >= 70 && x.prixSous && x.nomSous), `la photo est en haut, entière ; le prix puis le nom dessous, sur l'étiquette (photo ${f[0].imgH} px)`);
 // 24.17 — le 14/11 : « sac par-dessus le prix » → posée sur la photo. Les 23 et 24/11 :
 // « certaines images ne se voient pas très bien à cause du bouton » → ni sur le prix,
 // ni sur la photo : sous le nom (t334).

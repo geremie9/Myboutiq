@@ -52,7 +52,8 @@ const b = await chromium.launch();
   await p.evaluate(() => { lang = 'en'; renderProd(DB.articles); document.getElementById('pc-2').scrollIntoView({ block: 'center' }); });
   await p.tap('#pc-2'); await p.waitForTimeout(200);
   const f = await p.evaluate(() => ({ ouverte: document.getElementById('ov-qte').classList.contains('show'), panier: JSON.stringify(panier), ov: [...document.querySelectorAll('.ov.show')].map(o => o.id).join(','), um: DB.articles.find(a => a.id === 2).um, tile: !!document.getElementById('pc-2') }));
-  t(f.ouverte && f.panier === '{}', `toucher « Rice » ouvre la feuille des mesures (pour 100 F, ½ kg), rien posé d'office (${JSON.stringify(f)})`);
+  // 25.08 — « Rice » est bien au kilo : une touche pose 1 kg (pas une pièce), la barre ou le badge « ⚖ » font le reste.
+  t(!f.ouverte && f.um === 'kg' && f.panier === '{"2-0":1}', `toucher « Rice » (au kilo) pose 1 kg, sans feuille d'office (${JSON.stringify(f)})`);
   await ctx.close();
 }
 

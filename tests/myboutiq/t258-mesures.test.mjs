@@ -26,26 +26,30 @@ t(m === '[{"nm":"quart","q":0.25,"px":200},{"nm":"boîte","q":0.2,"px":150}]', `
 
 // ── 2. À la caisse ──
 await p.evaluate(() => document.querySelectorAll('.ov').forEach(x => x.classList.remove('show')));
+// 25.08 — la touche pose 1 kg et la barre propose « ⚖ Autre » : c'est là que
+// ses mesures attendent (le choix REMPLACE le kilo posé).
 await p.locator('#pc-9').tap(); await p.waitForTimeout(400);
+t(await p.evaluate(() => panier['9-0'] === 1), 'toucher le riz pose 1 kg (25.08), la barre propose le reste');
+await p.locator('#fbil .qct-n').tap(); await p.waitForTimeout(400);
 const q0 = await p.evaluate(() => ({ mes: [...document.querySelectorAll('#qte-mes .qte-m')].map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' | '), mt: [...document.querySelectorAll('#qte-mt .qte-mt-ch button')].map(x => x.textContent.replace(/\s/g, '')).join(',') }));
-t(/quart .*200/.test(q0.mes) && /boîte .*150/.test(q0.mes) && q0.mt === '100,200,500,1000', `toucher le riz : ses mesures à leur prix (${q0.mes}), et « pour un montant »`);
+t(/quart .*200/.test(q0.mes) && /boîte .*150/.test(q0.mes) && q0.mt === '100,200,500,1000', `« ⚖ Autre » : ses mesures à leur prix (${q0.mes}), et « pour un montant »`);
 const s0 = await stock(p, 9);
 await p.locator('#qte-mes .qte-m').first().tap(); await p.waitForTimeout(300);
 let tot = await p.evaluate(() => calcTotal());
 t(tot === 200 && (await p.evaluate(() => panier['9-0'])) === 0.25, `un quart : 200 F, pas 175 (${tot})`);
 // ¼ au poids prend le prix de SA mesure
-await p.locator('#pc-9').tap(); await p.waitForTimeout(300);
+await p.evaluate(() => ouvrirQteMesure(DB.articles.find(a => a.id === 9), false)); await p.waitForTimeout(300);   // la feuille en ajout (appui long, panier)
 await p.evaluate(() => qteRapide(0.25)); await p.waitForTimeout(200);
 tot = await p.evaluate(() => calcTotal());
 t(tot === 400, `le bouton ¼ vend aussi le quart à 200 (${tot})`);
 // Pour 500 F
-await p.locator('#pc-9').tap(); await p.waitForTimeout(300);
+await p.evaluate(() => ouvrirQteMesure(DB.articles.find(a => a.id === 9), false)); await p.waitForTimeout(300);   // 25.08 : la feuille en ajout
 await p.locator('#qte-mt .qte-mt-ch button').nth(2).tap(); await p.waitForTimeout(300);
 const c = await p.evaluate(() => ({ tot: calcTotal(), q: panier['9-0'] }));
 // 23.90 — au gramme près : 500 F à 700 le kilo pèsent 0,714 kg (avant, arrondi à 0,71).
 t(c.tot === 900 && Math.abs(c.q - 1.214) < 0.001, `« pour 500 » : 500 F au total (${c.tot}), 0,714 kg pesé (panier ${c.q} kg)`);
 // 1 kg au poids, à côté : le kilo reste à 700
-await p.locator('#pc-9').tap(); await p.waitForTimeout(300);
+await p.evaluate(() => ouvrirQteMesure(DB.articles.find(a => a.id === 9), false)); await p.waitForTimeout(300);   // 25.08 : la feuille en ajout
 await p.evaluate(() => ajouterQteMesure(1)); await p.waitForTimeout(200);
 tot = await p.evaluate(() => calcTotal());
 t(tot === 1600, `et un kilo au poids s'ajoute à 700 (${tot})`);
@@ -65,8 +69,8 @@ const idem = await p.evaluate(() => { const a = JSON.stringify(migrateDBData(JSO
 t(idem, 'une mesure mal formée venue d\'ailleurs est écartée ; les bonnes restent');
 // Un article sans mesure : rien ne change.
 await p.evaluate(() => { document.querySelectorAll('.ov').forEach(x => x.classList.remove('show')); document.getElementById('succ').classList.remove('show'); try { nouvelleVente(); } catch (e) {} DB.articles.push({ id: 10, nm: 'Sucre', e: '📦', cat: 'Alimentation', px: 900, pa: 750, um: 'kg', stk0: 20, al: 0, vd: 0, vr: [] }); renderProd(DB.articles); });
-await p.locator('#pc-10').tap(); await p.waitForTimeout(300);
-await p.evaluate(() => qteRapide(0.5)); await p.waitForTimeout(200);
+await p.locator('#pc-10').tap(); await p.waitForTimeout(300);   // 25.08 : 1 kg posé, la barre propose « ½ kg »
+await p.locator('#fbil .qct-m', { hasText: '½' }).tap(); await p.waitForTimeout(200);   // « ½ kg » REMPLACE le kilo posé
 t((await p.evaluate(() => calcTotal())) === 450, 'sans mesure dite, le demi reste au prix du poids (450)');
 t(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 await ctx.close(); await b.close(); s.close();
