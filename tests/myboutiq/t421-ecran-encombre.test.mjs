@@ -46,8 +46,11 @@ await p.evaluate(() => closeSheet('ov-vides'));
 {
   const x0 = await p.evaluate(() => Math.round(document.getElementById('tabs-c').getBoundingClientRect().left));
   await p.evaluate(() => addPanier(DB.articles.find(a => a.id === 2))); await p.waitForTimeout(250);
-  const r = await p.evaluate(() => ({ x: Math.round(document.getElementById('tabs-c').getBoundingClientRect().left), vis: getComputedStyle(document.getElementById('vides-chip')).visibility }));
-  t(r.vis === 'hidden' && r.x === x0, `un article au panier : « Vides » s'efface sans que les rayons bougent (${x0} → ${r.x} px)`);
+  // 25.13 — invisible, il laissait un trou d'un quart d'écran à gauche de
+  // « Tout » (captures du patron, 12/12) : il reste là, pâli, et ne se touche plus.
+  const r = await p.evaluate(() => { const v = document.getElementById('vides-chip'), c = getComputedStyle(v);
+    return { x: Math.round(document.getElementById('tabs-c').getBoundingClientRect().left), vis: c.visibility, op: Number(c.opacity), pe: c.pointerEvents }; });
+  t(r.vis === 'visible' && r.op < 0.6 && r.pe === 'none' && r.x === x0, `un article au panier : « Vides » pâli (${r.op}), plus touchable, sans que les rayons bougent (${x0} → ${r.x} px)`);
   await p.evaluate(() => viderPanier()); await p.waitForTimeout(250);
   t(await p.evaluate(() => getComputedStyle(document.getElementById('vides-chip')).visibility !== 'hidden'), 'panier vidé : « Vides » revient');
 }

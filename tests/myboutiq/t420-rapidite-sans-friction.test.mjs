@@ -30,9 +30,15 @@ const boutique = () => { const d = nouvelleBoutique(); for (let i = 0; i < 60; i
   // La barre du panier ouverte SANS billets (une bière consignée) : là où la règle `:has` gagnait.
   await p.evaluate(() => { viderPanier(); addPanier(DB.articles.find(a => a.id === 1), 0); document.getElementById('annul-chip').classList.add('show'); });
   await p.waitForTimeout(900);   // le micro glisse (transition)
-  const a = await p.evaluate(() => ({ vu: document.body.classList.contains('annul-vu'), bil: document.getElementById('fcart').classList.contains('avec-bil'), micp: getComputedStyle(document.getElementById('mic-pouce')).bottom }));
-  // 24.96 — « Vides » n'est plus un rond flottant (ligne des rayons) : seul le micro monte.
-  t(a.vu && !a.bil && a.micp === '148px', `« Annuler la vente » visible, barre ouverte : le micro monte au-dessus (${a.micp})`);
+  // 25.13 — panier ouvert, le micro se range DANS la barre du panier (t443) :
+  // ce qui compte reste qu'il ne couvre pas « Annuler la vente ».
+  const a = await p.evaluate(() => { const m = document.getElementById('mic-pouce').getBoundingClientRect(), c = document.getElementById('annul-chip').getBoundingClientRect();
+    // Le bouton « Annuler » reste lisible et touchable sur toute sa largeur :
+    // s'ils se croisent, c'est lui qui est au-dessus (couche 190 contre 61).
+    let sur = false;
+    for (let x = c.left + 4; x < c.right - 4; x += 6) { const e = document.elementFromPoint(x, (c.top + c.bottom) / 2); if (!e || !e.closest('#annul-chip')) { sur = true; break; } }
+    return { vu: document.body.classList.contains('annul-vu'), bil: document.getElementById('fcart').classList.contains('avec-bil'), sur, dans: document.getElementById('mic-pouce').classList.contains('dans-panier') }; });
+  t(a.vu && !a.bil && a.dans && !a.sur, `« Annuler la vente » visible, barre ouverte : le micro rangé dans la barre ne la couvre pas, elle reste touchable partout (${JSON.stringify(a)})`);
   await p.evaluate(() => { document.getElementById('ov-libre').classList.add('show'); });
   await p.waitForTimeout(50);
   const o = await p.evaluate(() => ({ ov: document.body.classList.contains('ov-ouverte'), chip: getComputedStyle(document.getElementById('annul-chip')).display }));
