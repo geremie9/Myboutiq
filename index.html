@@ -2960,6 +2960,25 @@ body.avec-panier.avec-bil #conn-bar.mini{bottom:210px!important}
 .bamt{font-size:21px;font-weight:900}.bcard.bon .bamt{color:#1B5E20}.bcard.bad .bamt{color:#B71C1C}
 .bnxt{width:100%;background:var(--P);color:var(--A);border:none;border-radius:12px;padding:13px;font-size:15px;font-weight:800;font-family:'Outfit',sans-serif;cursor:pointer;margin-top:6px}
 .bnxt:active{transform:scale(.97)}
+/* ⭐ 25.15 — « UNE COULEUR, UN SENS » (le style « comptoir », accepté par le
+   patron le 13/12). Le bouton qui VALIDE une fenêtre était tantôt vert
+   (« Confirmer la vente », « Vendre »), tantôt noir à lettres jaunes
+   (« Ajouter au stock », « Enregistrer — prêt à vendre ») : il faut le LIRE
+   pour savoir que c'est lui. Dans les fenêtres, il est vert, comme
+   « Encaisser » : vert = on valide, partout. Un bouton qui porte sa propre
+   couleur (rouge d'une suppression…) la garde : le style écrit sur lui
+   passe devant. */
+.ov .bnxt{background:var(--G);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.18)}
+.ov .bnxt svg.ic{stroke:#fff}
+/* La réponse au toucher : un « +1 » part du doigt et vole jusqu'au panier,
+   le compteur du panier saute. Il n'a plus à regarder le panier pour
+   savoir que c'est pris. */
+.vol-plus{position:fixed;z-index:180;pointer-events:none;min-width:30px;height:30px;padding:0 7px;border-radius:15px;
+  background:var(--G);color:#fff;font:900 14px/30px 'Outfit',sans-serif;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.25);
+  transition:transform .45s cubic-bezier(.5,-.3,.7,1),opacity .45s ease-in}
+.cbub.saute{animation:cbSaute .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes cbSaute{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.vol-plus{transition:none}.cbub.saute{animation:none}}
 .bbk{background:none;border:none;color:var(--B);font-size:14px;font-weight:700;cursor:pointer;margin-bottom:10px;font-family:'Outfit',sans-serif;display:flex;align-items:center;gap:5px;min-height:44px;min-width:44px;justify-content:center;padding:0 6px}
 .arcp{display:flex;align-items:center;gap:10px;background:var(--BG);border-radius:12px;padding:10px 12px;margin-bottom:14px}
 .agpx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:52vh;overflow-y:auto;padding-bottom:5px}
@@ -8894,7 +8913,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.14'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.15'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -21647,7 +21666,7 @@ function addPanier(p,v){
     if(!p.rt){showToast(t('stockInsuf'));return;}
     if(cur===maxS){ouvrirNeg(p,v);return;}
   }
-  panier[key]=cur+1;updatePUI(p.id);if(navigator.vibrate)navigator.vibrate(25);
+  panier[key]=cur+1;updatePUI(p.id);   // la vibration part avec le « +1 » (_retourAjout)
 }
 // ══════════════════════════════════════════════════════════════════
 //  VENDRE PAR CARTON / CASIER / SAC / PALETTE
@@ -24594,6 +24613,41 @@ function validerGros(){
   }
   _ajouterLot(p,n);
 }
+// ⭐ 25.15 — LA RÉPONSE À CHAQUE GESTE. Le panier vient de grossir : un
+// « +1 » vole de l'endroit touché jusqu'au panier, le compteur saute, le
+// téléphone vibre et fait un « tic » très bas. Un seul endroit pour tous
+// les chemins (tuile, sorte d'une famille, carton de la barre, voix) :
+// c'est le COMPTE du panier qui monte, quel que soit le geste.
+var _pnbAvant=0,_dernierPoint=null,_ticCtx=null;
+document.addEventListener('pointerdown',function(e){_dernierPoint={x:e.clientX,y:e.clientY,t:Date.now()};},true);
+function _ticVente(){
+  try{if(DB&&DB.cfg&&DB.cfg.sonTouche===false)return;
+    var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    if(!_ticCtx)_ticCtx=new AC();
+    var c=_ticCtx,o=c.createOscillator(),g=c.createGain(),t0=c.currentTime;
+    o.type='sine';o.frequency.setValueAtTime(1150,t0);o.frequency.exponentialRampToValueAtTime(760,t0+0.06);
+    g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.05,t0+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t0+0.09);
+    o.connect(g);g.connect(c.destination);o.start(t0);o.stop(t0+0.1);
+  }catch(e){}
+}
+function _retourAjout(n){
+  try{if(navigator.vibrate)navigator.vibrate(18);}catch(e){}
+  _ticVente();
+  var cc=document.getElementById('cc');if(!cc)return;
+  var vol=function(){cc.classList.remove('saute');void cc.offsetWidth;cc.classList.add('saute');};
+  var pt=_dernierPoint;
+  if(!pt||Date.now()-pt.t>1500){setTimeout(vol,30);return;}
+  var d=document.createElement('div');d.className='vol-plus';d.textContent='+'+(n>0&&n<1?fmtQ(n):Math.max(1,Math.round(n)));
+  d.style.left=Math.round(pt.x-15)+'px';d.style.top=Math.round(pt.y-15)+'px';
+  document.body.appendChild(d);
+  requestAnimationFrame(function(){requestAnimationFrame(function(){
+    try{var r=cc.getBoundingClientRect();
+      if(!(r.width>0)){d.remove();vol();return;}
+      d.style.transform='translate('+Math.round(r.left+r.width/2-pt.x)+'px,'+Math.round(r.top+r.height/2-pt.y)+'px) scale(.55)';d.style.opacity='0.2';
+    }catch(e){}
+  });});
+  setTimeout(function(){try{d.remove();}catch(e){}vol();},470);
+}
 function updatePUI(pid){
   try{var _pF=DB.articles.find(function(x){return x.id==pid;});
     if(_pF&&_famPlate(_pF)){var _bx=document.getElementById('pc-'+pid);if(_bx&&_bx.classList.contains('pfam'))_redessinerFamille(_pF);}}catch(e){}
@@ -24610,6 +24664,7 @@ function updatePUI(pid){
   // compte additionnait les QUANTITÉS, kilos compris. Une pesée est un
   // article ; les pièces se comptent toujours une à une.
   var nbArt=_nbArticlesPanier();
+  try{var _plus=nbArt-_pnbAvant;_pnbAvant=nbArt;if(_plus>0.001)setTimeout(function(){_retourAjout(_plus);},0);}catch(e){}
   try{document.body.classList.toggle('avec-panier',nb>0);}catch(e){}
   if(nb>0){fc.classList.remove('hide');document.getElementById('cc').textContent=fmtQ(nbArt);
     // Les contenants d'abord quand il y en a : c'est le chiffre de la vente
