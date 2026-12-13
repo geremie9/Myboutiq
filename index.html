@@ -22920,7 +22920,14 @@ function _grosPiegeRepondre(k){
     c.pxGros=juste;delete c.grosVu;
     try{save();}catch(e){}
     showToast('✅ '+(fr?('Corrigé : le '+_grosDe(C.p,C.v).mot+' à '+fmt(juste)):('Fixed: '+fmt(juste))));
-  }else if(k===2){c.grosVu=C.px;try{save();}catch(e){}}
+  }else if(k===2){
+    // ⚠️ 25.15 — vu au banc complet (t314, sous charge) : pendant que la
+    // question était ouverte, un enregistrement en arrière-plan passait par
+    // la réparation de la 24.15 (1 400 × 15 = 21 000) ; il répondait « c'est
+    // bien le prix », et le carton partait à 21 000 F. Sa réponse remet le
+    // prix qu'il vient de confirmer, quoi qu'il se soit passé entre-temps.
+    c.pxGros=C.px;c.grosVu=C.px;try{save();}catch(e){}
+  }
   _grosPiegeSuite=null;_grosPiegeCible=null;closeSheet('ov-grospiege');
   try{renderProd(DB.articles);}catch(e){}
   if(typeof suite==='function')suite(k===3);
@@ -28390,14 +28397,22 @@ function majPrixIndicatif(nm,elId){
 // (un emoji en couleur a des pixels colorés, le carré de remplacement est
 // gris) ; sinon on prend un dessin plus ancien. Le test se fait une fois par
 // emoji. Si le téléphone ne colore même pas 😀, on ne juge rien.
-var _emoVu={};
+// ⚠️ Mesuré (banc complet, 13/12) : appelé sur les 465 entrées du catalogue
+// à sa construction, le test coûtait 40 ms sur l'ordinateur du banc — un
+// quart de seconde sur un vieux téléphone — et décalait l'affichage de la
+// caisse (t252 rouge sous charge). Il ne se fait plus qu'à l'AFFICHAGE d'un
+// émoji, sur un seul canevas, et seulement pour les dessins récents (les
+// blocs U+1F900 et au-delà, où sont 🫒, 🫘, 🧄…) : les anciens, tous les
+// téléphones les ont.
+var _emoVu={},_emoCv=null;
+function _emojiRecent(e){for(var i=0;i<e.length;i++){var c=e.codePointAt(i);if(c>0xFFFF)i++;if(c>=0x1F900&&c<=0x1FAFF)return true;}return false;}
 function _emojiOk(e){
   e=String(e||'');if(!e)return false;
   if(_emoVu.hasOwnProperty(e))return _emoVu[e];
   var ok=true;
   try{
-    var c=document.createElement('canvas');c.width=c.height=24;
-    var x=c.getContext('2d');
+    if(!_emoCv){_emoCv=document.createElement('canvas');_emoCv.width=_emoCv.height=24;}
+    var x=_emoCv.getContext('2d');
     var couleur=function(t){x.clearRect(0,0,24,24);x.textBaseline='top';x.font='20px sans-serif';x.fillStyle='#000';x.fillText(t,0,0);
       var d=x.getImageData(0,0,24,24).data,n=0;
       for(var i=0;i<d.length;i+=4){if(d[i+3]>50&&(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]))>40)n++;}
@@ -28408,7 +28423,7 @@ function _emojiOk(e){
   _emoVu[e]=ok;return ok;
 }
 function _emoSur(e,nm){
-  if(!e||_emojiOk(e))return e;
+  if(!e||!_emojiRecent(String(e))||_emojiOk(e))return e;
   var r='';try{r=emojiDepuisNomProduit(nm||'');}catch(er){}
   return (r&&_emojiOk(r))?r:'\uD83D\uDECD\uFE0F';
 }
@@ -29788,7 +29803,7 @@ function catalogueIndex(){
   // l'existant : on complète.
   try{
     if(_cat600&&_cat600.entrees)_cat600.entrees.forEach(function(e){
-      var fam=e[0],cat=CAT_IDX_N[e[1]]||'Autre',emo=_emoSur(e[2],e[0]),img=e[3],cont=e[4],mots=e[5],vr=e[6];
+      var fam=e[0],cat=CAT_IDX_N[e[1]]||'Autre',emo=e[2],img=e[3],cont=e[4],mots=e[5],vr=e[6];
       // ⚠️ sac:0 et cont:null étaient écrits EN DUR ici. Résultat mesuré :
       // ZÉRO des 600 articles à photo ne connaissait son conditionnement —
       // et ce sont eux que le commerçant choisit maintenant en priorité.
@@ -32410,6 +32425,7 @@ function _chaSousGros(sac,cont,nm){
   return (cont||(fr?'carton':'box'))+(fr?' de ':' of ')+_avecUnite({nm:nm},+sac);
 }
 function _chaTuile(cle,nm,img,emo,cat,sous,onclick,gros){
+  try{emo=_emoSur(emo,nm);}catch(e){}
   var nf=_chaCompteFormats(cle);
   var pris=!!_chaSel[cle]||nf>0;
   if(nf>0){sous=nf+(lang==='fr'?(nf>1?' contenances':' contenance'):(nf>1?' sizes':' size'));gros=false;}

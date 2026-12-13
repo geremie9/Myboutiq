@@ -42,8 +42,11 @@ t(!(await feuille()) && await total() === 11000, 'Palmida : carton de 12 à 11 0
 
 // ── 3. « Non, c'est bien le prix » : gardé, plus jamais redemandé (tant que le prix ne bouge pas) ──
 // 24.15 — l'enregistrement d'avant a réparé ce carton (la formule) : il retape 1 400.
-await p.evaluate(`${A(117)}.pxGros = 1400`);
-await p.evaluate(`viderPanier(); _ajouterLot(${A(117)}, 15, 'carton')`);
+// ⚠️ 25.15 — en UN appel : écrit sans enregistrer puis, dans un second appel,
+// la vente — un enregistrement différé de l'app tombé entre les deux (vu une
+// fois au banc complet) laissait la réparation de la 24.15 remettre 21 000
+// avant qu'il ait répondu. Dans l'app, un prix tapé est enregistré aussitôt.
+await p.evaluate(`${A(117)}.pxGros = 1400; viderPanier(); _ajouterLot(${A(117)}, 15, 'carton')`);
 t(/paraît faux/.test(await feuille()), 'Diamaor hors famille : la même question');
 await p.evaluate(() => _grosPiegeRepondre(2));
 await p.waitForTimeout(200);
@@ -52,6 +55,14 @@ await p.evaluate(`viderPanier(); _ajouterLot(${A(117)}, 15, 'carton')`);
 t(!(await feuille()) && await total() === 1400, 'le carton suivant : plus de question');
 // 24.15 — et la formule respecte sa réponse : relire la boutique ne remet pas 21 000.
 t(await p.evaluate(`(function(){ DB = migrateDBData(DB); return ${A(117)}.pxGros; })()`) === 1400, 'il a dit « c\'est bien le prix » : la réparation automatique n\'y touche plus');
+// 25.15 — la course vue au banc complet : un enregistrement passe PENDANT la
+// question (la réparation remet 1 200 × 15 = 18 000), puis il répond « c'est
+// bien le prix ». Sa réponse doit gagner.
+await p.evaluate(`${A(117)}.pxGros = 1200; ${A(117)}.grosVu = undefined; viderPanier(); _ajouterLot(${A(117)}, 15, 'carton')`);
+const course = await p.evaluate(`(function(){ save(); const pendant = ${A(117)}.pxGros; _grosPiegeRepondre(2); return pendant; })()`);
+await p.waitForTimeout(200);
+t(course === 18000 && await total() === 1200 && await p.evaluate(`${A(117)}.pxGros`) === 1200,
+  `un enregistrement pendant la question (prix passé à ${course}) : sa réponse « c'est bien le prix » l'emporte, vendu ${await total()} F`);
 await p.evaluate(`${A(117)}.pxGros = 1300; viderPanier(); _ajouterLot(${A(117)}, 15, 'carton')`);
 t(/paraît faux/.test(await feuille()), 'le prix change (1 300 F) : il redemande');
 await p.evaluate(() => _grosPiegeFermer());
