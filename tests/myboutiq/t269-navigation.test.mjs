@@ -38,7 +38,9 @@ t(await p.evaluate(() => !!document.querySelector('#s-clients .cli-ajout')), '«
 await p.evaluate(() => { document.querySelectorAll('.ov').forEach(x => x.classList.remove('show')); navTo('caisse', document.querySelector('#s-clients .bnav .ni')); });
 // ── La barre du haut ──
 const haut = await p.evaluate(() => [...document.querySelectorAll('#s-caisse .mhdr .hbtn')].filter(x => getComputedStyle(x).display !== 'none' && x.getBoundingClientRect().width > 0).map(x => (x.querySelector('.hl') || {}).textContent || x.id));
-t(haut.join(',') === 'Bloqué,Alertes,Réglages' || haut.join(',') === 'Modifier,Alertes,Réglages', `en haut, trois boutons : ${haut.join(' · ')}`);
+// 25.14 — un quatrième, « Aide » (l'assistant 👆), demandé par le patron
+// « activable facilement » ; il porte son mot comme les trois autres.
+t(haut.join(',') === 'Aide,Bloqué,Alertes,Réglages' || haut.join(',') === 'Aide,Modifier,Alertes,Réglages', `en haut, Aide et les trois boutons : ${haut.join(' · ')}`);
 t(await p.evaluate(() => getComputedStyle(document.getElementById('fab-add')).display === 'none'), 'plus de bouton flottant « + Article » : il est au centre de la barre');
 // ── En anglais ──
 await p.evaluate(() => { DB.cfg.lang = 'en'; appliquerLang(); });

@@ -30,7 +30,9 @@ const tete = p => p.evaluate(() => {
   t(h.nom === 'Ets Marie' && h.logo === 'M' && h.qui === 'Patron' && h.taille >= 15 && !h.coupe,
     `le nom de la boutique en grand (${h.taille} px), son initiale « ${h.logo} », « ${h.qui} » dessous`);
   // 23.52 — la dépense a rejoint le bouton « Ajouter » du centre de la barre du bas.
-  t(h.mots.join(',') === 'Bloqué,Alertes,Réglages', `une icône et son mot : ${h.mots.join(' · ')} — plus de « Sortir » d'un toucher`);
+  // 25.14 — « Aide » (👆, l'assistant) en tête : le patron l'a voulu « activable
+  // facilement », donc là où il regarde ; il porte son mot comme les autres.
+  t(h.mots.join(',') === 'Aide,Bloqué,Alertes,Réglages', `une icône et son mot : ${h.mots.join(' · ')} — plus de « Sortir » d'un toucher`);
   t(h.haut <= 72, `toujours une seule rangée (${h.haut} px)`);
   await p.locator('#btn-verrou').tap(); await p.waitForTimeout(250);
   const v = await p.evaluate(() => { const x = document.getElementById('btn-verrou'); return { mot: x.querySelector('.hl').textContent, on: x.classList.contains('on'), svg: !!x.querySelector('svg') }; });
@@ -83,7 +85,7 @@ const tete = p => p.evaluate(() => {
   await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(400);
   const h = await tete(p);
   t(h.nom === 'Ets Marie' && h.qui === 'Vendeur · Paul', `le vendeur voit la boutique, et qui tient la caisse : « ${h.nom} », « ${h.qui} »`);
-  t(h.mots.join(',') === 'Écran,Ventes,Alertes,Sortir', `ses boutons, avec leurs mots : ${h.mots.join(' · ')}`);
+  t(h.mots.join(',') === 'Aide,Écran,Ventes,Alertes,Sortir', `ses boutons, avec leurs mots : ${h.mots.join(' · ')}`);
   await p.locator('#btn-sortir').tap(); await p.waitForTimeout(300);
   t(await p.evaluate(() => document.querySelector('.scr.on').id === 's-login'), 'sur un téléphone partagé, il sort d\'un toucher, comme avant');
   t(errs.length === 0, 'aucune erreur JS (vendeur)' + (errs.length ? ' : ' + errs.join(' | ') : ''));
