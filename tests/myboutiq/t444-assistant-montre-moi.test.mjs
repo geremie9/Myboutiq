@@ -118,7 +118,9 @@ const attendre = ms => new Promise(r => setTimeout(r, ms));
   const { ctx, p, errs } = await ouvrirCaisse(b, port, boutique(), { tactile: true });
   await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(900);
   t(await vu(p, '#btn-aide'), 'le bouton 👆 est en haut de la caisse');
-  await p.locator('#btn-aide').tap(); await p.waitForTimeout(400);
+  // La visite pas à pas vit dans Réglages (« Montre-moi comment faire ») ;
+  // le 👆 du haut, lui, allume le mode discret (section 5).
+  await p.evaluate(() => ouvrirAssistant()); await p.waitForTimeout(400);
   const taches = await p.evaluate(() => [...document.querySelectorAll('#asst-grille .asst-t b')].map(e => e.textContent));
   t(taches.length >= 8, `« Montre-moi comment… » propose ${taches.length} tâches : ${taches.join(' · ')}`);
 
@@ -200,6 +202,42 @@ const attendre = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluate(() => demarrerAssistant('depense')); await p.waitForTimeout(400);
   await p.locator('#asst-bulle button').tap(); await p.waitForTimeout(300);
   t(await p.evaluate(() => _asst === null && document.getElementById('asst-main').style.display === 'none' && document.getElementById('asst-bulle').style.display === 'none'), '✕ arrête l\'assistant');
+  if (errs.length) t(false, 'erreur JS : ' + errs.join(' | '));
+  await ctx.close();
+}
+
+// ══ 5. LE MODE ASSISTANT ALLUMÉ PENDANT QU'IL TRAVAILLE ══
+// « Activable facilement, et au fur et à mesure que nous travaillons il nous
+// pointe sur ce qu'il faut… l'assistant doit être non gênant. »
+{
+  const { ctx, p, errs } = await ouvrirCaisse(b, port, boutique(), { tactile: true });
+  await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(900);
+  const main = () => p.evaluate(() => document.getElementById('asst-main').style.display !== 'none');
+  await p.locator('#btn-aide').tap(); await p.waitForTimeout(600);
+  t(await p.evaluate(() => _asstMode && document.getElementById('btn-aide').classList.contains('on') && !document.querySelector('.ov.show') && localStorage.getItem('mb_assistant') === '1'),
+    'une touche sur 👆 l\'allume : aucune fenêtre ne s\'ouvre, le téléphone s\'en souvient');
+  t(!(await main()), 'caisse au repos : rien ne s\'affiche (il ne gêne pas la vente)');
+  let parle = 0; await p.evaluate(() => { window.__parle = 0; window.parler = () => { window.__parle++; }; });
+  await p.locator('#pc-1').tap(); await p.waitForTimeout(700);
+  t(await main() && await p.evaluate(() => { const m = document.getElementById('asst-main'), r = document.getElementById('btn-enc').getBoundingClientRect(); const x = parseFloat(m.style.left) + 12, y = parseFloat(m.style.top); return x >= r.left && x <= r.right && Math.abs(y - r.bottom) < 12; }),
+    'un article au panier : le petit doigt se pose SOUS « Encaisser », sans couvrir le mot');
+  // Il touche « Encaisser » à l'endroit même que montre le doigt : le tap passe.
+  const pt = await p.evaluate(() => { const r = document.getElementById('btn-enc').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await p.touchscreen.tap(pt.x, pt.y); await p.waitForTimeout(700);
+  t(await p.evaluate(() => document.getElementById('ov-calc').classList.contains('show')), 'le tap passe : la feuille de paiement s\'ouvre');
+  t(await doigtSur(p, '#btn-conf-vente') || await p.evaluate(() => { const m = document.getElementById('asst-main'), r = document.getElementById('btn-conf-vente').getBoundingClientRect(); const x = parseFloat(m.style.left) + 12; return x >= r.left && x <= r.right; }),
+    'dans la feuille, il montre « Confirmer la vente »');
+  await p.evaluate(() => { closeSheet('ov-calc'); viderPanier(); ouvrirStk(DB.articles.find(a => a.id === 20)); }); await p.waitForTimeout(800);
+  const surPuce = await p.evaluate(() => { const m = document.getElementById('asst-main'), r = document.querySelector('#stk-var-row .stkvchip').getBoundingClientRect(); const x = parseFloat(m.style.left) + 12; return m.style.display !== 'none' && x >= r.left && x <= r.right; });
+  t(surPuce, 'arrivage d\'une famille : il montre les sortes');
+  await p.locator('#stk-var-row .stkvchip').nth(1).tap(); await p.waitForTimeout(700);
+  t(await p.evaluate(() => { const m = document.getElementById('asst-main'), r = document.getElementById('inp-scont').getBoundingClientRect(); const x = parseFloat(m.style.left) + 12, y = parseFloat(m.style.top); return m.style.display !== 'none' && x >= r.left && x <= r.right && Math.abs(y - r.bottom) < 12; }), 'puis sous la case de la quantité');
+  t(await p.evaluate(() => document.getElementById('asst-bulle').style.display === 'none'), 'pas de bulle en mode discret : rien ne se pose sur les billets ni sur les cases (capture du paiement)');
+  t(await p.evaluate(() => window.__parle) === 0, 'et il se tait : pas une parole en mode discret');
+  t(await p.evaluate(() => _asst === null && !document.getElementById('ov-asst').classList.contains('show')), 'aucune visite guidée lancée : il accompagne, il ne fait pas la leçon');
+  await p.evaluate(() => closeSheet('ov-stk'));
+  await p.locator('#btn-aide').tap(); await p.waitForTimeout(600);
+  t(await p.evaluate(() => !_asstMode && localStorage.getItem('mb_assistant') === '0') && !(await main()), 'une autre touche sur 👆 l\'éteint');
   if (errs.length) t(false, 'erreur JS : ' + errs.join(' | '));
   await ctx.close();
 }
