@@ -57,9 +57,15 @@ await p.evaluate(() => { try { fermerVarInline(); } catch (e) {} }); await p.wai
 // Retirer ne fait pas « +1 ».
 await p.evaluate(() => { window.__vib = 0; const k = Object.keys(panier)[0]; panier[k]--; if (!panier[k]) delete panier[k]; updatePUI(1); }); await p.waitForTimeout(200);
 t(await p.evaluate(() => !document.querySelector('.vol-plus') && window.__vib === 0), 'retirer un article ne fait ni « +1 » ni vibration');
-// Le son peut se couper.
-await p.evaluate(() => { DB.cfg.sonTouche = false; window.__tic = 0; }); await p.locator('#pc-2').tap(); await p.waitForTimeout(500);
-t(await p.evaluate(() => window.__tic === 0 && window.__vib === 1), 'son coupé (cfg.sonTouche = false) : la vibration reste, le tic se tait');
+// « Un interrupteur » : Réglages → « Son quand j'ajoute un article ».
+await p.evaluate(() => { goSt(); const pn = document.getElementById('tog-son').closest('.set-pane'); const nom = pn ? pn.id.replace('pane-', '') : ''; const bt = [...document.querySelectorAll('.set-tab')].find(b => String(b.getAttribute('onclick') || '').indexOf("'" + nom + "'") >= 0); if (nom) setParamTab(nom, bt); }); await p.waitForTimeout(500);
+t(await p.evaluate(() => document.getElementById('tog-son').classList.contains('on')), 'Réglages : l\'interrupteur du son est là, allumé');
+await p.evaluate(() => document.getElementById('tog-son').scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
+await p.locator('#tog-son').tap(); await p.waitForTimeout(300);
+t(await p.evaluate(() => document.getElementById('tog-son').classList.contains('off') && localStorage.getItem('mb_son_touche') === '0'), 'une touche le coupe, retenu sur ce téléphone');
+await p.evaluate(() => goBack()); await p.waitForTimeout(500);
+await p.evaluate(() => { window.__tic = 0; window.__vib = 0; }); await p.locator('#pc-2').tap(); await p.waitForTimeout(500);
+t(await p.evaluate(() => window.__tic === 0 && window.__vib >= 1), 'son coupé : la vibration reste, le tic se tait');
 
 // ── Une couleur, un sens ──
 await p.evaluate(() => { viderPanier(); ouvrirStk(DB.articles.find(a => a.id === 1)); }); await p.waitForTimeout(500);

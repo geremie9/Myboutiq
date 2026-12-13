@@ -5981,6 +5981,16 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
           <button class="tog off" id="tog-eclair" onclick="toggleEclair()"></button>
         </div>
       </div>
+      <!-- 25.15 — « Un interrupteur » (le patron, 13/12) : le petit « tic » de
+           chaque article pris. Réglé par TÉLÉPHONE, pas pour la boutique :
+           le vendeur au marché le veut, le patron au calme peut le couper. -->
+      <div class="stcd">
+        <div class="stit2" onclick="toggleSonTouche()">
+          <div class="stico" style="background:#FFF4DC">🔔</div>
+          <div class="stii"><div class="stitl" id="st-son">Son quand j'ajoute un article</div><div class="stisub" id="st-son-s">Un petit « tic » à chaque article pris. La vibration reste.</div></div>
+          <button class="tog on" id="tog-son" onclick="event.stopPropagation();toggleSonTouche()" aria-label="Son quand j'ajoute un article"></button>
+        </div>
+      </div>
 
       <!-- ⚠️ MODE EXPERT — son idée, et c'est la bonne forme.
            La comptabilité n'a rien à faire sous les yeux d'un commerçant qui
@@ -13332,6 +13342,7 @@ function appliquerLang(){
   document.getElementById('tog-veille').className='tog '+(DB.cfg.veille?'on':'off');
   var _tne2=document.getElementById('tog-noemoji');if(_tne2)_tne2.className='tog '+(DB.cfg.noEmoji?'on':'off');
   var _tra=document.getElementById('tog-recuauto');if(_tra)_tra.className='tog '+(DB.cfg.recuAuto?'on':'off');
+  try{_majTogSon();}catch(e){}
   try{var _tec=document.getElementById('tog-eclair');if(_tec)_tec.className='tog '+(DB.cfg.eclair===true?'on':'off');   // 24.79 — coupée par défaut
     if(lang==='en'){document.getElementById('st-eclair').textContent='Flash sale';document.getElementById('st-eclair-s').textContent='On: the sale closes by itself 3 seconds after the last tile, without tapping “Checkout”.';}}catch(e){}
   try{majExpert();}catch(e){}
@@ -24620,8 +24631,17 @@ function validerGros(){
 // c'est le COMPTE du panier qui monte, quel que soit le geste.
 var _pnbAvant=0,_dernierPoint=null,_ticCtx=null;
 document.addEventListener('pointerdown',function(e){_dernierPoint={x:e.clientX,y:e.clientY,t:Date.now()};},true);
+function _sonToucheOn(){try{return localStorage.getItem('mb_son_touche')!=='0';}catch(e){return true;}}
+function toggleSonTouche(){
+  var on=!_sonToucheOn();
+  try{localStorage.setItem('mb_son_touche',on?'1':'0');}catch(e){}
+  _majTogSon();
+  if(on)_ticVente();   // il entend tout de suite ce qu'il vient d'allumer
+  try{showToast(on?('🔔 '+(lang==='fr'?'Son allumé':'Sound on')):('🔕 '+(lang==='fr'?'Son coupé':'Sound off')));}catch(e){}
+}
+function _majTogSon(){var b=document.getElementById('tog-son');if(b){b.className='tog '+(_sonToucheOn()?'on':'off');b.setAttribute('aria-pressed',_sonToucheOn()?'true':'false');}}
 function _ticVente(){
-  try{if(DB&&DB.cfg&&DB.cfg.sonTouche===false)return;
+  try{if(!_sonToucheOn())return;
     var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
     if(!_ticCtx)_ticCtx=new AC();
     var c=_ticCtx,o=c.createOscillator(),g=c.createGain(),t0=c.currentTime;
