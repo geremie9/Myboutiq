@@ -8942,7 +8942,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.16'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.17'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -44144,17 +44144,73 @@ function _asstModeMaj(){
   if(_asstMode&&!_asstModeMin)_asstModeMin=setInterval(_asstModeTic,400);
   if(!_asstMode){if(_asstModeMin){clearInterval(_asstModeMin);_asstModeMin=null;}if(!_asst)arreterAssistant();}
 }
-// Le champ vide qui attend sa réponse, puis le bouton qui valide la feuille.
+// Le champ vide qui attend sa réponse, puis le choix pas encore fait, puis
+// le bouton qui valide la feuille.
+// ⚠️ 25.17 — Sa remarque : « ça doit toucher toutes les fonctionnalités ».
+// Audit au banc des 79 feuilles ouvertes par leurs vraies fonctions : le
+// doigt ne montrait RIEN sur 25 d'entre elles — surtout celles où l'on
+// CHOISIT (« Oui, chargé / Non, nature », « Au détail / En gros », les
+// sortes, les clients, la catégorie d'une dépense) — et montrait parfois
+// la mauvaise chose : « Exporter Excel » dans l'historique, un bouton
+// grisé (« Tape le nombre »), et même « Effacer les ventes » et « Revenir
+// à cet état ». Un doigt ne pousse JAMAIS vers ce qui efface : ces
+// feuilles-là, il les laisse au patron.
+var _ASST_CHOIX='.cbtn,.se-m,.stc-b,.vq-big,.gn-ok,.gn-nat,#fq-det,#fq-gros,.stit2,#ajr-art,#ajr-arr,#ajr-dep,.qte-b,.pcf-b,.stkvchip,.inv-un-b';
+var _ASST_FEUILLES_MUETTES={'ov-asst':1,'ov-history':1,'ov-mesventes':1,'ov-journal':1,'ov-releve':1,'ov-annee':1,'ov-notifs':1,'ov-push':1,
+  'ov-raz':1,'ov-suppr':1,'ov-sauv':1,'ov-bugs':1,'ov-erreurs':1,'ov-agt-cmds':1};
+function _asstChoisi(x){
+  return /(^|\s)(on|sel|active|actif|choisi|selected|stc-1)(\s|$)/.test(String(x.className||''))||x.getAttribute('aria-pressed')==='true'||x.getAttribute('aria-checked')==='true';
+}
+function _asstEfface(x){return /effacer|supprimer|revenir à cet|erase|delete|restore this/i.test(x.textContent||'');}
+function _asstPret(x){return !!x&&_asstVisible(x)&&!x.disabled&&x.getAttribute('aria-disabled')!=='true'&&!_asstEfface(x);}
+// Un groupe de choix dont aucun n'est encore pris : le doigt passe de l'un
+// à l'autre (« un de ceux-là »), au plus quatre.
+function _asstChoixDans(ov){
+  var l=[].filter.call(ov.querySelectorAll(_ASST_CHOIX),_asstPret);
+  if(!l.length)return null;
+  // Groupés par parent : le premier groupe dont rien n'est choisi.
+  var grp=[],par=null;
+  for(var i=0;i<l.length;i++){
+    if(l[i].parentNode!==par){if(grp.length&&!grp.some(_asstChoisi))break;grp=[];par=l[i].parentNode;}
+    grp.push(l[i]);
+  }
+  if(!grp.length||grp.some(_asstChoisi))return null;
+  return grp.slice(0,4);
+}
+function _asstBoutonDans(ov){
+  var sels=['.pied-collant button','.bpay','.bnxt','.eg-btn2','.bt','[id$="-ok"]','[id^="btn-save"]','[id^="btn-enreg"]','#btn-vconf','.gn-ok'];
+  for(var k=0;k<sels.length;k++){var l=ov.querySelectorAll(sels[k]);for(var i=0;i<l.length;i++)if(_asstPret(l[i])&&!l[i].classList.contains('bvid'))return l[i];}
+  return null;
+}
+function _asstAvant(a,b){return !!(a&&b&&(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING));}
 function _asstDansFeuille(ov){
-  var fr=_asstFr(),ins=ov.querySelectorAll('input[type=number],input[type=tel],input[type=text]:not([type=search])');
+  var fr=_asstFr();
+  if(_ASST_FEUILLES_MUETTES[ov.id])return null;
+  var ins=ov.querySelectorAll('input[type=number],input[type=tel],input[type=text],input[type=password],input:not([type])');
   for(var i=0;i<ins.length;i++){
     var x=ins[i];if(x.readOnly||x.disabled||!_asstVisible(x)||String(x.value||'').trim())continue;
-    if(x.type==='search'||/optionn|optional|ou écris|autre|other|chercher|search/i.test(x.placeholder||''))continue;
-    var l=x.closest('.pig'),lt=l&&l.querySelector('label');if(lt&&/optionn|optional/i.test(lt.textContent))continue;
+    if(/optionn|optional|facultatif|si tu veux|if you want|ou écris|autre|other|chercher|search/i.test(x.placeholder||''))continue;
+    var l=x.closest('.pig'),lt=l&&l.querySelector('label');if(lt&&/optionn|optional|facultatif|si tu veux|if you want/i.test(lt.textContent))continue;
+    // Un choix pas encore fait AVANT cette case passe d'abord (l'ordre de la feuille).
+    var ch0=_asstChoixDans(ov);if(ch0&&_asstAvant(ch0[0],x))return {choix:ch0,dire:fr?'Choisis':'Choose'};
     return {cible:x,dire:fr?'Tape ici':'Type here'};
   }
-  var bt=_asstElDans(ov,'.pied-collant button')||_asstElDans(ov,'.bpay')||_asstElDans(ov,'.bnxt');
-  return bt?{cible:bt,dire:fr?'Puis touche ici':'Then tap here'}:null;
+  var bt=_asstBoutonDans(ov),ch=_asstChoixDans(ov);
+  // Le choix d'abord s'il vient avant le bouton (la catégorie d'une
+  // dépense, le motif d'une erreur), ou s'il n'y a pas de bouton du tout
+  // (« Oui, chargé / Non, nature »).
+  if(ch&&(!bt||ch.indexOf(bt)>=0||_asstAvant(ch[0],bt)))return {choix:ch,dire:fr?'Choisis':'Choose'};
+  if(bt)return {cible:bt,dire:fr?'Puis touche ici':'Then tap here'};
+  // Un clavier de chiffres (code à 4 chiffres, nombre) : l'anneau autour du clavier.
+  var cl=[].filter.call(ov.querySelectorAll('button'),function(b){return /^\d$/.test(String(b.textContent).trim())&&_asstVisible(b);});
+  if(cl.length>=9)return {cible:cl[0].parentNode,dire:fr?'Tape ton nombre':'Type the number'};
+  // Rendre des vides, rendre un article : « Rendre » attend un nombre — le « + ».
+  var pl=[].filter.call(ov.querySelectorAll('button'),function(b){return String(b.textContent).trim()==='+'&&_asstPret(b);})[0];
+  if(pl)return {cible:pl,dire:fr?'Combien ?':'How many?'};
+  // Une liste où l'on cherche (le prix d'un article) : la case de recherche.
+  var sr=_asstElDans(ov,'input[type=search]')||_asstElDans(ov,'input[placeholder*="hercher"]');
+  if(sr&&!String(sr.value||'').trim())return {cible:sr,dire:fr?'Cherche ici':'Search here'};
+  return null;
 }
 function _asstElDans(ov,sel){var l=ov.querySelectorAll(sel);for(var i=0;i<l.length;i++)if(_asstVisible(l[i]))return l[i];return null;}
 function _asstContexte(){
@@ -44179,19 +44235,59 @@ function _asstContexte(){
       if(_stkSens==='in'&&!(_asstVal('inp-spa')>0)&&q('#inp-spa'))return {cible:q('#inp-spa'),dire:fr?'Prix payé (si tu le sais)':'Price paid (if known)'};
       var sv=q('#btn-save-stk');return sv?{cible:sv,dire:fr?'Puis touche ici':'Then tap here'}:null;
     }
+    if(id==='ov-client-vente'){
+      var cl=[].filter.call(ov.querySelectorAll('.hist-sale'),_asstPret).slice(0,4);
+      if(cl.length)return {choix:cl,dire:fr?'Touche le client':'Tap the customer'};
+    }
+    if(id==='ov-grille'){var u1=q('#gr-unparun');if(u1)return {cible:u1,dire:fr?'Un article à la fois':'One item at a time'};}
+    if(id==='ov-perm'){var pa=q('#btn-perm-all');if(pa)return {cible:pa,dire:fr?'Puis touche ici':'Then tap here'};}
+    if(id==='ov-recu'){var rc=[].filter.call(ov.querySelectorAll('.brecu'),_asstPret).slice(0,3);if(rc.length)return {choix:rc,dire:fr?'Envoie ou imprime':'Send or print'};}
+    if(id==='ov-pave'){var pk=q('#pv-ok');if(pk&&pk.disabled){var dg=[].filter.call(ov.querySelectorAll('button'),function(b){return /^\d$/.test(String(b.textContent).trim())&&_asstVisible(b);});if(dg.length)return {cible:dg[dg.length-1].parentNode,dire:fr?'Tape le nombre':'Type the number'};}}
     return _asstDansFeuille(ov);
   }
-  if(_asstEcran()==='caisse'){
-    if(document.querySelector('.vinline'))return null;
+  var ecr=_asstEcran();
+  if(ecr==='caisse'){
+    // Une famille ouverte sur la caisse : « laquelle ? »
+    var vi=document.querySelector('.vinline');
+    if(vi){var vs=[].filter.call(vi.querySelectorAll('#vinline-lst > *'),_asstPret).slice(0,4);return vs.length?{choix:vs,dire:fr?'Laquelle ?':'Which one?'}:null;}
     var vide=true;try{vide=panierVide();}catch(e){}
     if(!vide){var be=q('#btn-enc');if(be)return {cible:be,dire:fr?'Encaisse':'Check out'};}
+    // Caisse au repos : il se tait — il ne gêne pas la vente.
+    return null;
+  }
+  // 25.17 — les autres écrans : la chose du moment, s'il y en a une.
+  if(ecr==='clients'){
+    // Quelqu'un doit de l'argent : « Encaisser » sur sa ligne.
+    var ce=q('#s-clients .cli-enc');if(ce)return {cible:ce,dire:fr?'Il rembourse ? Touche ici':'Paying back? Tap here'};
+    return null;
+  }
+  if(ecr==='stock'){
+    // Un article épuisé ou presque : sa ligne (on y note l'arrivage).
+    var rs=document.querySelectorAll('#stk-lst .sit');
+    for(var i=0;i<rs.length&&i<60;i++){
+      if(!_asstVisible(rs[i]))continue;
+      if(rs[i].querySelector('.siqty.out,.siqty.low'))return {cible:rs[i],dire:fr?'Il en manque : touche pour noter l\'arrivage':'Running low: tap to record a delivery'};
+    }
+    return null;
+  }
+  if(ecr==='rapports'){
+    // Le soir, la journée pas encore fermée : « Clôture ».
+    var bc=q('#btn-clot'),h=new Date().getHours();
+    if(bc&&h>=17)return {cible:bc,dire:fr?'Ferme ta journée':'Close your day'};
+    return null;
   }
   return null;
 }
 function _asstModeTic(){
   if(!_asstMode||_asst)return;   // une visite guidée en cours passe avant
   var c=null;try{c=_asstContexte();}catch(e){c=null;}
-  if(!c){arreterAssistantAffichage();return;}
+  if(c&&c.choix){
+    // Plusieurs bonnes réponses : le doigt va de l'une à l'autre, une par
+    // seconde — il montre « un de ceux-là » sans choisir à sa place.
+    var l=c.choix.filter(_asstVisible);
+    c=l.length?{cible:l[Math.floor(Date.now()/1100)%l.length],dire:c.dire}:null;
+  }
+  if(!c||!c.cible){arreterAssistantAffichage();return;}
   _asstMontrer(c.cible,c.dire,false,true);
 }
 function arreterAssistantAffichage(){['asst-main','asst-bulle','asst-rond'].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display='none';});}

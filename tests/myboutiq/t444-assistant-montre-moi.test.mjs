@@ -16,7 +16,7 @@
 // L'assistant se juge comme il le vivra : le doigt est-il posé SUR la chose
 // à toucher, et la touche-t-on vraiment (un vrai tap, à l'endroit du doigt).
 import { chromium, serveur, compteur } from './lib.mjs';
-import { nouvelleBoutique, ouvrirCaisse } from './caisse.mjs';
+import { nouvelleBoutique, ouvrirCaisse, vendre } from './caisse.mjs';
 const { t, fin } = compteur('t444');
 const { s, port } = await serveur();
 const b = await chromium.launch();
@@ -255,6 +255,64 @@ const attendre = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluate(() => closeSheet('ov-stk'));
   await p.locator('#btn-aide').tap(); await p.waitForTimeout(600);
   t(await p.evaluate(() => !_asstMode && localStorage.getItem('mb_assistant') === '0') && !(await main()), 'une autre touche sur 👆 l\'éteint');
+  if (errs.length) t(false, 'erreur JS : ' + errs.join(' | '));
+  await ctx.close();
+}
+
+// ══ 6. PARTOUT, PAS SEULEMENT À LA CAISSE (25.17) ══
+// « Ça doit toucher toutes les fonctionnalités. » Audit des feuilles
+// ouvertes par leurs VRAIES fonctions : avant, le doigt ne montrait rien
+// sur 25 d'entre elles et poussait même vers « Effacer les ventes ».
+{
+  const db = boutique(); db.clients[0].credit = 2000;
+  const { ctx, p, errs } = await ouvrirCaisse(b, port, db, { tactile: true });
+  await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(900);
+  await vendre(p, { lignes: [[2, 1]] }); await p.waitForTimeout(400);
+  await p.evaluate(() => { try { document.getElementById('succ').classList.remove('show'); } catch (e) {} });
+  const montre = o => p.evaluate(async o => {
+    document.querySelectorAll('.ov.show').forEach(x => x.classList.remove('show'));
+    eval(o); await new Promise(r => setTimeout(r, 400));
+    let c = null; try { c = _asstContexte(); } catch (e) { return 'ERR ' + e.message; }
+    if (!c) return null;
+    const l = c.choix || [c.cible];
+    return l.every(x => x && _asstVisible(x)) ? l.map(x => (x.id || x.className.split(' ')[0]) + '«' + String(x.textContent || x.placeholder || '').trim().slice(0, 18) + '»').join(' | ') : 'INVISIBLE';
+  }, o);
+  // Les feuilles où il y a quelque chose à faire : le doigt montre une chose visible.
+  const aFaire = ["ouvrirAjout()", "ouvrirAjoutExpress()", "ouvrirAjoutRapide()", "ouvrirAddCli()", "ouvrirDetCli(1)", "ouvrirClientVente()", "ouvrirClot()", "ouvrirDep()",
+    "ouvrirObj()", "ouvrirCommandes()", "ouvrirInventaire()", "ouvrirVides()", "ouvrirRendre(DB.ventes[0].id)", "ouvrirSignalErreur(DB.ventes[0].id)", "ouvrirStk(DB.articles[1])",
+    "ouvrirPrix(DB.articles[1])", "ouvrirCompleterArticle(DB.articles[1])", "ouvrirPave(DB.articles[1])", "ouvrirMontantLibre()", "ouvrirPanier()", "ouvrirConditionnement({p:DB.articles[1]})",
+    "ouvrirPieceCarton(6)", "ouvrirQteMesure(DB.articles[1])", "ouvrirGarn(DB.articles[1])", "ouvrirRenommage(DB.articles[1])", "ouvrirPorteArticles()", "ouvrirChangerPin()",
+    "ouvrirCodeOuverture()", "ouvrirCode4()", "ouvrirMaVille()", "ouvrirPerm(1)", "ouvrirCodeVendeur('Ibrahim')", "ouvrirQuestionsVendeur()", "ouvrirQuestionFacon()",
+    "ouvrirGrilleConfig()", "afficherRecu()"];
+  const muettes = [];
+  for (const o of aFaire) { const r = await montre(o); if (!r || /^ERR|INVISIBLE/.test(r)) muettes.push(o + ' → ' + r); }
+  t(muettes.length === 0, `le doigt montre quelque chose dans les ${aFaire.length} feuilles où il y a à faire` + (muettes.length ? ' — muettes : ' + muettes.join(' ; ') : ''));
+  // Les choix : il va de l'un à l'autre, il ne choisit pas à sa place.
+  t(/gn-ok.*gn-nat/.test(await montre("ouvrirGarn(DB.articles[1])") || ''), '« Oui, chargé / Non, nature » : le doigt montre les deux');
+  t(/fq-det.*fq-gros/.test(await montre("ouvrirQuestionFacon()") || ''), '« Au détail / En gros » : les deux');
+  t(/hist-sale/.test(await montre("ouvrirClientVente()") || ''), 'le client de la vente : il montre les clients, pas « Nouveau client »');
+  t(/se-m/.test(await montre("ouvrirSignalErreur(DB.ventes[0].id)") || ''), 'signaler une erreur : d\'abord le motif');
+  t(/\+/.test(await montre("ouvrirRendre(DB.ventes[0].id)") || ''), 'rendre un article : le « + » (le bouton « Rendre » est encore grisé)');
+  t(/pv-touches|pave/i.test(await montre("ouvrirPave(DB.articles[1])") || ''), 'le pavé : il montre les chiffres, pas « Tape le nombre » grisé');
+  await p.evaluate(() => { document.querySelectorAll('.ov.show').forEach(x => x.classList.remove('show')); ouvrirDep(); }); await p.waitForTimeout(400);
+  await p.evaluate(() => { document.getElementById('dep-amt').value = 500; });
+  t(/btn-save-dep/.test(await p.evaluate(() => { const c = _asstContexte(); return c && c.cible ? c.cible.id : ''; })), 'dépense : après le montant, « Enregistrer » (le « détail, si tu veux » n\'est pas exigé)');
+  // Jamais vers ce qui efface, jamais vers « Exporter ».
+  for (const [o, nm] of [["ouvrirRaz()", 'Effacer les ventes'], ["ouvrirSupprBoutique()", 'Supprimer la boutique'], ["ouvrirSauvegardes()", 'Revenir à une sauvegarde'], ["ouvrirHistory()", 'l\'historique (Exporter Excel)']])
+    t(await montre(o) === null, `${nm} : le doigt se retire, le patron décide seul`);
+  // Les choix défilent vraiment, avec le doigt allumé.
+  await p.evaluate(() => { document.querySelectorAll('.ov.show').forEach(x => x.classList.remove('show')); ouvrirQuestionFacon(); _asstMode = true; _asstModeMaj(); });
+  const vus = new Set();
+  for (let i = 0; i < 9; i++) { await p.waitForTimeout(400); vus.add(await p.evaluate(() => { const m = document.getElementById('asst-main'); return m.style.left + ',' + m.style.top; })); }
+  t(vus.size >= 2, `deux bonnes réponses : le doigt passe de l'une à l'autre (${vus.size} places en 3,6 s)`);
+  await p.evaluate(() => { document.querySelectorAll('.ov.show').forEach(x => x.classList.remove('show')); });
+  // Les écrans : Dettes montre « Encaisser » chez celui qui doit.
+  await p.evaluate(() => navTo('clients')); await p.waitForTimeout(900);
+  t(await p.evaluate(() => { const m = document.getElementById('asst-main'), e = document.querySelector('#s-clients .cli-enc'); if (!e || m.style.display === 'none') return false; const r = e.getBoundingClientRect(), x = parseFloat(m.style.left) + 12; return x >= r.left - 4 && x <= r.right + 4; }),
+    'écran Dettes : le doigt se pose sur « Encaisser » chez Awa, qui doit 2 000');
+  await p.evaluate(() => { DB.clients[0].credit = 0; save(); navTo('caisse'); navTo('clients'); }); await p.waitForTimeout(900);
+  t(await p.evaluate(() => document.getElementById('asst-main').style.display === 'none'), 'plus personne ne doit : il se tait');
+  await p.evaluate(() => { _asstMode = false; _asstModeMaj(); });
   if (errs.length) t(false, 'erreur JS : ' + errs.join(' | '));
   await ctx.close();
 }
