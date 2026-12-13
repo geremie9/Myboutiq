@@ -2984,6 +2984,30 @@ body.avec-panier.avec-bil #conn-bar.mini{bottom:210px!important}
    passe devant. */
 .ov .bnxt{background:var(--G);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.18)}
 .ov .bnxt svg.ic{stroke:#fff}
+/* ⚠️ 25.18 — Capture du patron (« Quelles contenances ? ») : le bouton
+   « ✅ Ajouter 2 contenances » était un bouton GRIS du système, bord fin,
+   police de l'ordinateur — il a l'air cassé, et un commerçant qui doute
+   n'appuie pas. La classe `bt` n'avait AUCUN style : 7 boutons dans ce
+   cas (contenances, renommer, ma ville, réinitialiser le PIN, envoyer le
+   modèle, relevé PDF, certifier). Ils prennent l'habit du bouton qui
+   valide. */
+/* Une rangée qui défile de côté (les rayons) : sa barre grise, sous les
+   pastilles, avait l'air d'un trait cassé (capture du patron). */
+.sans-barre{scrollbar-width:none}.sans-barre::-webkit-scrollbar{display:none}
+/* ⚠️ 25.18 — Capture du patron : en haut d'« Ajouter des articles », la
+   case « Chercher un article » coupée sous le titre. Mesuré au banc : la
+   feuille dépassait l'écran de 68 px (360×740) — la grille avait sa hauteur
+   à elle (60 % de l'écran) PLUS tout le reste ; la feuille entière
+   défilait, et le haut partait sous l'en-tête. Deux défilements l'un dans
+   l'autre : on ne sait plus ce qu'on fait glisser. La feuille tient dans
+   l'écran ; seule la grille défile. */
+#ov-choixart .bsht{display:flex;flex-direction:column;overflow:hidden}
+#ov-choixart .bsht>*{flex:none}
+#ov-choixart #cha-grid{flex:1 1 auto;min-height:0;max-height:none!important}
+.bt{width:100%;background:var(--G);color:#fff;border:none;border-radius:12px;padding:13px;font-size:15px;font-weight:800;
+  font-family:'Outfit',sans-serif;cursor:pointer;margin-top:6px;text-shadow:0 1px 1px rgba(0,0,0,.18);min-height:48px}
+.bt:active{transform:scale(.97)}
+.bt:disabled{background:#C9C4D3;text-shadow:none;cursor:default}
 /* La réponse au toucher : un « +1 » part du doigt et vole jusqu'au panier,
    le compteur du panier saute. Il n'a plus à regarder le panier pour
    savoir que c'est pris. */
@@ -7614,7 +7638,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
         <button type="button" id="cha-mic" onclick="dicterDans('cha-src','cha-mic')" title="Dire le nom"
           style="flex:none;width:46px;border-radius:12px;border:1.5px solid var(--BD);background:var(--C);font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--B)" aria-label="Dire le nom"><svg class="ic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg></button>
       </div>
-      <div id="cha-cats" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch"></div>
+      <div id="cha-cats" class="sans-barre" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch"></div>
     </div>
     <div id="cha-grid" style="padding:4px 15px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;overflow-y:auto;max-height:60vh"></div>
     <div style="padding:10px 15px 20px;border-top:1px solid var(--BD);background:var(--C)">
@@ -8942,7 +8966,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.17'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.18'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -31558,10 +31582,15 @@ function _expChipsFormats(a,i){
   });
   var libres=_echelleFormats(a.nm).filter(function(f){return !pris[txtNorm(f)];});
   if(!libres.length)return '';
+  // ⚠️ 25.18 — Capture du patron : sous CHAQUE article, « AUTRES FORMATS QUE
+  // TU VENDS : » et neuf boutons (+25 cl … +5 L). Deux articles, dix-huit
+  // boutons : l'écran des prix devenait un mur. Rangés derrière un seul
+  // bouton ; un toucher les montre, pour celui qui vend aussi la 1,5 L.
   return '<div style="margin-top:5px" onclick="event.stopPropagation()">'
-    +'<div style="font-size:9.5px;font-weight:800;color:var(--M);margin-bottom:3px">'
-    +(fr?'AUTRES FORMATS QUE TU VENDS :':'OTHER SIZES YOU SELL:')+'</div>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:4px">'
+    +'<button type="button" class="exp-fmt-ouvrir" onclick="this.style.display=\'none\';this.nextSibling.style.display=\'flex\'" '
+    +'style="border:1px dashed var(--BD);background:#fff;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:800;color:var(--B);cursor:pointer;font-family:Outfit,sans-serif">'
+    +(fr?'+ Une autre contenance':'+ Another size')+'</button>'
+    +'<div class="exp-fmt-l" style="display:none;flex-wrap:wrap;gap:4px">'
     +libres.map(function(f){
       return '<button type="button" onclick="expAjouterFormat('+i+',\''+f+'\')" '
         +'style="border:1px solid var(--BD);background:#fff;border-radius:7px;padding:3px 8px;'
@@ -31582,9 +31611,14 @@ function expAjouterFormat(i,f){
   expRender();
   showToast('➕ '+nom+' — '+(lang==='fr'?'donne son prix':'set its price'));
 }
-function expPrixDirect(i,val){
+function expPrixDirect(i,val,el){
   var a=_expListe[i];if(!a)return;
   a.px=Math.max(0,parseFloat(String(val||'').replace(',','.'))||0);
+  // ⚠️ 25.18 — Capture du patron : il avait tapé 400, la case restait
+  // orange-rouge, comme une erreur. La couleur n'était posée qu'au dessin
+  // de la liste, et la liste ne se redessine pas pendant qu'il tape. Un
+  // prix tapé, c'est une case réglée : elle passe au vert, tout de suite.
+  try{if(el)el.style.borderColor=a.px>0?'var(--G)':'var(--O)';}catch(e){}
   // Il a écrit son prix : ce n'est plus une proposition.
   delete a._sugg;delete a._suggSrc;delete a._suggRef;
   // pas de redessin : on ne touche pas au champ pendant qu'il tape
@@ -31702,10 +31736,19 @@ function _expPret(a){
   return Number(a.px)>0||(_expGros(a)&&Number(a.pxGros)>0);
 }
 function _expMajCompte(){
-  if(_expEtape!=='prix'||!_expAvecEtapeStock())return;
+  if(_expEtape!=='prix')return;
   var c=document.getElementById('exp-compte');if(!c)return;
   var n=_expListe.length,ok=_expListe.filter(_expPret).length,fr=(lang==='fr');
-  c.textContent=fr?(ok+' article'+(ok>1?'s':'')+' prêt'+(ok>1?'s':'')+' sur '+n):(ok+' of '+n+' ready');
+  // ⚠️ 25.18 — Captures du patron : « 2 articles prêts » alors qu'un des deux
+  // n'avait pas de prix (le compte ne regardait pas les prix hors grossiste),
+  // et « 0 article prêt sur 2 », qui sonne comme un échec. Le compte dit ce
+  // qui RESTE à faire, et le dit en vert quand tout est bon : il sait où il
+  // en est sans compter lui-même.
+  var reste=n-ok;
+  c.style.color=reste?'var(--O)':'var(--G)';
+  c.textContent=reste
+    ?(fr?('Encore '+reste+' prix à mettre'+(ok?(' · '+ok+' prêt'+(ok>1?'s':'')+' sur '+n):'')):(reste+' price'+(reste>1?'s':'')+' to set'+(ok?(' · '+ok+' of '+n+' ready'):'')))
+    :(fr?('✓ '+n+' article'+(n>1?'s':'')+' prêt'+(n>1?'s':'')+(n>1?(' sur '+n):'')):('✓ '+n+' of '+n+' ready'));
 }
 function _expMajGros(i){
   var a=_expListe[i];if(!a)return;
@@ -31850,7 +31893,7 @@ function expRender(){
   if(_stock)c.innerHTML='<button type="button" class="exp-ret" onclick="expEtapePrix()">‹ '+(fr?'Revenir aux prix':'Back to prices')+'</button>'
     +'<span style="color:var(--M)"> · '+(fr?'Compte comme tu ranges : en cartons, en sacs.':'Count the way you store: boxes, bags.')+'</span>';
   else
-  c.textContent=_expListe.length+' '+(fr?('article'+(_expListe.length>1?'s':'')+' prêt'+(_expListe.length>1?'s':'')):('item'+(_expListe.length>1?'s':'')+' ready'));
+  {c.style.color='';c.textContent=_expListe.length+' '+(fr?('article'+(_expListe.length>1?'s':'')+' prêt'+(_expListe.length>1?'s':'')):('item'+(_expListe.length>1?'s':'')+' ready'));}
   // 23.29 — « Mettre les prix habituels (N) » quand plusieurs lignes n'ont
   // pas de prix et que l'app en connaît un.
   var _nHab=0;
@@ -31875,7 +31918,7 @@ function expRender(){
     var sansPa=!(paU>0),ben=a.px-paU,perte=!sansPa&&ben<=0;
     var achat=a.gros>0
       ?((fr?'acheté par ':'bought by ')+a.gros+' '+u+(paU>0?(' → '+fmt(paU)+'/'+u):''))
-      :(paU>0?(fmt(paU)+'/'+u+(fr?' à l\'achat':' cost')):(fr?'prix d\'achat inconnu':'cost unknown'));
+      :(paU>0?(fmt(paU)+'/'+u+(fr?' à l\'achat':' cost')):(fr?'+ prix d\'achat (si tu veux)':'+ cost price (optional)'));
     var ouvert=(_expOuvert===i);
     var h='<div style="border-bottom:1px solid var(--BD);padding:7px 4px">'+
       '<div style="display:flex;align-items:center;gap:9px">'+
@@ -31913,8 +31956,8 @@ function expRender(){
           : (!(a.px>0)||a._sugg)
           ? ('<input class="pi sm" type="number" inputmode="numeric" value="'+(a.px>0?Number(a.px):'')+'" '
              +'placeholder="'+(fr?'Prix de vente':'Sell price')+'" '
-             +'onclick="event.stopPropagation()" oninput="expPrixDirect('+i+',this.value)" '
-             +'style="margin-top:3px;height:34px;font-size:13px;border-color:'+(a.px>0?'var(--B)':'var(--O)')+'">'
+             +'onclick="event.stopPropagation()" oninput="expPrixDirect('+i+',this.value,this)" '
+             +'style="margin-top:3px;height:34px;font-size:13px;border-color:'+(a.px>0?'var(--G)':'var(--O)')+'">'
              +_expSuggestion(a,i))
           : ('<div style="font-size:10.5px;font-weight:700;color:'+(perte?'var(--R)':sansPa?'var(--O)':'var(--M)')+'">'+
               fmt(a.px)+'/'+u+
@@ -31951,8 +31994,8 @@ function expRender(){
   if(btn&&_etapes){
     lbl.textContent=_stock?(fr?('C\'est prêt · créer les '+_expListe.length+' articles'):('Done · create '+_expListe.length+' items'))
                           :(fr?'Suivant : ton stock':'Next: your stock');
-    _expMajCompte();
   }
+  try{_expMajCompte();}catch(e){}
   // Le bouton « tout en carton » n'a de sens que sur plusieurs lignes qui ont
   // un prix d'achat et qui ne sont pas déjà déclarées.
   var tg=document.getElementById('exp-tout-gros');
@@ -32493,7 +32536,10 @@ function chaRendre(){
   // Les rayons, pour parcourir sans chercher
   var cats={};E.forEach(function(e){var c=CAT_IDX_N[e[1]]||'Autre';cats[c]=(cats[c]||0)+(e[6]?e[6].length:1);});
   var bc=document.getElementById('cha-cats');
-  if(bc)bc.innerHTML=Object.keys(cats).map(function(c){
+  // ⚠️ 25.18 — Capture du patron : « Ménage, Autre, Alimentation… » —
+  // « Autre » en DEUXIÈME, dans l'ordre où le catalogue les rencontre. Les
+  // rayons les plus fournis d'abord, « Autre » toujours en dernier.
+  if(bc)bc.innerHTML=Object.keys(cats).sort(function(x,y){return (x==='Autre')-(y==='Autre')||cats[y]-cats[x];}).map(function(c){
     // 24.25 — « Ménage 197 » en pastille sombre : tous les rayons avaient
     // l'air déjà choisis, et le nombre n'aidait personne. Clairs, sans
     // nombre ; le rayon choisi est le seul foncé.
@@ -43996,8 +44042,34 @@ function _asstVisible(el){
     var cs=getComputedStyle(el);if(cs.visibility==='hidden'||cs.display==='none'||Number(cs.opacity)===0)return false;
     // Un élément dans une feuille fermée, ou sous un parent caché, a une
     // boîte nulle : déjà écarté. Ici, ce qui est sorti de l'écran par le haut.
-    return r.bottom>0&&r.top<(window.innerHeight||640)+400;
+    if(!(r.bottom>0&&r.top<(window.innerHeight||640)+400))return false;
+    // ⚠️ 25.18 — Capture du patron (« Ajouter au stock — Quel article ? ») :
+    // le doigt et l'anneau se posaient EN HAUT À GAUCHE, sur le flou derrière
+    // la feuille. La première carte de la liste était remontée hors de la
+    // zone qui défile : sa boîte existe, mais elle est rognée, invisible.
+    // Pour le doigt discret, « visible » veut dire : au milieu de la chose,
+    // c'est bien ELLE que le doigt toucherait.
+    if(_asstStrict){
+      var vw=window.innerWidth||360,vh=window.innerHeight||640,cx=r.left+r.width/2,cy=r.top+r.height/2;
+      if(cx<0||cy<0||cx>vw||cy>vh)return false;
+      var h=document.elementFromPoint(cx,cy);
+      if(!h||!(h===el||el.contains(h)))return false;
+    }
+    return true;
   }catch(e){return false;}
+}
+var _asstStrict=false;
+// La boîte qu'on VOIT : un champ posé dans un cadre (« Prix du casier …… F »)
+// — l'anneau entoure le cadre, pas le seul texte (capture : l'anneau
+// décalé, plus étroit que la case).
+function _asstBoite(el){
+  try{
+    if(el&&el.tagName==='INPUT'&&el.parentNode&&el.parentNode.nodeType===1){
+      var pa=el.parentNode,ri=el.getBoundingClientRect(),rp=pa.getBoundingClientRect(),cs=getComputedStyle(pa);
+      if((parseFloat(cs.borderTopWidth)>0||parseFloat(cs.borderBottomWidth)>0)&&rp.height<=ri.height+30&&rp.width<=ri.width+120)return rp;
+    }
+    return el.getBoundingClientRect();
+  }catch(e){return el.getBoundingClientRect();}
 }
 function _asstEl(sel){
   var l=document.querySelectorAll(sel);
@@ -44227,7 +44299,11 @@ function _asstContexte(){
       var cv=q('#btn-conf-vente');return cv?{cible:cv,dire:fr?'Confirme la vente':'Confirm the sale'}:null;
     }
     if(id==='ov-stk'){
-      if(q('#agstk .apcd'))return {cible:q('#agstk .apcd'),dire:fr?'L\'article reçu':'The item received'};
+      var ap=[].filter.call(document.querySelectorAll('#agstk .apcd'),_asstVisible).slice(0,4);
+      if(ap.length)return {choix:ap,dire:fr?'L\'article reçu':'The item received'};
+      // La grille montrée mais toutes ses cartes rognées : il attend qu'il défile.
+      var ag=document.getElementById('agstk');
+      if(ag&&ag.querySelector('.apcd')&&ag.getBoundingClientRect().height>2&&getComputedStyle(ag).display!=='none')return null;
       var f=document.getElementById('stk-form');
       if(f&&f.classList.contains('stk-attend')){var ch=q('#stk-var-row .stkvchip');if(ch)return {cible:ch,dire:fr?'Lequel as-tu reçu ?':'Which one?'};}
       var st=q('#stk-comment .stc-b');if(st)return {cible:st,dire:fr?'Comment tu l\'as acheté ?':'How did you buy it?'};
@@ -44240,6 +44316,14 @@ function _asstContexte(){
       if(cl.length)return {choix:cl,dire:fr?'Touche le client':'Tap the customer'};
     }
     if(id==='ov-grille'){var u1=q('#gr-unparun');if(u1)return {cible:u1,dire:fr?'Un article à la fois':'One item at a time'};}
+    // L'ajout express / « Leurs prix » : un article de la liste sans prix
+    // passe avant la case « Nom » (qui sert à en ajouter d'autres) ; la
+    // liste complète, « Créer les articles ».
+    if(id==='ov-express'&&typeof _expListe!=='undefined'&&_expListe&&_expListe.length){
+      var vx=[].filter.call(ov.querySelectorAll('#exp-liste input'),function(x){return _asstVisible(x)&&!String(x.value||'').trim();})[0];
+      if(vx)return {cible:vx,dire:fr?'Son prix de vente':'Its selling price'};
+      var ev=q('#exp-valider');if(ev&&_asstPret(ev))return {cible:ev,dire:fr?'Puis touche ici':'Then tap here'};
+    }
     if(id==='ov-perm'){var pa=q('#btn-perm-all');if(pa)return {cible:pa,dire:fr?'Puis touche ici':'Then tap here'};}
     if(id==='ov-recu'){var rc=[].filter.call(ov.querySelectorAll('.brecu'),_asstPret).slice(0,3);if(rc.length)return {choix:rc,dire:fr?'Envoie ou imprime':'Send or print'};}
     if(id==='ov-pave'){var pk=q('#pv-ok');if(pk&&pk.disabled){var dg=[].filter.call(ov.querySelectorAll('button'),function(b){return /^\d$/.test(String(b.textContent).trim())&&_asstVisible(b);});if(dg.length)return {cible:dg[dg.length-1].parentNode,dire:fr?'Tape le nombre':'Type the number'};}}
@@ -44280,13 +44364,15 @@ function _asstContexte(){
 }
 function _asstModeTic(){
   if(!_asstMode||_asst)return;   // une visite guidée en cours passe avant
-  var c=null;try{c=_asstContexte();}catch(e){c=null;}
+  var c=null;_asstStrict=true;try{c=_asstContexte();}catch(e){c=null;}
   if(c&&c.choix){
     // Plusieurs bonnes réponses : le doigt va de l'une à l'autre, une par
     // seconde — il montre « un de ceux-là » sans choisir à sa place.
     var l=c.choix.filter(_asstVisible);
     c=l.length?{cible:l[Math.floor(Date.now()/1100)%l.length],dire:c.dire}:null;
   }
+  if(c&&c.cible&&!_asstVisible(c.cible))c=null;
+  _asstStrict=false;
   if(!c||!c.cible){arreterAssistantAffichage();return;}
   _asstMontrer(c.cible,c.dire,false,true);
 }
@@ -44390,7 +44476,7 @@ var _asstDerCible=null,_asstArriveT=0;
 function _asstPoser(m,rd,cible,appui,discret){
   if(!cible||!_asstVisible(cible)){m.style.display='none';rd.style.display='none';_asstDerCible=null;return;}
   var vw=window.innerWidth||360,vh=window.innerHeight||640;
-  var r=cible.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  var r=_asstBoite(cible),cx=r.left+r.width/2,cy=r.top+r.height/2;
   // L'anneau autour de la cible, et le doigt dont le BOUT tombe au milieu.
   rd.style.display='block';
   var rw=Math.min(r.width+14,vw-8),rh=r.height+14;

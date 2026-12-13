@@ -66,7 +66,7 @@ const fermer = p => p.evaluate(() => { document.querySelectorAll('.ov').forEach(
   const apres = await p.evaluate(() => [...document.querySelectorAll('#exp-liste input[type=number]')].map(i => i.value));
   t(apres.join(',') === '600,50,', `un toucher : 600 et 50 écrits, le Coca 50 cl reste vide (aucun prix sûr) — ${apres.join(',')}`);
   const lignes = await p.locator('#exp-liste').innerText();
-  t(/prix courant — vérifie/.test(lignes) && /prix d'achat inconnu/.test(lignes), 'chaque prix dit d’où il vient (« prix courant — vérifie ») et le prix d’achat reste « inconnu »');
+  t(/prix courant — vérifie/.test(lignes) && /prix d'achat \(si tu veux\)/.test(lignes), 'chaque prix dit d’où il vient (« prix courant — vérifie ») et le prix d’achat reste à donner (« si tu veux »)');
   await p.locator('#exp-liste input[type=number]').nth(2).fill('500');
   await p.locator('#exp-valider').tap(); await p.waitForTimeout(700);
   const a = await p.evaluate(() => DB.articles.map(x => ({ nm: x.nm, px: x.px, pa: x.pa, s: x._sugg || 0 })));
