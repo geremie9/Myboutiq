@@ -221,10 +221,27 @@ const attendre = ms => new Promise(r => setTimeout(r, ms));
   await p.locator('#pc-1').tap(); await p.waitForTimeout(700);
   t(await main() && await p.evaluate(() => { const m = document.getElementById('asst-main'), r = document.getElementById('btn-enc').getBoundingClientRect(); const x = parseFloat(m.style.left) + 12, y = parseFloat(m.style.top); return x >= r.left && x <= r.right && Math.abs(y - r.bottom) < 12; }),
     'un article au panier : le petit doigt se pose SOUS « Encaisser », sans couvrir le mot');
+  // 25.16 — « Le pointeur n'est pas dynamique, pas de vivacité, il n'attire
+  // pas l'attention. » Le doigt doit taper, l'onde partir du bout, l'anneau
+  // battre, et le doigt glisser d'une cible à l'autre.
+  const vif = await p.evaluate(async () => {
+    const m = document.getElementById('asst-main'), rd = document.getElementById('asst-rond');
+    const cs = getComputedStyle(m), onde = getComputedStyle(m, '::before'), cr = getComputedStyle(rd);
+    const poses = new Set();
+    for (let i = 0; i < 6; i++) { poses.add(getComputedStyle(m).transform); await new Promise(r => setTimeout(r, 140)); }
+    return { taille: parseFloat(cs.fontSize), anim: cs.animationName, onde: onde.animationName, anneau: getComputedStyle(rd).animationName,
+      glisse: /left/.test(cs.transitionProperty) && /top/.test(cs.transitionProperty), poses: poses.size };
+  });
+  t(vif.taille >= 32 && vif.anim === 'asstTapeD' && vif.poses >= 3, `le doigt tape pour de vrai (${vif.taille}px, ${vif.poses} positions en 0,8 s)`);
+  t(vif.onde === 'asstOnde', `une onde part du bout du doigt à chaque tape (${vif.onde})`);
+  t(/asstRond|asstArrive/.test(vif.anneau), `l'anneau bat au même rythme (${vif.anneau})`);
+  t(vif.glisse, 'le doigt glisse d\'une cible à l\'autre au lieu de sauter');
   // Il touche « Encaisser » à l'endroit même que montre le doigt : le tap passe.
   const pt = await p.evaluate(() => { const r = document.getElementById('btn-enc').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await p.evaluate(() => { window.__arrive = 0; new MutationObserver(() => { if (document.getElementById('asst-rond').classList.contains('arrive')) window.__arrive++; }).observe(document.getElementById('asst-rond'), { attributes: true, attributeFilter: ['class'] }); });
   await p.touchscreen.tap(pt.x, pt.y); await p.waitForTimeout(700);
   t(await p.evaluate(() => document.getElementById('ov-calc').classList.contains('show')), 'le tap passe : la feuille de paiement s\'ouvre');
+  t(await p.evaluate(() => window.__arrive > 0), 'nouvelle cible : l\'anneau se resserre dessus comme une cible');
   t(await doigtSur(p, '#btn-conf-vente') || await p.evaluate(() => { const m = document.getElementById('asst-main'), r = document.getElementById('btn-conf-vente').getBoundingClientRect(); const x = parseFloat(m.style.left) + 12; return x >= r.left && x <= r.right; }),
     'dans la feuille, il montre « Confirmer la vente »');
   await p.evaluate(() => { closeSheet('ov-calc'); viderPanier(); ouvrirStk(DB.articles.find(a => a.id === 20)); }); await p.waitForTimeout(800);

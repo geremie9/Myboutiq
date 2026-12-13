@@ -2585,9 +2585,23 @@ body.ouv-enligne #btn-clot{display:none!important}
 .hbtn-aide.on{background:var(--A)!important;color:#2E1065!important;font-weight:900}
 .hbtn-aide.on .hl{color:#2E1065}
 .hbtn-aide.on svg{stroke:#2E1065}
-#asst-main.discret{font-size:26px;animation:asstTapeD 1.6s ease-in-out infinite;opacity:.92}
-@keyframes asstTapeD{0%,100%{transform:translateY(6px)}50%{transform:translateY(0)}}
-#asst-rond.discret{border-width:2px;box-shadow:none;animation:none;border-color:rgba(240,169,62,.85)}
+/* 25.16 — Sa remarque : « le pointeur n'est pas dynamique, pas de vivacité,
+   il n'attire pas l'attention ». Le doigt discret (26 px, qui flottait
+   lentement, anneau immobile) se perdait dans l'écran. Il TAPE maintenant
+   comme un vrai doigt (descend, appuie, une onde part du bout), l'anneau
+   bat au même rythme, et quand la chose à toucher change, le doigt GLISSE
+   jusqu'à elle et l'anneau se resserre dessus comme une cible. Il reste
+   muet, sans bulle, et ne touche rien (pointer-events:none). */
+#asst-main.discret{font-size:34px;animation:asstTapeD 1s cubic-bezier(.4,0,.3,1) infinite;
+  filter:drop-shadow(0 0 6px rgba(240,169,62,.95)) drop-shadow(0 3px 4px rgba(0,0,0,.3))}
+@keyframes asstTapeD{0%,100%{transform:translate(5px,16px) rotate(-12deg)}40%{transform:translate(0,0) rotate(0) scale(1)}52%{transform:translate(0,1px) scale(.86)}66%{transform:translate(0,0) scale(1)}}
+#asst-main.discret::before{content:"";position:absolute;left:1px;top:-12px;width:22px;height:22px;box-sizing:border-box;
+  border-radius:50%;border:3px solid #F0A93E;opacity:0;animation:asstOnde 1s ease-out infinite}
+@keyframes asstOnde{0%,48%{opacity:0;transform:scale(.3)}54%{opacity:1;transform:scale(.5)}100%{opacity:0;transform:scale(2.4)}}
+#asst-rond.discret{border-width:3px;border-color:#F0A93E;animation:asstRond 1s ease-out .5s infinite}
+#asst-main,#asst-rond{transition:left .42s cubic-bezier(.34,1.4,.55,1),top .42s cubic-bezier(.34,1.4,.55,1),width .3s ease,height .3s ease}
+#asst-rond.arrive{animation:asstArrive .6s cubic-bezier(.2,1.3,.5,1) 1}
+@keyframes asstArrive{0%{transform:scale(1.9);opacity:0;border-width:7px}55%{opacity:1}100%{transform:scale(1);opacity:1;border-width:3px}}
 #asst-bulle.discret{font-size:12.5px;padding:6px 6px 6px 11px;border-radius:12px;max-width:min(70vw,240px);opacity:.94}
 #asst-bulle.discret button{width:30px;height:30px;font-size:12px;border-radius:9px}
 .asst-grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -2614,7 +2628,7 @@ body.ouv-enligne #btn-clot{display:none!important}
 #asst-bulle.sans-fl::after{display:none}
 #asst-bulle button{pointer-events:auto;flex:0 0 auto;width:44px;height:44px;border:none;border-radius:12px;
   background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:900;cursor:pointer}
-@media (prefers-reduced-motion:reduce){#asst-main,#asst-rond{animation:none}}
+@media (prefers-reduced-motion:reduce){#asst-main,#asst-rond,#asst-main.discret::before{animation:none!important;transition:none}}
 /* ── LA PREMIÈRE VENTE GUIDÉE (boutique d'exemple) ─────────────────── */
 /* ⚠️⚠️ LA BULLE POINTAIT LA MAUVAISE TUILE. Première version : posée en
    bas au milieu, flèche vers le bas — vu au banc, la flèche tombait sur
@@ -8928,7 +8942,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.15'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.16'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -44252,7 +44266,7 @@ function _asstMontrer(cible,dire,appui,discret){
   var tx=document.getElementById('asst-bulle-t');if(tx&&tx.textContent!==dire)tx.textContent=dire;
   // En mode discret, il se tait : il accompagne le travail, il ne fait pas la leçon.
   if(!discret&&dire&&dire!==_asstDit){_asstDit=dire;try{parler(dire);}catch(e){}}
-  if(discret&&!cible){m.style.display='none';rd.style.display='none';b.style.display='none';return;}
+  if(discret&&!cible){m.style.display='none';rd.style.display='none';b.style.display='none';_asstDerCible=null;return;}
   // ⚠️ Vu sur la capture du paiement : la bulle « Confirme la vente » se
   // posait sur les billets 2 000 et 1 000. En mode discret, pas de bulle :
   // le doigt et l'anneau suffisent (il ne lit pas, il regarde), et le 👆 du
@@ -44276,8 +44290,9 @@ function _asstMontrer(cible,dire,appui,discret){
   b.classList.toggle('en-dessous',!dessus);
   b.style.setProperty('--fl',Math.round(Math.max(18,Math.min(bw-18,cx-left)))+'px');
 }
+var _asstDerCible=null,_asstArriveT=0;
 function _asstPoser(m,rd,cible,appui,discret){
-  if(!cible||!_asstVisible(cible)){m.style.display='none';rd.style.display='none';return;}
+  if(!cible||!_asstVisible(cible)){m.style.display='none';rd.style.display='none';_asstDerCible=null;return;}
   var vw=window.innerWidth||360,vh=window.innerHeight||640;
   var r=cible.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
   // L'anneau autour de la cible, et le doigt dont le BOUT tombe au milieu.
@@ -44285,6 +44300,13 @@ function _asstPoser(m,rd,cible,appui,discret){
   var rw=Math.min(r.width+14,vw-8),rh=r.height+14;
   rd.style.width=rw+'px';rd.style.height=rh+'px';rd.style.left=Math.round(cx-rw/2)+'px';rd.style.top=Math.round(cy-rh/2)+'px';
   rd.style.borderRadius=Math.min(22,rh/2)+'px';
+  // Nouvelle chose à toucher : l'anneau arrive de loin et se resserre dessus
+  // — c'est ce mouvement-là que l'œil attrape, pas un anneau déjà posé.
+  if(cible!==_asstDerCible){
+    _asstDerCible=cible;
+    try{rd.classList.remove('arrive');void rd.offsetWidth;rd.classList.add('arrive');
+      clearTimeout(_asstArriveT);_asstArriveT=setTimeout(function(){rd.classList.remove('arrive');},650);}catch(x){}
+  }
   m.style.display='block';m.classList.toggle('appui',!!appui);
   // Discret : le bout du doigt sous le bord bas de la cible — il montre sans
   // rien cacher de ce qui est écrit dessus.
