@@ -35,6 +35,7 @@
 --
 -- Personne n'a à changer son code : les empreintes ne bougent pas.
 --
+-- Appliqué en production le 13/12/2026 à 19:03 UTC, sur l'accord du propriétaire.
 -- Joué d'abord sur la base d'essai (kjjfmkobvuqwnfmhsbrq), avec le banc SQL
 -- base-de-donnees/2026-12-13-code-equipe-sans-clair.banc.sql.
 
