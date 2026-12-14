@@ -20,7 +20,10 @@ const html = lire('index.html');
 t(/copie de chaque boutique est prise et gardée 60 jours/.test(page), 'la page annonce les copies de secours de 60 jours');
 t(/copies de secours, et votre compte s'il n'a plus d'autre boutique/.test(page), 'la suppression emporte les copies de secours et le compte : la page le dit');
 t(/Europe \(Irlande\)/.test(page), 'la page dit où sont les serveurs');
-t(/jamais gardé lisible/.test(page) && /Seul le compte du patron peut la lire/.test(page), 'le PIN du patron (empreinte) et le rappel du code équipe sont décrits tels qu\'ils sont');
+// 25.19 — Depuis la migration du 13/12 (2026-12-13-code-equipe-sans-clair.sql),
+// le code équipe n'est plus gardé en clair : la page ne doit plus promettre de le rappeler.
+t(/jamais gardé lisible/.test(page) && /plus aucune copie en clair/.test(page) && !/Seul le compte du patron peut la lire/.test(page), 'le PIN du patron et le code équipe (empreintes, plus de copie en clair) sont décrits tels qu\'ils sont');
+t(/Kodji Geremie/.test(page) && /Vercel Web Analytics/.test(page) && /ne pose aucun cookie/.test(page), 'la page dit qui est responsable, et la mesure des visites du site');
 t(/au moins 5 commerçants différents/.test(page), 'les prix indicatifs sont expliqués (médiane, 5 commerçants au moins)');
 t(!/contrôles d'accès, et n'est jamais transmis/.test(page), 'l\'ancienne phrase vague sur le PIN est partie');
 

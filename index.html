@@ -5268,6 +5268,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
           <div id="vt-pied-l1">MyBoutiQ · Cameroun</div>
           <div style="display:none"><a href="#" target="_blank" rel="noopener" id="vt-pied-comm">👥 Rejoindre la communauté WhatsApp</a></div>
           <div><a href="./politique-confidentialite.html" id="vt-conf">Politique de confidentialité</a></div>
+          <div><a href="/conditions" id="vt-cond">Conditions d'utilisation</a></div>
           <div id="vt-pied-v"></div>
         </div>
       </div>
@@ -8966,7 +8967,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.18'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.19'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -11013,6 +11014,14 @@ function _demarrerApp(){
       //  et à personne. On l'ouvre, point. Le bandeau reste, et c'est lui qui
       //  porte la sortie.
       // ══════════════════════════════════════════════════════════════
+      // ⭐ 25.19 — SAUF s'il a demandé le SITE exprès (« Tout savoir sur
+      // MyBoutiQ » de /accueil, c.-à-d. /?site). Vu le 14/12 en visiteur :
+      // après avoir regardé l'exemple, ce lien rouvrait la boutique
+      // d'exemple, et le visiteur ne pouvait plus lire les prix ni « Qui
+      // l'a faite ». Pas de « site-connu » : l'exemple n'est pas SA boutique.
+      if(DB.cfg.demo&&(/[?&]site(=|&|$)/.test(location.search||'')||location.hash==='#site')){
+        try{_montrerVitrine(false);return;}catch(e){}
+      }
       if(DB.cfg.demo){
         try{lancerApp();}catch(e){}
         try{majBandeauDemo();}catch(e){}
@@ -43842,11 +43851,18 @@ function _brancherNavSite(){
 //  n'as pas de photo, laisse `photo` vide : ce sont tes initiales qui
 //  s'affichent dans le rond, ce qui vaut mieux qu'un vide.
 // ══════════════════════════════════════════════════════════════════
+// ⭐ 25.19 — Rempli le 14/12/2026 à la demande du patron (« le fondateur
+// devrait être visible pour la confiance ») : nom, ville et métier repris
+// de son portfolio, photo envoyée par lui (recadrée, éclaircie, rien d'autre).
 var AUTEUR={
-  nom:'',     // ex. 'Jérémie N.' — le nom exact que tu veux qu'on lise
-  role:'',    // ex. 'Commerçant à Douala, et auteur de MyBoutiQ'
-  photo:'',   // ex. './moi.jpg' — un fichier posé à côté d'index.html
-  mot:''      // 2 ou 3 phrases, à la première personne
+  nom:'Kodji Geremie',
+  role:'Fondateur de MyBoutiQ · Ngong, Nord, Cameroun',
+  photo:'/fondateur.jpg',
+  mot:"Je suis agent de crédit en microfinance au Cameroun. En parallèle, j'ai conçu MyBoutiQ et je le fais avancer moi-même : c'est moi qui réponds quand tu écris.",
+  // La vitrine anglaise (_vitrineLangue) : sans ces deux lignes, un visiteur
+  // anglophone lisait le mot du fondateur en français au milieu de la page.
+  roleEn:'Founder of MyBoutiQ · Ngong, North Region, Cameroon',
+  motEn:"I am a credit officer in microfinance in Cameroon. Alongside my job, I designed MyBoutiQ and I run it myself: I'm the one who answers when you write."
 };
 function _initiales(nm){
   var l=String(nm||'').trim().split(/\s+/),o='';
@@ -43860,14 +43876,15 @@ function majBlocAuteur(){
   tete.style.display='flex';
   var n=document.getElementById('vq-nom');if(n)n.textContent=nm;
   var r=document.getElementById('vq-role');
-  if(r){r.textContent=String(AUTEUR.role||'').trim();r.style.display=r.textContent?'block':'none';}
+  var _en=false;try{_en=/^en/i.test(navigator.language||(navigator.languages||[])[0]||'');}catch(e){}
+  if(r){r.textContent=String((_en&&AUTEUR.roleEn)||AUTEUR.role||'').trim();r.style.display=r.textContent?'block':'none';}
   var v=document.getElementById('vq-vis');
   if(v){
     var ph=String(AUTEUR.photo||'').trim();
     if(ph){v.style.backgroundImage='url("'+ph.replace(/"/g,'%22')+'")';v.textContent='';}
     else v.textContent=_initiales(nm);
   }
-  var mot=String(AUTEUR.mot||'').trim();
+  var mot=String((_en&&AUTEUR.motEn)||AUTEUR.mot||'').trim();
   var p1=document.getElementById('vq-p1');
   if(mot&&p1)p1.textContent=mot;
 }
@@ -43895,6 +43912,7 @@ function _vitrineLangue(){
     'vt-q3':'Going back is awkward — a tiny button up there you can barely find.',
     'vt-c3':'✓ the phone back button takes you back',
     'vt-conf':'Privacy policy',
+    'vt-cond':'Terms of use',
     /* Le site, section par section. Une vitrine à moitié traduite est pire
        qu'une vitrine en français : elle a l'air cassée. */
     'nv-top':'Home','nv-faire':'What it does','nv-bar':'For bars','nv-avis':'Shopkeepers',

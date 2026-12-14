@@ -9,6 +9,11 @@
 //    plancher, dette du seul client qui écrit, capture ≠ paiement, le
 //    patron reprend la main) et dit où on en est : pilote en janvier 2027 (25.08 : avancé de février).
 //  · Ses boutons ouvrent la bonne porte de la caisse (?entrer=…).
+// 25.19 — LA CAISSE D'ABORD (le patron, 14/12/2026, après la revue du site
+// en visiteur : « Tu vas corriger tous ces points, et en plus le fondateur
+// devrait être visible pour la confiance »). La page ouvre sur la caisse,
+// montre les prix et l'offre fondateurs, garde le vendeur WhatsApp en
+// « bientôt » avec son numéro en grand, et dit qui est derrière.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -23,14 +28,24 @@ const HTML = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
 // ── 1) LÉGÈRE, ET HONNÊTE ───────────────────────────────────────────────
 const ko = Math.round(zlib.gzipSync(ACC).length / 1024), koCaisse = Math.round(zlib.gzipSync(HTML).length / 1024);
 t(ko <= 20 && koCaisse / ko > 20, `/accueil : ${ko} Ko compressés, contre ${koCaisse} Ko pour la caisse (×${Math.round(koCaisse / ko)})`);
-t(!/<script[^>]+src=/i.test(ACC), 'aucun script téléchargé : la page vit seule');
+const srcs = [...ACC.matchAll(/<script[^>]+src="([^"]+)"/gi)].map(m => m[1]);
+t(srcs.length === 1 && srcs[0] === '/_vercel/insights/script.js' && /<script defer src="\/_vercel\/insights/.test(ACC), `un seul script téléchargé, la mesure des visites, en différé : la page vit sans lui (${srcs.join(', ')})`);
 const txt = ACC.replace(/<[^>]+>/g, ' ');
-t(/Pilote : janvier 2027/.test(txt) && /attend la validation de Meta/.test(txt), 'elle dit où en est le vendeur WhatsApp : pilote en janvier 2027, WhatsApp attend Meta');
+t(/Bientôt · pilote : janvier 2027/.test(txt) && /attend la validation de Meta/.test(txt), 'elle dit où en est le vendeur WhatsApp : bientôt, pilote en janvier 2027, WhatsApp attend Meta');
 t(/jamais sous ton prix d'achat/.test(txt) && /capture d'écran n'est jamais un paiement/.test(txt) && /il se tait/.test(txt),
   'les trois garanties dites sont celles du code (plancher, capture, le patron reprend la main)');
 // 24.92 — le patron : « trop de choses sur le site ; mon numéro WhatsApp en gros caractères ».
 t((ACC.match(/href="https:\/\/wa\.me\/237689335389/g) || []).length >= 2 && (txt.match(/\+237 689 335 389/g) || []).length >= 2, 'son numéro WhatsApp, cliquable, en haut ET en bas de la page');
-t((ACC.match(/<h2>/g) || []).length <= 2 && !/class="carte"|class="etape"/.test(ACC), 'moins de choses : deux titres, ni cartes ni étapes');
+// 25.19 — l'ordre de la page : la caisse, les prix, le vendeur WhatsApp, le fondateur.
+const ordre = ['id="haut"', 'id="caisse"', 'id="prix"', 'id="vendeur"', 'id="qui"'].map(x => ACC.indexOf(x));
+t(ordre.every((v, i) => v > 0 && (i === 0 || v > ordre[i - 1])), 'dans l\'ordre : la caisse, ce qu\'elle fait, les prix, le vendeur WhatsApp, qui est derrière');
+t(/La caisse de ta boutique/.test(txt) && /Ouvrir ma caisse — gratuit/.test(txt), 'le titre parle de la caisse, qu\'on peut ouvrir aujourd\'hui');
+t(/3 000 F/.test(txt) && /5 000 F/.test(txt) && /Offre fondateurs, jusqu'au 31 décembre 2026/.test(txt) && /2 000 F par mois à vie/.test(txt), 'les prix et l\'offre fondateurs, avec sa date de fin');
+const vit = HTML.replace(/<[^>]+>/g, ' ');
+t(/3 000 F\/mois/.test(vit) && /5 000 F\/mois/.test(vit) && /31 décembre 2026/.test(vit), 'les mêmes prix que la vitrine complète (#v-prix)');
+t(/Kodji Geremie/.test(txt) && /Ngong, Nord, Cameroun/.test(txt) && /src="\/fondateur\.jpg"/.test(ACC) && fs.existsSync(path.join(RACINE, 'fondateur.jpg')), 'le fondateur visible : nom, ville, photo');
+t(/nom:'Kodji Geremie'/.test(HTML) && /photo:'\/fondateur\.jpg'/.test(HTML), 'et le même dans « Qui l\'a faite » de la vitrine complète');
+t(/href="\/conditions"/.test(ACC) && fs.existsSync(path.join(RACINE, 'conditions.html')), 'les conditions d\'utilisation existent et sont liées');
 t(!/MyVendeur/.test(txt), 'le nom « MyVendeur » n\'est pas affiché (la marque attend la vérification OAPI)');
 t(/rel="canonical" href="https:\/\/myboutiq\.online\/accueil"/.test(ACC) && /"telephone": "\+237689335389"/.test(ACC), 'adresse officielle, et le numéro de contact donné à Google');
 t(/"source": "\/accueil",\s*"destination": "\/accueil\.html"/.test(fs.readFileSync(path.join(RACINE, 'vercel.json'), 'utf8')), 'Vercel sert /accueil');
@@ -54,9 +69,10 @@ async function ouvrir(chemin, { connu = false, locale = 'fr-FR', referer = null 
 {
   const a = await ouvrir('/');
   t(a.r.u === '/accueil', `un nouveau visiteur sur « / » : la page légère (${a.r.u})`);
-  const nm = await a.p.evaluate(() => { const e = document.querySelector('#numero b'), r = e.getBoundingClientRect();
-    return { taille: parseFloat(getComputedStyle(e).fontSize), bas: Math.round(r.bottom), h: innerHeight, txt: e.textContent }; });
-  t(nm.taille >= 32 && nm.bas <= nm.h, `sur un téléphone, le numéro (${nm.txt}) est en ${nm.taille}px et visible sans défiler (bas ${nm.bas} / ${nm.h})`);
+  const cta = await a.p.evaluate(() => { const r = document.querySelector('.hero a.cta').getBoundingClientRect(); return { bas: Math.round(r.bottom), h: innerHeight }; });
+  t(cta.bas <= cta.h, `sur un téléphone, « Ouvrir ma caisse — gratuit » est visible sans défiler (bas ${cta.bas} / ${cta.h})`);
+  const nm = await a.p.evaluate(() => { const e = document.querySelector('#numero b'); e.scrollIntoView(); return { taille: parseFloat(getComputedStyle(e).fontSize), txt: e.textContent }; });
+  t(nm.taille >= 26, `le numéro du vendeur WhatsApp (${nm.txt}) reste en grand : ${nm.taille}px`);
   t(a.errs.length === 0, 'aucune erreur JavaScript sur /accueil' + (a.errs.length ? ' : ' + a.errs.join(' | ') : ''));
   await a.ctx.close();
   const c = await ouvrir('/', { connu: true });
@@ -81,7 +97,7 @@ async function ouvrir(chemin, { connu = false, locale = 'fr-FR', referer = null 
 // ── 3) LES BOUTONS DE /accueil OUVRENT LA BONNE PORTE ───────────────────
 {
   const n = await ouvrir('/accueil');
-  await n.p.click('#caisse a.cta'); await n.p.waitForTimeout(3200);
+  await n.p.click('.hero a.cta'); await n.p.waitForTimeout(3200);
   const rn = await n.p.evaluate(() => ({ ecran: (document.querySelector('.scr.on') || {}).id, u: location.pathname + location.search }));
   t(rn.u === '/index.html' && rn.ecran !== 's-landing' && rn.ecran !== 's-login', `« Ouvrir ma caisse » : l'inscription, directement (${rn.ecran}), et l'adresse redevient propre`);
   await n.ctx.close();
@@ -113,8 +129,37 @@ for (const w of [320, 360, 390, 414, 1366]) {
 {
   const e = await ouvrir('/accueil', { locale: 'en-US' });
   const h1 = await e.p.evaluate(() => document.querySelector('h1').innerText.replace(/\s+/g, ' ').trim());
-  t(/Your WhatsApp seller/.test(h1), `en anglais : « ${h1} »`);
+  t(/Your shop's till/.test(h1), `en anglais : « ${h1} »`);
   await e.ctx.close();
+}
+
+// ── 5) 25.19 — LE BOUTON FR · EN, ET LE CHOIX QUI RESTE ─────────────────
+{
+  const f = await ouvrir('/accueil');
+  await f.p.click('#langue');
+  const h1 = await f.p.evaluate(() => document.querySelector('h1').innerText.replace(/\s+/g, ' ').trim());
+  t(/Your shop's till/.test(h1), `un téléphone en français, un toucher sur FR · EN : « ${h1} »`);
+  await f.p.reload(); await f.p.waitForTimeout(300);
+  t(await f.p.evaluate(() => document.documentElement.classList.contains('en')), 'le choix reste à la visite suivante');
+  await f.ctx.close();
+}
+
+// ── 6) 25.19 — LA BOUTIQUE D'EXEMPLE N'EST PAS « TA BOUTIQUE » ──────────
+// Vu le 14/12 en visiteur : après l'exemple, /accueil disait « Ta boutique
+// est sur ce téléphone », et « Tout savoir sur MyBoutiQ » (/?site) rouvrait
+// l'exemple au lieu du site.
+{
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' });
+  const p = await ctx.newPage();
+  await p.route('**', r => r.request().url().includes('127.0.0.1') ? r.continue() : r.abort());
+  await p.goto(B + '/index.html?entrer=demo'); await p.waitForTimeout(3000);
+  t(await p.evaluate(() => { try { return estDemo(); } catch (e) { return false; } }), 'la boutique d\'exemple est ouverte');
+  await p.goto(B + '/accueil'); await p.waitForTimeout(300);
+  t(!(await p.evaluate(() => document.documentElement.classList.contains('connu'))), '/accueil ne dit pas « Ta boutique est sur ce téléphone » pour l\'exemple');
+  await p.goto(B + '/?site'); await p.waitForTimeout(2600);
+  const r = await p.evaluate(() => ({ ecran: (document.querySelector('.scr.on') || {}).id || '', connu: document.documentElement.classList.contains('site-connu') }));
+  t(r.ecran === 's-landing' && !r.connu, `« Tout savoir sur MyBoutiQ » après l'exemple : le site, pas l'exemple (${r.ecran})`);
+  await ctx.close();
 }
 
 await b.close(); s.close();

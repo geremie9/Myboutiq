@@ -13,7 +13,8 @@ export function demarrer(port, racine) {
     let u = decodeURIComponent((req.url || '/').split('?')[0].split('#')[0]);
     if (u === '/bar') { res.writeHead(307, { Location: '/bar/index.html' }); res.end(); return; }
     if (u === '/accueil') u = '/accueil.html';   // 24.91 — la page légère du site (vercel.json)
-    if (u === '/vendeur') u = '/vendeur.html';   // 24.96 — l'essai public de MyVendeur (vercel.json)
+    if (u === '/vendeur') u = '/vendeur.html';
+    if (u === '/conditions') u = '/conditions.html';   // 25.19 — les conditions d'utilisation (vercel.json)   // 24.96 — l'essai public de MyVendeur (vercel.json)
     if (/^\/b\/[a-z0-9-]+\/?$/.test(u)) u = '/boutique.html';   // 25.02 — la vitrine publique d'une boutique (vercel.json)
     if (u === '/join' || u.startsWith('/join/')) u = '/join.html';
     else if (/^\/conseils\/[a-z0-9-]+$/.test(u)) u += '.html';
