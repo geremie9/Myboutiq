@@ -4703,6 +4703,41 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
    article au carton tient pile dans 360 × 740 (t252), elle débordait de 6 px. */
 .pl,.fl{line-height:1.1;margin-bottom:3px}
 .pl{font-size:12px;margin-bottom:2px}
+/* ══════════════════════════════════════════════════════════════════
+   ⭐ 25.20 — « IL FAUT QUE L'APP SOIT UTILISABLE SUR UN PC » (le patron,
+   14/12/2026).
+   ⚠️ CE QUI N'ALLAIT PAS, vu à l'écran sur 1366 × 768 et 1920 × 1080 :
+   · LES FEUILLES PRENAIENT TOUTE LA LARGEUR DE LA FENÊTRE. Le panier, « Monnaie
+     à rendre », le reçu : 1 366 px de large, le total à un bout et le bouton
+     « − » à l'autre, sous une souris qui doit traverser l'écran. Une feuille
+     qui monte du bas est faite pour le pouce, pas pour un écran posé sur un
+     comptoir. Sur ordinateur, elle s'ouvre AU MILIEU, à la largeur d'un
+     téléphone couché (640 px), et se ferme comme avant : clic à côté, ✕.
+   · AUCUN CLAVIER. Il fallait tout faire à la souris (voir le bloc
+     « CLAVIER DU PC » à la fin du fichier).
+   ⚠️ LE TÉLÉPHONE NE BOUGE PAS D'UN PIXEL : tout est sous
+   `(hover:hover) and (pointer:fine)` — une souris ou un pavé tactile.
+   Un téléphone, une tablette au doigt répondent `pointer:coarse` et ne lisent
+   jamais ces lignes. La largeur seule ne suffisait pas : une tablette
+   couchée fait 1 280 px et se tient au doigt.
+   ══════════════════════════════════════════════════════════════════ */
+@media (hover:hover) and (pointer:fine) and (min-width:760px){
+  .ov{align-items:center;justify-content:center;padding:24px}
+  .ov>.bsht{width:min(640px,100%);max-height:calc(100vh - 48px);border-radius:24px;
+    box-shadow:0 24px 60px rgba(0,0,0,.28);animation:pcpop .16s ease-out}
+  .ov>.bsht>.shndl{display:none}
+  body.impr-releve #ov-releve{padding:0}
+}
+@keyframes pcpop{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+@media (hover:hover) and (pointer:fine){
+  /* Le clavier doit voir où il est : un contour net, seulement quand on
+     navigue au clavier (`:focus-visible`), jamais sous la souris. */
+  button:focus-visible,[role="button"]:focus-visible,.pcard:focus-visible,a:focus-visible{outline:3px solid #4A6CF7;outline-offset:2px}
+  .pc-aide{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 2px 0;font-size:12px;font-weight:700;color:var(--M)}
+  .pc-aide kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1.5px solid var(--BD);border-bottom-width:3px;border-radius:6px;
+    background:var(--C);font-family:'Outfit',sans-serif;font-size:11px;font-weight:900;color:var(--T);text-align:center}
+  .pc-aide button{margin-left:auto;border:none;background:none;color:var(--M);font-size:14px;cursor:pointer;padding:2px 6px}
+}
 </style>
 </head>
 <body>
@@ -8967,7 +9002,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.19'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.20'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -49514,6 +49549,192 @@ if('serviceWorker' in navigator){
 // Mesuré : porte VIVANTE à ~570 ms au lieu de 3 135 ms quand le CDN met
 // trois secondes à répondre.
 try{_ouvrirLaPorte();}catch(e){}
+</script>
+<script>
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 25.20 — LE CLAVIER DU PC
+//
+//  « Il faut que l'app soit utilisable sur un PC » (le patron, 14/12/2026).
+//  Vu sur 1366 × 768 : la caisse ne connaissait aucune touche. Échap ne
+//  fermait rien, Entrée dans la recherche ne vendait rien, et pour taper le
+//  nom d'un article il fallait d'abord aller cliquer dans la case. Un
+//  commerçant au comptoir, une main sur le clavier, vend ainsi :
+//
+//    « coca » Entrée   → le premier article trouvé entre au panier,
+//                        la case se vide pour le suivant
+//    « riz »  Entrée   → idem
+//    Entrée (case vide)→ « Monnaie à rendre » s'ouvre (comme « Encaisser »)
+//    « 2000 » Entrée   → la vente est confirmée
+//    Échap             → ferme la feuille ouverte, comme le retour du
+//                        téléphone (retourNaturel) ; vide la recherche
+//
+//  Sur la caisse, il n'a même pas besoin de cliquer dans la recherche : la
+//  première lettre tapée y va toute seule. F2 ou « / » y ramène aussi.
+//
+//  ⚠️ RIEN DE TOUT ÇA SUR TÉLÉPHONE. Le clavier d'un téléphone envoie lui
+//  aussi « Entrée » (la touche « OK » de la recherche) : s'il ajoutait un
+//  article, le téléphone changerait de comportement sous le doigt. Tout passe
+//  par `_pcSouris()` = une souris ou un pavé tactile (`pointer:fine`). Le
+//  téléphone et la tablette au doigt (`pointer:coarse`) ne voient rien.
+//  ⚠️ ET RIEN SOUS UNE FEUILLE. La lettre tapée ne va à la recherche que si
+//  la case est VRAIMENT à l'écran et à découvert (`elementFromPoint`) : la
+//  porte du PIN, un écran de verrou ou une feuille par-dessus gardent leurs
+//  touches (le PIN se tape au clavier du PC depuis la 22.xx, voir
+//  `_champClavier`).
+// ══════════════════════════════════════════════════════════════════
+function _pcSouris(){
+  try{return !!(window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)').matches);}catch(e){return false;}
+}
+function _pcChampLibre(a){
+  return !!(a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)));
+}
+// La case de recherche de la caisse, si elle est à l'écran ET à découvert.
+function _pcRecherche(){
+  try{
+    var sc=document.querySelector('.scr.on');if(!sc||sc.id!=='s-caisse')return null;
+    var ch=document.getElementById('src-c');if(!ch||!ch.offsetParent)return null;
+    var r=ch.getBoundingClientRect();if(r.width<10||r.height<10)return null;
+    var x=r.left+Math.min(24,r.width/2),y=r.top+r.height/2;
+    if(y<0||y>window.innerHeight)return null;
+    var el=document.elementFromPoint(x,y);
+    if(!el||!(el===ch||(ch.parentNode&&ch.parentNode.contains(el))))return null;
+    return ch;
+  }catch(e){return null;}
+}
+function _pcFeuilleHaute(){
+  var f=[];try{f=_feuillesOuvertes();}catch(e){}
+  return f.length?f[f.length-1]:null;
+}
+function _pcPanierPlein(){
+  try{return (_nbArticlesPanier()>0)||(panierLibre&&panierLibre.length>0);}catch(e){return false;}
+}
+// La première carte d'article de la grille (pas une suggestion du catalogue :
+// Entrée ne doit jamais CRÉER un article, seulement vendre ce qui existe).
+function _pcPremiereCarte(){
+  try{
+    var l=document.querySelectorAll('#pgrid [id^="pc-"]');
+    for(var i=0;i<l.length;i++){if(l[i].offsetParent&&l[i].onclick)return l[i];}
+  }catch(e){}
+  return null;
+}
+function _pcViderRecherche(ch){
+  try{ch.value='';filtrC('');}catch(e){}
+}
+document.addEventListener('keydown',function(ev){
+  try{
+    if(!_pcSouris()||ev.defaultPrevented||ev.isComposing)return;
+    var k=ev.key,a=document.activeElement;
+    // ── Échap : la recherche se vide, sinon on recule d'un cran ──
+    if(k==='Escape'){
+      if(a&&a.id==='src-c'&&a.value){ev.preventDefault();_pcViderRecherche(a);return;}
+      var f=_pcFeuilleHaute();
+      // Une feuille qu'un clic à côté ne ferme pas (choix obligatoire) ne se
+      // ferme pas non plus d'une touche : Échap part trop vite.
+      if(f&&String(f.getAttribute('onclick')||'').indexOf('closeOv')<0)return;
+      var vo=false;try{vo=(typeof _varBox!=='undefined'&&!!_varBox);}catch(e){}
+      var cm=document.getElementById('ctxm');
+      if(f||vo||(cm&&cm.classList.contains('show'))){ev.preventDefault();try{retourNaturel();}catch(e){}if(a&&a.blur&&f&&f.contains(a))a.blur();}
+      return;
+    }
+    if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
+    // ── Entrée dans la recherche de la caisse ──
+    if(k==='Enter'&&a&&a.id==='src-c'){
+      if(a.value.trim()){
+        var c=_pcPremiereCarte();if(!c)return;
+        ev.preventDefault();
+        var av=0;try{av=_nbArticlesPanier();}catch(e){}
+        c.click();
+        // Il est entré au panier : la case se vide pour l'article suivant.
+        // Sinon (une famille qui montre ses sortes, une pesée qui demande le
+        // poids) on laisse tout en place : il choisit à la souris ou au
+        // clavier dans ce qui vient de s'ouvrir.
+        var ap=0;try{ap=_nbArticlesPanier();}catch(e){}
+        if(ap>av){_pcViderRecherche(a);try{a.focus();}catch(e){}}
+      }else if(_pcPanierPlein()&&!_pcFeuilleHaute()){
+        ev.preventDefault();try{procederPmt();}catch(e){}
+      }
+      return;
+    }
+    // ── Entrée dans « Montant reçu » : on confirme la vente ──
+    if(k==='Enter'&&a&&a.id==='calc-recu'){
+      var bc=document.getElementById('btn-conf-vente');
+      if(bc&&bc.offsetParent&&!bc.disabled){ev.preventDefault();bc.click();}
+      return;
+    }
+    if(_pcChampLibre(a))return;
+    // ── F9 : encaisser, d'où qu'il soit sur la caisse ──
+    if(k==='F9'){
+      if(_pcPanierPlein()&&!_pcFeuilleHaute()&&_pcRecherche()){ev.preventDefault();try{procederPmt();}catch(e){}}
+      return;
+    }
+    // ── F2 ou « / » : la recherche ──
+    if(k==='F2'||k==='/'){
+      var ch2=_pcRecherche();if(ch2){ev.preventDefault();ch2.focus();try{ch2.select();}catch(e){}}
+      return;
+    }
+    // ── Une lettre ou un chiffre tapé « dans le vide » sur la caisse ──
+    // va dans la recherche. On ne l'empêche pas : en donnant le focus
+    // pendant `keydown`, le navigateur écrit la lettre dans la case.
+    if(k&&k.length===1&&/[0-9A-Za-zÀ-ÿ]/.test(k)){
+      if(a&&a!==document.body&&a.closest&&a.closest('.ov.show'))return;
+      var ch3=_pcRecherche();if(ch3)ch3.focus();
+    }
+  }catch(e){}
+});
+// Les feuilles qui s'ouvrent posent le curseur là où le clavier sert :
+//  · le panier → sur « PAYER » (Entrée paie, Échap ferme) ;
+//  · « Monnaie à rendre » → dans « Montant reçu » (on tape le billet, Entrée).
+// Rien ne change dans le code qui ouvre ces feuilles : on regarde seulement
+// leur classe changer.
+(function(){
+  function poser(id,cible){
+    var o=document.getElementById(id);if(!o||!window.MutationObserver)return;
+    var vu=false;
+    new MutationObserver(function(){
+      var on=o.classList.contains('show');
+      if(on&&!vu&&_pcSouris()){
+        setTimeout(function(){
+          try{
+            if(!o.classList.contains('show'))return;
+            var a=document.activeElement;
+            if(a&&a!==document.body&&o.contains(a)&&_pcChampLibre(a))return;
+            var c=cible();if(c&&c.offsetParent){c.focus();if(c.select)try{c.select();}catch(e){}}
+          }catch(e){}
+        },60);
+      }
+      vu=on;
+    }).observe(o,{attributes:true,attributeFilter:['class']});
+  }
+  function brancher(){
+    poser('ov-pan',function(){return document.getElementById('btn-pay');});
+    poser('ov-calc',function(){
+      var r=document.getElementById('calc-recu');
+      return (r&&r.offsetParent)?r:document.getElementById('btn-conf-vente');
+    });
+    _pcAide();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',brancher);else brancher();
+})();
+// Une ligne sous la recherche, sur ordinateur seulement, qui dit les trois
+// touches. Elle se ferme (✕) et ne revient pas.
+function _pcAide(){
+  try{
+    if(!_pcSouris())return;
+    if(localStorage.getItem('mb_pc_aide')==='non')return;
+    var ch=document.getElementById('src-c');if(!ch)return;
+    var bar=ch.closest?ch.closest('.sbar2'):null;if(!bar||!bar.parentNode)return;
+    if(document.getElementById('pc-aide'))return;
+    var fr=(typeof lang==='undefined'||lang!=='en');
+    var d=document.createElement('div');d.id='pc-aide';d.className='pc-aide';
+    d.innerHTML=fr
+      ?('<span>⌨️ Tape le nom puis <kbd>Entrée</kbd></span><span><kbd>Entrée</kbd> case vide = encaisser</span><span><kbd>Échap</kbd> = fermer</span>'
+        +'<button type="button" aria-label="Masquer">✕</button>')
+      :('<span>⌨️ Type the name then <kbd>Enter</kbd></span><span><kbd>Enter</kbd> on empty box = checkout</span><span><kbd>Esc</kbd> = close</span>'
+        +'<button type="button" aria-label="Hide">✕</button>');
+    d.querySelector('button').onclick=function(){try{localStorage.setItem('mb_pc_aide','non');}catch(e){}d.remove();};
+    bar.parentNode.insertBefore(d,bar.nextSibling);
+  }catch(e){}
+}
 </script>
 <!-- ⭐ 24.35 — LE RETOUR SOUS LE POUCE (voir _majRetourPouce) -->
 <button type="button" id="retour-pouce" class="retour-pouce" onclick="retourNaturel()" aria-label="Retour"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Retour</span></button>
