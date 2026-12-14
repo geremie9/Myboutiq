@@ -49625,15 +49625,28 @@ document.addEventListener('keydown',function(ev){
     if(!_pcSouris()||ev.defaultPrevented||ev.isComposing)return;
     var k=ev.key,a=document.activeElement;
     // ── Échap : la recherche se vide, sinon on recule d'un cran ──
+    // ── « Vente enregistrée ! » : Entrée ou Échap = « Vente suivante » ──
+    // (sauf si le curseur est sur un de ses boutons : Entrée l'appuie).
+    var sc=document.getElementById('succ');
+    if(sc&&sc.classList.contains('show')&&(k==='Enter'||k==='Escape')&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey){
+      if(k==='Enter'&&a&&a!==document.body&&sc.contains(a))return;
+      ev.preventDefault();try{fermerSucces();}catch(e){}
+      setTimeout(function(){var r=_pcRecherche();if(r)try{r.focus();}catch(e){}},60);
+      return;
+    }
+    // ── Échap : on recule d'un cran ; s'il n'y a rien d'ouvert, la
+    // recherche se vide. La feuille passe AVANT la case : vu le 14/12, un
+    // pain choisi depuis « pain » ouvre « Tu le vends chargé ? » avec la case
+    // encore remplie — Échap doit fermer la question, pas vider la case. ──
     if(k==='Escape'){
-      if(a&&a.id==='src-c'&&a.value){ev.preventDefault();_pcViderRecherche(a);return;}
       var f=_pcFeuilleHaute();
       // Une feuille qu'un clic à côté ne ferme pas (choix obligatoire) ne se
       // ferme pas non plus d'une touche : Échap part trop vite.
       if(f&&String(f.getAttribute('onclick')||'').indexOf('closeOv')<0)return;
       var vo=false;try{vo=(typeof _varBox!=='undefined'&&!!_varBox);}catch(e){}
       var cm=document.getElementById('ctxm');
-      if(f||vo||(cm&&cm.classList.contains('show'))){ev.preventDefault();try{retourNaturel();}catch(e){}if(a&&a.blur&&f&&f.contains(a))a.blur();}
+      if(f||vo||(cm&&cm.classList.contains('show'))){ev.preventDefault();try{retourNaturel();}catch(e){}if(a&&a.blur&&f&&f.contains(a))a.blur();return;}
+      if(a&&a.id==='src-c'&&a.value){ev.preventDefault();_pcViderRecherche(a);}
       return;
     }
     if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
@@ -49727,9 +49740,9 @@ function _pcAide(){
     var fr=(typeof lang==='undefined'||lang!=='en');
     var d=document.createElement('div');d.id='pc-aide';d.className='pc-aide';
     d.innerHTML=fr
-      ?('<span>⌨️ Tape le nom puis <kbd>Entrée</kbd></span><span><kbd>Entrée</kbd> case vide = encaisser</span><span><kbd>Échap</kbd> = fermer</span>'
+      ?('<span><svg class="ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:-3px;margin-right:4px"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Tape le nom puis <kbd>Entrée</kbd></span><span><kbd>Entrée</kbd> case vide = encaisser</span><span><kbd>Échap</kbd> = fermer</span>'
         +'<button type="button" aria-label="Masquer">✕</button>')
-      :('<span>⌨️ Type the name then <kbd>Enter</kbd></span><span><kbd>Enter</kbd> on empty box = checkout</span><span><kbd>Esc</kbd> = close</span>'
+      :('<span><svg class="ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:-3px;margin-right:4px"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Type the name then <kbd>Enter</kbd></span><span><kbd>Enter</kbd> on empty box = checkout</span><span><kbd>Esc</kbd> = close</span>'
         +'<button type="button" aria-label="Hide">✕</button>');
     d.querySelector('button').onclick=function(){try{localStorage.setItem('mb_pc_aide','non');}catch(e){}d.remove();};
     bar.parentNode.insertBefore(d,bar.nextSibling);
