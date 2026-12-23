@@ -114,13 +114,17 @@ async function ouvrir(chemin, { connu = false, locale = 'fr-FR', referer = null 
 
 // ── 3 bis) LE NUMÉRO TIENT SUR TOUS LES ÉCRANS ──────────────────────────
 // Vu à la première version (390 px) : le numéro du bas débordait et faisait glisser la page.
-for (const w of [320, 360, 390, 414, 1366]) {
+for (const w of [320, 340, 356, 360, 390, 414, 421, 1366]) {
   const ctx = await b.newContext({ viewport: { width: w, height: 800 }, locale: 'fr-FR' });
   const p = await ctx.newPage();
   await p.route('**', r => r.request().url().includes('127.0.0.1') ? r.continue() : r.abort());
   await p.goto(B + '/accueil'); await p.waitForTimeout(400);
   const r = await p.evaluate(() => ({ large: document.documentElement.scrollWidth, ecran: innerWidth,
     nums: [...document.querySelectorAll('.numero')].map(a => { const bx = a.getBoundingClientRect(), n = a.querySelector('b'); return n.scrollWidth <= n.clientWidth + 1 && bx.right <= innerWidth + 1; }) }));
+  // 25.23 — en haut, rien ne se chevauche : à 320 px, « EN » passait sous « Ouvrir ma caisse ».
+  const h = await p.evaluate(() => { const l = document.getElementById('langue'), x = l.getBoundingClientRect(), y = document.querySelector('.nav a.btn-s').getBoundingClientRect(), m = document.querySelector('.marque .nm').getBoundingClientRect();
+    return l.scrollWidth <= l.clientWidth + 1 && m.right <= x.left && x.right <= y.left && y.right <= innerWidth; });
+  t(h, `${w} px : le nom, « FR · EN » et « Ouvrir ma caisse » tiennent côte à côte`);
   t(r.large <= r.ecran && r.nums.every(Boolean), `${w} px : la page ne glisse pas de côté, les ${r.nums.length} numéros tiennent sur leur ligne`);
   await ctx.close();
 }
