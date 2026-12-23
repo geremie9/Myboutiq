@@ -55,7 +55,9 @@ t(cube.slow && !cube.fini && !cube.sout, 'stock bas : un seul rond orange');
 const cols3 = await p.evaluate(() => getComputedStyle(document.getElementById('pgrid')).gridTemplateColumns.split(' ').length);
 // 23.57 — « agrandis légèrement les articles, et le bois épais » (le patron,
 // 15/11) : la tuile passe de 122 à 142 px. La limite suit, sans plus.
-t(cols3 === 3 && coca.h <= 144, `6 articles : 3 par rangée, tuile de ${coca.l} × ${coca.h} px`);
+// 25.21 — « beaucoup d'espace autour de l'article n'est pas exploité » (le patron, 23/12) :
+// la case devient presque carrée, la photo la remplit (t447). La limite suit : 162 px.
+t(cols3 === 3 && coca.h <= 162, `6 articles : 3 par rangée, tuile de ${coca.l} × ${coca.h} px`);
 // Toucher vend, et le « Prix ? » demande le prix.
 await p.locator('#pc-1').tap(); await p.waitForTimeout(250);
 t(await p.evaluate(() => panier['1-0'] === 1), 'toucher la tuile vend toujours');

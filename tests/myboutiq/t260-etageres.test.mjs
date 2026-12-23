@@ -25,7 +25,9 @@ t(m.photoH >= 76 && m.photoL === m.tuileL, `la photo prend toute la largeur : ${
 t(m.prixSurEtiq && m.prixFond === 'rgb(255, 255, 255)' && m.prixCoul === 'rgb(30, 27, 46)' && m.prixT > m.nomT, `le prix est sur l'étiquette du bord de planche, noir sur blanc, plus gros que le nom (${m.prixT} px / ${m.nomT} px)`);
 // 23.57 — « agrandis légèrement les articles, et le bois épais » (le patron,
 // 15/11) : la tuile passe de 122 à 142 px. La limite suit, sans plus.
-t(m.nomSous && m.tuileH <= 144, `le nom est sur la même étiquette, dessous : la tuile fait ${m.tuileH} px`);
+// 25.21 — « beaucoup d'espace autour de l'article n'est pas exploité » (le patron, 23/12) :
+// la case devient presque carrée, la photo la remplit (t447). La limite suit : 162 px.
+t(m.nomSous && m.tuileH <= 162, `le nom est sur la même étiquette, dessous : la tuile fait ${m.tuileH} px`);
 t(!m.etg, 'les cartes « Tu vends aussi » ne sont pas sur ses étagères');
 // Toucher vend toujours, et l'article choisi se voit.
 await p.locator('#pc-2').tap(); await p.waitForTimeout(250);

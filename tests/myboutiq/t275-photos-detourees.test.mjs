@@ -78,7 +78,9 @@ const e = await p.evaluate(() => {
 t(e.det, 'la photo détourée est dans sa carte blanche, avec son ombre, sans `multiply`');
 t(e.cadre, 'la photo d\'un savon couleur de table est dans la MÊME carte blanche que la détourée (25.08)');
 t(e.vide === 'none' && Math.abs(e.l61 - e.l60) <= 1, `« Prix ? » d'un article au nom de fichier : plus de bande blanche vide, même hauteur que l'étiquette d'à côté (${e.l61} / ${e.l60} px)`);
-t(e.h <= 144, `la tuile garde sa hauteur (${e.h} px)`);
+// 25.21 — « beaucoup d'espace autour de l'article n'est pas exploité » (le patron, 23/12) :
+// la case devient presque carrée, la photo la remplit (t447). La limite suit : 162 px.
+t(e.h <= 162, `la tuile garde sa hauteur (${e.h} px)`);
 t(e.sepTop > 0 && e.meuble === e.sepTop + 'px', `le meuble s'arrête avant « Tu vends aussi… ? » (${e.meuble}, suggestions à ${e.sepTop} px)`);
 
 // 3. Le lendemain : la photo détourée vient du téléphone, sans refaire le calcul.

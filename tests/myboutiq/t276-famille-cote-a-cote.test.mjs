@@ -46,7 +46,9 @@ const g = await p.evaluate(() => {
     planche: os.backgroundColor, dessus: os.borderTopWidth, levre: parseFloat(os.borderBottomWidth), fil: /repeating-linear-gradient/.test(os.backgroundImage),
     prix: parseFloat(getComputedStyle(c.querySelector('.ppr-ov')).fontSize), cols: getComputedStyle(document.getElementById('pgrid')).gridTemplateColumns.split(' ').length };
 });
-t(g.media >= 86 && g.prix >= 17 && g.h <= 144 && g.cols === 3, `plus grand, même emplacement : produit ${g.media} px, prix ${g.prix} px, tuile ${g.h} px, ${g.cols} par rangée`);
+// 25.21 — « beaucoup d'espace autour de l'article n'est pas exploité » (le patron, 23/12) :
+// la case devient presque carrée, la photo la remplit (t447). La limite suit : 162 px.
+t(g.media >= 86 && g.prix >= 17 && g.h <= 162 && g.cols === 3, `plus grand, même emplacement : produit ${g.media} px, prix ${g.prix} px, tuile ${g.h} px, ${g.cols} par rangée`);
 t(g.planche === 'rgb(168, 120, 60)' && g.dessus === '3px' && g.levre >= 4 && g.fil, `la planche est épaisse : dessus clair, fil du bois, lèvre sombre de ${g.levre} px`);
 
 // Dedans comme dehors : la famille ouverte.

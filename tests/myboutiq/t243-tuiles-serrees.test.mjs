@@ -60,7 +60,9 @@ const mesurer = p => p.evaluate(() => {
   t(m.t56.lib === '' && m.t55.lib === '', `au détail, plus de « la pièce » sous chaque prix : une tuile seule vend forcément la pièce`);
 // 23.57 — « agrandis légèrement les articles, et le bois épais » (le patron,
 // 15/11) : la tuile passe de 122 à 142 px. La limite suit, sans plus.
-  t(m.t56.h <= 144, `une tuile simple : ${m.t56.h} px (la 23.23 : 150, la 23.56 : 122)`);
+// 25.21 — « beaucoup d'espace autour de l'article n'est pas exploité » (le patron, 23/12) :
+// la case devient presque carrée, la photo la remplit (t447). La limite suit : 162 px.
+  t(m.t56.h <= 162, `une tuile simple : ${m.t56.h} px (la 23.23 : 150, la 23.56 : 122)`);
   t(m.entieres >= 9, `${m.entieres} tuiles entières à l'écran (la 23.23 : 6)`);
   // Une touche sur la tuile vend toujours une pièce.
   await p.locator('#pc-56').tap(); await p.waitForTimeout(300);
