@@ -26,7 +26,9 @@ const pages = fs.readdirSync(RACINE + '/conseils').filter(f => f.endsWith('.html
     const sans = (x) => x.replace('\n<link rel="stylesheet" href="/conseils/commun/guides.css">', '')
       .replace('<script src="/conseils/commun/guides.js" defer></script>\n', '');
     const REECRITES_2489 = ['application-caisse-boutique-cameroun.html', 'gerer-les-consignes-de-bouteilles.html'];
-    const ref = REECRITES_2489.includes(f) ? 'e6739fd' : 'd260ed2';
+    // 25.19 (9b15a83) a changé leur bandeau (logo, lien /accueil) exprès : c'est elle, la dernière réécriture voulue.
+    let ref = REECRITES_2489.includes(f) ? 'e6739fd' : 'd260ed2';
+    try { execSync('git cat-file -e 9b15a83', { cwd: RACINE, stdio: 'ignore' }); ref = '9b15a83'; } catch (e) { }
     let avant = '';
     try { avant = sans(execSync(`git show ${ref}:conseils/${f}`, { cwd: RACINE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); } catch (e) { continue; }
     const apres = sans(fs.readFileSync(RACINE + '/conseils/' + f, 'utf8'));
