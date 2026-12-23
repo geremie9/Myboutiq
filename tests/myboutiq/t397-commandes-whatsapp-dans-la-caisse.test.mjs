@@ -51,7 +51,7 @@ t(await p.evaluate(() => !window.__xss) && vue.html.includes('&lt;img'), '⚠️
 
 // Préparer : panier au prix négocié, feuille « À livrer » remplie.
 const stk2 = await stock(p, 2), stk3 = await stock(p, 3);
-await p.evaluate(id => agtPreparer(id), ID1); await p.waitForTimeout(300);
+await p.evaluate(id => { localStorage.setItem('mb_cmd_mode', 'retrait'); agtPreparer(id); }, ID1); await p.waitForTimeout(300);   // 25.23 : son dernier geste était « il vient chercher »
 const prep = await p.evaluate(() => ({ total: calcTotal(), riz: panier['2-0'], savon: panier['3-0'], ouvert: document.getElementById('ov-liv-new').classList.contains('show'),
   nm: document.getElementById('liv-nm').value, tel: document.getElementById('liv-tel').value, adr: document.getElementById('liv-adr').value, ok: document.getElementById('liv-ok').getAttribute('onclick') }));
 t(prep.riz === 2 && prep.savon === 1 && prep.total === 1750, 'le panier : 2 Riz au prix négocié (550) + 1 Savon = 1 750 (au lieu de 1 850) — total ' + prep.total);

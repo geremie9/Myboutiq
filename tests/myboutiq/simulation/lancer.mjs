@@ -13,4 +13,4 @@ await Promise.all(Array.from({ length: Math.min(N, tot) }, async () => {
     console.log(`${n}/${tot} ${m.id}·${pr.k} ${Math.round((r.duree || 0) / 1000)}s ${r.mort ? 'MORT ' + r.mort : ''} ${ko.length ? 'KO: ' + ko.map(k => k + ' (' + r.phases[k].pourquoi + ')').join(' ; ') : 'ok'} écarts:${(r.ecarts || []).length}`);
     if (++k % 8 === 0) { await b.close(); b = await chromium.launch(); } }
   await b.close();
-})); s.close();
+})); s.close(); process.exit(0); // sinon la dernière minuterie de 4 minutes retient le programme

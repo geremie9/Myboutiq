@@ -1,6 +1,7 @@
 /* Lance tous les bancs de MyBoutiQ l'un après l'autre et dit, à la fin,
    combien de vérifications ont réussi, échoué, et combien de bancs ont planté.
    Usage : node run.mjs [filtre]   — ex. node run.mjs vente
+           node run.mjs --part 1/3  — un banc sur trois : trois terminaux, trois fois plus vite
    ⚠️ Un banc qui PLANTE ne dit ni ✅ ni ❌ : il disparaîtrait du total sans
    bruit. Son code de sortie fait donc partie du résultat. */
 import { spawn } from 'node:child_process';
@@ -8,9 +9,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ICI } from './lib.mjs';
 
-const filtre = process.argv[2] || '';
+const args = process.argv.slice(2), iPart = args.indexOf('--part');
+const [part, parts] = iPart >= 0 ? args.splice(iPart, 2)[1].split('/').map(Number) : [1, 1];
+if (!(part >= 1 && part <= parts)) { console.log('--part attend « 1/3 »'); process.exit(1); }
+const filtre = args[0] || '';
 const ordre = f => (f.startsWith('syntaxe') ? '0' : '1') + f;
-const fichiers = fs.readdirSync(ICI).filter(f => f.endsWith('.test.mjs') && f.includes(filtre)).sort((a, b) => ordre(a).localeCompare(ordre(b), 'fr', { numeric: true }));
+const fichiers = fs.readdirSync(ICI).filter(f => f.endsWith('.test.mjs') && f.includes(filtre)).sort((a, b) => ordre(a).localeCompare(ordre(b), 'fr', { numeric: true })).filter((_, i) => i % parts === part - 1);
 
 function lancer(f) {
   return new Promise(ok => {

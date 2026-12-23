@@ -19,6 +19,7 @@ The test bench is Playwright and needs Node ≥ 22. It runs the real app in Chro
 
 ```bash
 node tests/myboutiq/run.mjs                           # every bench (~2.5 min); one ✅/❌ line per check, exit 1 on any failure
+node tests/myboutiq/run.mjs --part 1/3                # one file out of three: run 1/3, 2/3 and 3/3 side by side
 node tests/myboutiq/run.mjs t208                      # only the files whose name contains "t208"
 node tests/myboutiq/t208-remboursement.test.mjs       # one file directly, full output
 node tests/myboutiq/run.mjs syntaxe                   # the "lint": all inline <script> blocks, sw.js, webpush.js, JSON files, the hook
@@ -70,6 +71,7 @@ node tests/myboutiq/run.mjs syntaxe                   # the "lint": all inline <
   - The site: `/` reached from a search engine or a site page; `?site` always forces it.
   - The till: `/index.html` (the installed icon), a typed address, or "Ouvrir ma caisse".
   - `sessionStorage.mb_site` keeps the choice across reloads.
+- **Orders (`DB.livraisons`):** an order is a real credit sale plus a record holding its step, address, courier and, since 25.23, `num`, `mode` (`livre` or `retrait`), the promised day `pour` (`YYYY-MM-DD`), `note` and `ph` (photo, emptied once the order is finished). Orders older than 25.23 have none of these and count as deliveries. The money lives in the sale and in `DB.encaissements` (`liv` = order id): use `livReste(c)`, never store a balance.
 - **i18n:** `lang` is `'fr'` or `'en'`. Use `t(key)` with the `TR` table, or inline `lang==='fr'?…:…`. French UI text uses "tu". Format money with `fmt(n)`.
 - **Service worker:** the app shell is served from cache first and refreshed in the background. A new version waits for the user to tap the "Recharger" banner (no automatic `skipWaiting`). The worker also shows push notifications and reports clicks (`notif_ouvert`).
 - **Push:** the `notifier` edge function runs with `verify_jwt` off, so each action checks its caller itself:
