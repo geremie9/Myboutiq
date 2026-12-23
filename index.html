@@ -4792,6 +4792,7 @@ html.vt-anim #s-landing .vt-voix.rv.vu:hover{transform:rotate(0) scale(1.02)}
   body,.bnav,.assist-bottom-bar{max-width:min(100%,1600px)}
   .fcart{max-width:min(calc(100% - 30px),1170px)}
 }
+.rb-svc{display:block;width:100%;min-height:44px;margin:0 0 10px;border:1.5px solid var(--BD);border-radius:11px;background:var(--BG);color:var(--T);font:700 14px Outfit,sans-serif;cursor:pointer}
 /* 25.21 — RIEN NE SE POSE SUR « ENCAISSER ». La simulation de 204 commerçants
    (23/12) : à chaque changement de réseau, « Pas de liaison avec le serveur »
    couvrait pile le bouton pendant 6 s ; et « Annuler la vente » y restait
@@ -9066,7 +9067,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.21'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.22'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -25934,7 +25935,7 @@ function _direCloture(vendu,gagne,nb){
 function ecouterJournee(){
   try{
     var vj=getCaisseSales(),vendu=vj.reduce(function(s,v){return s+(Number(v.total)||0);},0);
-    var g=0;try{recalcTotaux();g=totalB-totalDepJour();}catch(e){}
+    var g=0;try{recalcTotaux();g=totalB-totalDepJour()-totalPertesJour();}catch(e){}
     parler(bilanDuSoir(_resumeDuJour(),{lang:lang,vendu:vendu,nb:vj.length,gagne:g,ouverte:true}),true);
   }catch(e){}
 }
@@ -28656,7 +28657,14 @@ function categorieDepuisNomProduit(nm){
   if(/ (savons?|lessives?|javel|menage|house|eponges?|balais?|omo|insecticides?) /.test(s))return fr?'Ménage':'Household';
   if(/ (cremes?|gels?|shampo+ings?|hygiene|dentifrices?|deodorants?|couches?|parfums?|coton) /.test(s)&&!/ (glacee?|fraiche|patissiere) /.test(s))return fr?'Hygiène':'Hygiene';
   if(/ (telephones?|smartphones?|phones?|chargeurs?|ecouteurs?|electro[a-z]*|cables?|casques?) /.test(s))return fr?'Électronique':'Electronics';
-  return fr?'Alimentation':'Food';
+  // ⚠️ 25.22 — « ROBE » ET « COUPE HOMME » EN ALIMENTATION : tout nom inconnu y
+  // tombait. Seul ce qui se mange y va ; le reste est « Autre ».
+  if((_RE_MANGE.test(s)&&!/ (moteurs?|corps|corporel(le)?|recharges?|filtres?|semences?|engrais|cheveux|barbe) /.test(s))||_mangeAuCatalogue(nm))return fr?'Alimentation':'Food';
+  return fr?'Autre':'Other';
+}
+var _RE_MANGE=/ (pains?|baguettes?|croissants?|gateaux?|beignets?|bouillies?|biscuits?|bonbons?|chocolats?|chocos?|farines?|riz|rice|pates?|spaghettis?|spaghetti|macaronis?|couscous|semoule|huiles?|beurres?|margarines?|mayonnaises?|moutardes?|sucres?|sugar|sel|salt|laits?|milk|yaourts?|fromages?|oeufs?|eggs?|poissons?|fish|maquereaux?|bars?|capitaines?|carpes?|silures?|chinchards?|crevettes?|sardines?|thons?|viandes?|meat|boeufs?|porcs?|moutons?|chevres?|poulets?|chicken|foies?|tripes?|os|saucisses?|saucissons?|jambons?|tomates?|tomatoes|oignons?|onions?|ails?|gingembres?|piments?|pepper|poivres?|epices?|cubes?|maggi|bouillons?|haricots?|beans|arachides?|cacahuetes?|mais|maize|mil|sorgho|manioc|cassava|batons?|macabos?|taros?|ignames?|yams?|patates?|pommes?|plantains?|bananes?|bananas?|ananas|mangues?|mangoes|papayes?|oranges?|citrons?|avocats?|pasteques?|goyaves?|corossols?|prunes?|safous?|legumes?|ndole|gombos?|okok|eru|salades?|carottes?|choux?|concombres?|miel|honey|the|cafes?|coffee|cacaos?|ovaltine|milo|nescafe|cereales?|corn|soupes?|sauces?|plats?|repas|omelettes?|frites?|brochettes?|sandwichs?|pizzas?|burgers?|chips|caramels?|chewing|sucettes?|glaces?|noix|kola|bitter|garri|gari|tapioca|foufou|attieke|achu|koki|mets|tournedos|gesiers?|curcuma|moringa|samoussas?|samossas?|buffets?|plateaux?) /;
+function _mangeAuCatalogue(nm){
+  try{var k=txtNorm(nm);var e=(typeof _catIdx!=='undefined'&&_catIdx||[]).find(function(x){return x&&txtNorm(x.nm)===k;});return !!(e&&e.cat==='Alimentation');}catch(e){return false;}
 }
 // ═══════════════════════════════════════════
 // RECONNAISSANCE D'ARTICLE PAR LE CATALOGUE
@@ -37333,10 +37341,21 @@ function saveStk(){
     var dispo=parVariante?(artStkVarCours.stk||0):getStk(a);
     var sortie=Math.min(q,Math.max(0,dispo)); // jamais de stock négatif
     if(sortie<=0){showToast('⚠️ '+(fr?'Stock déjà à zéro':'Stock already zero'));return;}
+    // ⭐ 25.22 — LA PERTE SE VOIT. 4 articles périmés sortaient du stock et les
+    // 2 800 F perdus n'apparaissaient dans aucun rapport : « J'ai gagné » ne
+    // bougeait pas. La sortie garde sa raison et ce qu'elle a coûté, au prix
+    // d'achat du jour. « Retour » (au fournisseur) n'est pas une perte.
     ajouterAppro(a.id,vid,-sortie);
+    var _pv=0;
+    if(!/^(retour|return)/i.test(motif)){
+      var _ppa=Number(parVariante&&artStkVarCours.pa)||Number(a.pa)||0;
+      if(_ppa>0&&!prixAchatAberrant(_ppa,Number(parVariante&&artStkVarCours.px)||Number(a.px)||0))_pv=Math.round(_ppa*sortie);
+      var _ap=DB.appros[DB.appros.length-1];
+      if(_ap){_ap.perte=motif.slice(0,40);_ap.pv=_pv;_ap.ts=Date.now();}
+    }
     journalAjouter('stock',a.nm+(parVariante?(' — '+(artStkVarCours.nm||'')):'')+' ('+motif+')',fmtQ(dispo)+' '+uniteArt(a),fmtQ(dispo-sortie)+' '+uniteArt(a));
     save();_apresMouvementStock();
-    showToast('📤 '+(fr?'Sortie enregistrée':'Removal saved')+' : −'+fmtQ(sortie)+' '+uniteArt(a)+' ('+motif+')');
+    showToast('📤 '+(fr?'Sortie enregistrée':'Removal saved')+' : −'+fmtQ(sortie)+' '+uniteArt(a)+' ('+motif+(_pv>0?(' · '+(fr?'perdu ':'lost ')+fmt(_pv)):'')+')');
     updateNotifBadge();return;
   }
   // 23.52 — à crédit : chez qui, et combien. Vérifié AVANT toute écriture.
@@ -37494,7 +37513,8 @@ function renderRpt(){
   // clôture vidait la liste ; maintenant qu'on garde l'historique, additionner
   // tout retrancherait les dépenses de l'année au bénéfice d'aujourd'hui.
   var totalDep=_rptDepenses().reduce(function(s2,d){return s2+(Number(d.amt)||0);},0);
-  var benNet=_B-totalDep;
+  var _perdu=_rptPertes();
+  var benNet=_B-totalDep-_perdu;
   // Donut CA = coût + bénéfice
   var coutPct=_V>0?Math.round(ta/_V*100):0;
   // ── Graphique évolution 7 jours ──
@@ -37559,6 +37579,7 @@ function renderRpt(){
         +'</div></span><span class="rval" style="color:#B45309">'+(jour>=0?'+':'')+fmt(jour)+'</span></div>';
     })()+
     '<div class="rrow"><span class="rlbl">'+(lang==='fr'?'Dépenses':'Expenses')+'</span><span class="rval r">-'+fmt(totalDep)+'</span></div>'+
+    (_perdu>0?('<div class="rrow rpt-perdu"><span class="rlbl">💔 '+(lang==='fr'?'Perdu (casse, périmé, vol, cadeau)':'Lost (broken, expired, stolen, given)')+'</span><span class="rval r">-'+fmt(_perdu)+'</span></div>'):'')+
     '<div class="rrow"><span class="rlbl">'+(lang==='fr'?'J\'ai gagné (après dépenses)':'I earned (after expenses)')+'</span><span class="rval rpt-net '+(benNet<0?'r':'g')+'">'+fmt(benNet)+'</span></div>'+
     '<div class="rrow"><span class="rlbl">'+(lang==='fr'?'Marge':'Margin')+'</span><span class="rval">'+m+'%</span></div>'+
     '<div class="rrow"><span class="rlbl">'+(lang==='fr'?'Nombre de ventes':'Number of sales')+'</span><span class="rval">'+_N+'</span></div></div>'+
@@ -39331,19 +39352,20 @@ function clotBillet(v,d){
 function ouvrirClot(){_clotDetail();try{var _fi=document.getElementById('clot-fonds-inp');if(_fi){var _fv=fondsDuJour();_fi.value=_fv>0?String(_fv):'';}}catch(e){}document.getElementById('inp-compt').value='';document.getElementById('ecart-cd').style.display='none';try{_clotBilletsRendre();}catch(e){}try{document.getElementById('lbl-ecouter-j').textContent=(lang==='fr'?'Écouter ma journée':'Listen to my day');}catch(e){}document.getElementById('ov-clot').classList.add('show');}
 function _clotDetail(){var att=caisseAttendue(),_dc=totalDepCaisseJour(),_dh=totalDepJour()-_dc;var _pb={};try{_pb=paiementBreakdown(getCaisseSales())||{};}catch(e){}var _mob=(Number(_pb.orange)||0)+(Number(_pb.mtn)||0)+(Number(_pb.moov)||0),_cre=Number(_pb.credit)||0;document.getElementById('clot-det').innerHTML='<div class="rrow"><span class="rlbl">'+(lang==='fr'?'Monnaie du matin':'Opening cash')+'</span><span class="rval a">'+fmt(fondsDuJour())+'</span></div><div class="rrow"><span class="rlbl">+ '+(lang==='fr'?'Ventes en espèces':'Cash sales')+'</span><span class="rval g">'+fmt(totalEspecesJour())+'</span></div>'+((_mob>0)?('<div class="rrow"><span class="rlbl">'+(lang==='fr'?'Ventes mobile money (hors caisse)':'Mobile money sales (not in cash drawer)')+'</span><span class="rval">'+fmt(_mob)+'</span></div>'):'')+((_cre>0)?('<div class="rrow"><span class="rlbl" style="color:#B45309">'+(lang==='fr'?'Crédit accordé (à récupérer, hors caisse)':'Credit given (to collect)')+'</span><span class="rval" style="color:#B45309">'+fmt(_cre)+'</span></div>'):'')+((totalRembEspecesJour()>0)?('<div class="rrow"><span class="rlbl">+ '+(lang==='fr'?'Remboursements de crédit (espèces)':'Credit repayments (cash)')+'</span><span class="rval g">'+fmt(totalRembEspecesJour())+'</span></div>'):'')+((totalRembMobileJour()>0)?('<div class="rrow"><span class="rlbl" style="color:var(--M)">'+(lang==='fr'?'remboursements mobile money (hors caisse)':'mobile money repayments (not in drawer)')+'</span><span class="rval" style="color:var(--M)">'+fmt(totalRembMobileJour())+'</span></div>'):'')+((consignesDuJour()!==0)?('<div class="rrow"><span class="rlbl" style="color:var(--O)">'+(lang==='fr'?'dont consignes (à rendre)':'incl. deposits (to give back)')+'</span><span class="rval" style="color:var(--O)">'+fmt(consignesDuJour())+'</span></div>'):'')+((_dc>0)?('<div class="rrow"><span class="rlbl">− '+(lang==='fr'?'Dépenses payées de la caisse':'Expenses paid from till')+'</span><span class="rval r">-'+fmt(_dc)+'</span></div>'):'')+((_dh>0)?('<div class="rrow"><span class="rlbl" style="color:var(--M)">'+(lang==='fr'?'dépenses hors caisse (le tiroir n\'y touche pas)':'expenses not from till')+'</span><span class="rval" style="color:var(--M)">-'+fmt(_dh)+'</span></div>'):'')+((totalFournCaisseJour()>0)?('<div class="rrow"><span class="rlbl">− '+(lang==='fr'?'Fournisseurs payés de la caisse':'Suppliers paid from till')+'</span><span class="rval r">-'+fmt(totalFournCaisseJour())+'</span></div>'):'')+'<div class="rrow"><span class="rlbl">'+(lang==='fr'?'Caisse attendue (espèces)':'Expected cash drawer')+'</span><span class="rval" style="font-size:17px;font-weight:900">'+fmt(att)+'</span></div>'
   // 24.41 — le bénéfice n'est pas de l'argent dans le tiroir (revue design) : sous le compte, en gris.
-  +'<div class="rrow clot-ben"><span class="rlbl">'+t('benefice')+(totalDepJour()>0?(lang==='fr'?' NET (dépenses déduites)':' NET'):'')+'</span><span class="rval">'+fmt(totalB-totalDepJour())+'</span></div>';}
+  +'<div class="rrow clot-ben"><span class="rlbl">'+t('benefice')+(totalDepJour()>0?(lang==='fr'?' NET (dépenses déduites)':' NET'):'')+'</span><span class="rval">'+fmt(totalB-totalDepJour()-totalPertesJour())+'</span></div>';}
 function calcEcart(){var compt=parseFloat(document.getElementById('inp-compt').value)||0,att=caisseAttendue(),ec=compt-att,el=document.getElementById('ecart-cd');el.style.display='flex';el.className='bcard '+(Math.abs(ec)<100?'bon':'bad');document.getElementById('ecart-lbl').textContent=ec===0?'✅ '+(lang==='fr'?'Équilibrée':'Balanced'):ec>0?'📈 '+(lang==='fr'?'Excédent':'Surplus'):'⚠️ '+(lang==='fr'?'Déficit':'Deficit');document.getElementById('ecart-amt').textContent=(ec>=0?'+':'')+fmt(ec);}
 function validerClot(){
   try{if(_asst&&_asst.t.k==='soir')_asst.cloOk=true;}catch(e){}
   closeSheet('ov-clot');
-  try{var _vj=getCaisseSales();_direCloture(_vj.reduce(function(s,v){return s+(Number(v.total)||0);},0),totalB-totalDepJour(),_vj.length);}catch(e){}   // 23.93
-  showToast(t('clotureOk')+' '+t('benefice')+': '+fmt(totalB-totalDepJour()));
+  try{var _vj=getCaisseSales();_direCloture(_vj.reduce(function(s,v){return s+(Number(v.total)||0);},0),totalB-totalDepJour()-totalPertesJour(),_vj.length);}catch(e){}   // 23.93
+  showToast(t('clotureOk')+' '+t('benefice')+': '+fmt(totalB-totalDepJour()-totalPertesJour()));
   (DB.ventes||[]).forEach(function(v){if(!v.annulee&&!v.cloturee&&isSaleToday(v))v.cloturee=true;});
   // Avant : DB.depenses=[] — la clôture EFFAÇAIT toutes les dépenses. Aucun
   // historique, donc aucun total du mois possible, et une dépense saisie par
   // le vendeur pendant que le patron clôturait partait avec. On les marque
   // clôturées, exactement comme les ventes.
   depensesDuJour().forEach(function(d){d.cloturee=true;});
+  pertesDuJour().forEach(function(a){a.cloturee=true;});   // 25.22
   remboursementsDuJour().forEach(function(e){e.cloturee=true;});
   _fdListe().forEach(function(e){if(e&&e.type==='paye'&&_ouvertDuJour(e))e.cloturee=true;});
   save();recalcTotaux();updateObjBar();
@@ -39359,6 +39381,16 @@ function _ouvertDuJour(x){
 }
 // Les dépenses du jour, encore ouvertes — mêmes règles que getCaisseSales().
 function depensesDuJour(){return (DB.depenses||[]).filter(_ouvertDuJour);}
+// 25.22 — ce qui est cassé, périmé, volé ou donné, au prix d'achat.
+function pertesDuJour(){return (DB.appros||[]).filter(function(a){return a&&a.perte&&_ouvertDuJour(a);});}
+function totalPertesJour(){return pertesDuJour().reduce(function(s,a){return s+(Number(a.pv)||0);},0);}
+function _rptPertes(){
+  if(_rptPer==='jour')return totalPertesJour();
+  var d=new Date();d.setHours(0,0,0,0);
+  if(_rptPer==='mois')d.setDate(1); else d.setDate(d.getDate()-6);
+  var lim=d.getTime();
+  return (DB.appros||[]).reduce(function(s,a){return s+((a&&a.perte&&Number(a.ts)>=lim)?(Number(a.pv)||0):0);},0);
+}
 function totalDepJour(){return depensesDuJour().reduce(function(s,d){return s+(Number(d.amt)||0);},0);}
 // Ce qui est réellement sorti du tiroir aujourd'hui.
 function totalDepCaisseJour(){
@@ -41648,6 +41680,26 @@ function getSaleHeure(v){return v.heure||v.h||'00:00';}
 // ══════════════════════════════════════════════════════════════════
 //  On réutilise `prixAchatAberrant` (déjà 3× à la saisie) plutôt que d'ouvrir
 //  un second seuil qui finirait par diverger du premier.
+// ⭐ 25.22 — LE SERVICE N'A PAS DE PRIX D'ACHAT. La simulation du 23/12 : une
+// couturière fait 101 900 F de ventes et lit « J'ai gagné −1 000 » ; la caisse
+// lui réclamait le prix d'achat d'une coupe ou d'une retouche. Il touche
+// « Service » là où l'app pose la question (Bénéfices inconnus) : tout ce qui
+// est vendu est gagné. Un prix d'achat tapé plus tard reprend la main.
+var _svcMemo=null;
+function _estService(pid){
+  if(pid==null||!DB)return false;
+  var L=DB.articles||[];
+  if(!_svcMemo||_svcMemo.l!==L||_svcMemo.n!==L.length){_svcMemo={l:L,n:L.length,s:{}};L.forEach(function(p){if(p&&p.svc)_svcMemo.s[p.id]=1;});}
+  return !!_svcMemo.s[pid];
+}
+function _lignePaConnu(l){return (Number(l&&l.pa)||0)>0||_estService(l&&l.pid);}
+function marquerService(pid){
+  var p=(DB.articles||[]).find(function(x){return x.id==pid;});if(!p)return;
+  p.svc=1;_svcMemo=null;try{toucheArticle(p.id);}catch(e){}
+  save();recalcTotaux();try{renderRpt();}catch(e){}
+  showToast('✅ '+escH(p.nm)+' : '+(lang==='fr'?'tout est gagné':'all of it is profit'));
+  if(_articlesSansPrixAchat().length)ouvrirReparerBenefice();else closeSheet('ov-rep-ben');
+}
 function getSaleBenef(v){
   if(!v)return 0;
   if(Array.isArray(v.lignes)&&v.lignes.length){
@@ -41655,7 +41707,7 @@ function getSaleBenef(v){
     v.lignes.forEach(function(l){
       var pa=Number(l.pa)||0,px=Number(l.px)||0,q=Number(l.qte||l.qty)||0;
       if(prixAchatAberrant(pa,px))return;   // prix de gros : on ne compte pas
-      if(pa>0){b+=(px-pa)*q;connu=true;}
+      if(pa>0||_estService(l.pid)){b+=(px-pa)*q;connu=true;}
     });
     if(!connu){
       // ⚠️ AUCUNE LIGNE UTILISABLE — mais la VENTE, elle, avait retenu son
@@ -41704,7 +41756,7 @@ function _lignePosePb(l){
   if(!l)return '';
   var pa=Number(l.pa)||0,px=Number(l.px)||0;
   if(prixAchatAberrant(pa,px))return 'impossible';
-  if(pa<=0)return 'manquant';
+  if(pa<=0)return _estService(l.pid)?'':'manquant';
   return '';
 }
 function _articlesSansPrixAchat(){
@@ -41765,7 +41817,8 @@ function ouvrirReparerBenefice(){
       return '<div class="sit" style="cursor:pointer'+(pire?';background:#FFF8E1':'')+'" onclick="reparerArticle('+o.p.id+')">'
         +media+'<div class="siinf"><div class="sinm">'+o.p.nm+'</div>'
         +'<div class="sidet"'+(pire?' style="color:#B45309;font-weight:700"':'')+'>'+det+'</div></div>'
-        +'<span style="font-size:13px;font-weight:800;color:var(--B)">'+(fr?'Corriger':'Fix')+' ›</span></div>';
+        +'<span style="font-size:13px;font-weight:800;color:var(--B)">'+(fr?'Corriger':'Fix')+' ›</span></div>'
+        +(pire?'':('<button type="button" class="rb-svc" onclick="marquerService('+o.p.id+')">✂️ '+(fr?'C\'est un service : rien à acheter':'It\'s a service: nothing to buy')+'</button>'));
     }).join('');
   }
   document.getElementById('ov-rep-ben').classList.add('show');
@@ -41785,7 +41838,7 @@ function reparerArticle(pid){
 function getSaleCAInconnu(v){
   if(!v||!Array.isArray(v.lignes))return 0;
   return v.lignes.reduce(function(s,l){
-    if((Number(l.pa)||0)>0)return s;
+    if(_lignePaConnu(l))return s;
     return s+(Number(l.px)||0)*(Number(l.qte||l.qty)||0);
   },0);
 }
@@ -43129,7 +43182,7 @@ function mergeDB(base,other){
   (base.ventes||[]).concat(other.ventes||[]).forEach(function(v){if(!v||v.id==null)return;var ex=vById[v.id];if(!ex){vById[v.id]=v;return;}var clo=!!(ex.cloturee||v.cloturee);if(v.annulee&&!ex.annulee){vById[v.id]=v;ex=v;}if(clo&&!ex.cloturee)ex.cloturee=true;});
   base.ventes=Object.keys(vById).map(function(k){return vById[k];}).filter(function(v){var e=_epochEvt(v);return e==null||e>=archUp;}); // vieux évènements repliés -> retirés
   var aById={};
-  (base.appros||[]).concat(other.appros||[]).forEach(function(a){if(a&&a.id!=null&&!aById[a.id])aById[a.id]=a;});
+  (base.appros||[]).concat(other.appros||[]).forEach(function(a){if(!a||a.id==null)return;if(!aById[a.id])aById[a.id]=a;else if(a.cloturee)aById[a.id].cloturee=true;});   // 25.22 — une perte clôturée le reste
   base.appros=Object.keys(aById).map(function(k){return aById[k];}).filter(function(a){var e=_epochEvt(a);return e==null||e>=archUp;});
   // 24.85 — LES COMMANDES À LIVRER : une commande change d'étape sur un
   // téléphone, puis sur l'autre. La plus récemment touchée gagne ; une
