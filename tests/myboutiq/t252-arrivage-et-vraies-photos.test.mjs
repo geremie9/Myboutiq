@@ -133,7 +133,8 @@ const feuille = p => p.evaluate(() => {
   // 23.74 — plus de bandeau : les photos se posent toutes seules (t291).
   // Ce qui serait posé : les 4 articles certifiés, jamais sa photo à lui.
   const ban = await p.evaluate(() => ({ n: _articlesARafraichir().map(x => x.p.nm).join(',') }));
-  t(ban.n.split(',').length === 4, `4 articles recevraient une vraie photo (${ban.n})`);
+  // 25.24 — « Bière 65 cl » prend la photo commune de la bière (la contenance ne change pas l'objet) : 5.
+  t(ban.n === 'Bière 65 cl,Riz,Savon Azur,Lait Nido,Piment', `5 articles recevraient une vraie photo (${ban.n})`);
   t(!/Huile/.test(ban.n), 'sa photo à lui n\'est jamais proposée au remplacement');
 
   // « Chercher dans le catalogue » : le dessin, plus de carte emoji par-dessus.

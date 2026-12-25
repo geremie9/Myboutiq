@@ -18,8 +18,10 @@ await p.waitForTimeout(500);
 const ouvert = () => p.evaluate(() => document.body.classList.contains('var-ouvert'));
 const tuiles = () => p.evaluate(() => Array.from(document.querySelectorAll('.vinline .vtile, .vcircle .vsat, .vsat')).map(x => x.innerText.replace(/\s+/g, ' ').trim()).join(' | '));
 async function ouvrirFamille() {
-  await p.evaluate(() => { viderPanier(); Array.from(document.querySelectorAll('.pcard')).find(x => /Jus Top/.test(x.textContent)).id = 'carte-jus'; });
-  await p.locator('#carte-jus').tap(); await p.waitForTimeout(400);
+  await p.evaluate(() => viderPanier());
+  // 25.24 — par son texte, pas par un identifiant posé à la main : la caisse se redessine une fois à l'ouverture,
+  // quand les photos arrivent, et l'identifiant disparaissait avec l'ancienne carte.
+  await p.locator('.pcard', { hasText: 'Jus Top' }).first().tap(); await p.waitForTimeout(400);
 }
 // Il reste appuyé sur « Orange » : le menu de la variante.
 async function menuSur(nom) {

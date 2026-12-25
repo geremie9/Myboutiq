@@ -39,7 +39,7 @@ const attendu = { 'bougie': 'commun-bougie', 'Bougies': 'commun-bougie', 'allume
   'Lessive Omo': 'lessive-omo', 'Savon Lux': 'savon-lux', 'Riz Bijou': 'riz-bijou', 'Sucre Dangote': 'sucre-dangote-500g', 'Sardines Titus': 'sardines-titus-125g',
   'Riz Yagoua': 'riz-yagoua', '33 Export': 'biere-33-export', 'bière 33 export 33 cl': 'biere-33-export', 'Harp': 'biere-harp', 'Isenbeck': 'biere-isenbeck',
   'Jus planète': 'planet-orange', 'Planet pomme': 'planet-pomme', 'Super Chips': 'quick-chips' };
-const sans = ['Savon Azur', 'Huile d\'arachide', 'Diq', 'Câble électrique', 'Bijou'];
+const sans = ['Savon Azur', 'Huile d\'arachide', 'Diq', 'Câble Tecno', 'Bijou'];
 const m = await p.evaluate(n => { const r = {}; n.forEach(x => { r[x] = (_photoOff(x) || '').replace('/photos-off/', '').replace('.jpg', ''); }); return r; },
   Object.keys(attendu).concat(sans));
 const rates = Object.keys(attendu).filter(n => m[n] !== attendu[n]);

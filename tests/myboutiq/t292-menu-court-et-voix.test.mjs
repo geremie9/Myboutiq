@@ -40,7 +40,8 @@ const m3 = await vis();
 t(m3.indexOf('Pas la bonne photo') === m3.indexOf('Photo') + 1, `photo du catalogue : « Pas la bonne photo » sous « Photo », dès l'ouverture (${m3.join(' · ')})`);
 await p.evaluate(() => document.getElementById('ctxm').classList.remove('show'));
 // 24.59 — « Riz » (id 2) reçoit maintenant la photo commune du riz : on prend « Piment », sans photo de catalogue.
-await p.evaluate(() => showCtx({ clientX: 80, clientY: 200 }, DB.articles.find(a => a.id === 7))); await p.waitForTimeout(150);
+// 25.24 — « Piment » a la sienne aussi : on le renomme, le temps du contrôle.
+await p.evaluate(() => { const a = DB.articles.find(a => a.id === 7); a.nm = 'Piment séché de Mama'; a.img = ''; delete a._imgCat; showCtx({ clientX: 80, clientY: 200 }, a); }); await p.waitForTimeout(150);
 t(!(await vis()).includes('Pas la bonne photo'), 'sans photo du catalogue, la ligne n\'est pas là');
 await p.evaluate(() => document.getElementById('ctxm').classList.remove('show'));
 

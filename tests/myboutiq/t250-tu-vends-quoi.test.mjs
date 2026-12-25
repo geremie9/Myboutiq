@@ -158,6 +158,9 @@ const fermer = p => p.evaluate(() => { document.querySelectorAll('.ov').forEach(
     _photoManif = { base: '', ext: '.jpg', slugs: [], _set: {}, _url: {}, _id: {}, _cert: {} };
     _photoManif._cert[_slugsPourNom('Dentifrice')[0]] = c;
     _photoManif._url[_slugsPourNom('Peigne')[0]] = o;
+    // 25.24 — « Peigne » a maintenant sa photo d'objet livrée avec l'app : on la retire ICI, pour ce contrôle-ci
+    // (une photo seulement offerte ne s'affiche jamais).
+    _PHOTOS_OFF = _PHOTOS_OFF.filter(x => x[0] !== 'commun-peigne'); _objIdx = null; _offIdx = null;
     etagereRayon('beaute');
   }, [URL_CERT, URL_OFFERTE]);
   await p.waitForTimeout(300);
