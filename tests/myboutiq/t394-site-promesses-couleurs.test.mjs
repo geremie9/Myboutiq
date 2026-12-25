@@ -24,6 +24,8 @@ const html = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
 {
   const { ctx, p, errs } = await ouvrirCaisse(b, port, nouvelleBoutique());
   const r = await p.evaluate(() => {
+    // 25.26 — tant que tout est offert, la caisse ne réclame rien : on se place après.
+    ABO_PAYANT_DES = '2020-01-01'; ABO_FONDATEURS_AVANT = '2020-01-01'; ABO_FONDATEURS_JUSQU = '2020-06-01';
     const d = new Date(); d.setDate(d.getDate() - 20);
     const j = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     localStorage.setItem('myboutiq_abo', JSON.stringify({ code: DB.cfg.code, plan: 'pro', jusqu: j }));

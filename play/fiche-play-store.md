@@ -86,7 +86,7 @@ UN CATALOGUE DÉJÀ PRÊT
 Plus de 850 produits courants du marché sont déjà dedans, la plupart avec leur photo. Tape les premières lettres, l'article apparaît.
 
 GRATUIT
-Pas d'abonnement, pas de publicité, pas de données revendues. Tu peux exporter toute ta boutique quand tu veux, et la supprimer définitivement depuis les réglages.
+La caisse est gratuite pour toujours : ventes, stock, dettes, clôture du soir, pour une boutique. Des formules payantes, facultatives, existent pour ceux qui ont des vendeurs sur plusieurs téléphones ou plusieurs boutiques. Pas de publicité, pas de données revendues. Tu peux exporter toute ta boutique quand tu veux, et la supprimer définitivement depuis les réglages.
 
 Tu veux juste regarder ? Ouvre l'app et appuie sur « Voir une boutique qui tourne » : une boutique d'exemple s'ouvre, sans compte, sans numéro.
 

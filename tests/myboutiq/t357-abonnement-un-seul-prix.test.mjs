@@ -58,7 +58,7 @@ const fond = await p.evaluate(() => {
   DB.cfg.origine = { cree: '2026-11-20T10:00:00Z' };
   const r = { avant: estPro() };
   delete DB.cfg.origine; r.sansDate = estPro();
-  ouvrirMonAbonnement(); r.etat = document.querySelector('#abo-corps .ab-etat').textContent; closeSheet('ov-abo');
+  ouvrirMonAbonnement(); r.etat = document.querySelector('#abo-corps .ab-moi').textContent; closeSheet('ov-abo');
   return r;
 });
 t(fond.avant && fond.sansDate, `boutique d'avant le 31/12/2026 (ou sans date) : fondateur, Pro offert`);
