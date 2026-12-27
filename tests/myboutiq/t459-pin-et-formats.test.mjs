@@ -15,12 +15,17 @@ const pr = await p.evaluate(() => ({
   maggi: _condPropTexte(_condProposition('Cube Maggi étoile', ''), ''),
   javel: _condPropTexte(_condProposition('Eau de javel 1 L', ''), ''),
   rien: _condProposition('Agrafeuse', ''),
+  sardHuile: _condPropTexte(_condProposition("Sardines à l'huile", ''), ''),
+  toilette: _condProposition('Eau de toilette', ''),
+  laitue: _condProposition('Salade laitue', ''),
 }));
 t(/bidon = 20/.test(pr.huileL), `huile au litre : « ${pr.huileL} »`);
 t(/sac = 25 kg/.test(pr.rizKg), `riz au kilo : « ${pr.rizKg} »`);
 t(/paquet = 10 cubes/.test(pr.maggi) && /carton = 10 paquets/.test(pr.maggi), `cubes : « ${pr.maggi} »`);
 t(/carton = 12 bouteilles/.test(pr.javel), `l'eau de javel n'est pas de l'eau minérale : « ${pr.javel} »`);
 t(pr.rien === null, 'rien de proposé quand on ne sait pas (agrafeuse)');
+t(/carton = 50 boîtes/.test(pr.sardHuile), `« Sardines à l'huile » n'est pas de l'huile : « ${pr.sardHuile} »`);
+t(pr.toilette === null && pr.laitue === null, "ni l'eau de toilette ni la laitue ne prennent un format d'eau ou de lait");
 
 // La feuille « Comment tu le vends ? » part de la proposition, sans rien écrire
 const f = await p.evaluate(() => {

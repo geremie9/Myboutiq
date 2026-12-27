@@ -24733,15 +24733,19 @@ var COND_PROPOSES=[
 // pc : l'article se vend à la pièce (u = le mot de la pièce) ; kg / L : au
 // poids ou au litre, les étages comptent alors des kilos ou des litres.
 var COND_TYPES=[
+  // ⚠️ 25.31 — un nom qui porte un mot d'une autre famille : « Sardines à
+  // l'huile » n'est pas de l'huile, « eau de toilette » n'est pas de l'eau.
+  // Ces lignes passent AVANT ; `null` = rien à proposer.
+  [/de toilette|cologne|parfum|corporel|lotion|pommade|sourcil|huile (de )?(coco|amande|ricin|karit)|huile moteur|radio|lampe|torche|taille.?crayon/i,null],
+  [/\blait\b.*(concentr|sucr)|concentr[ée]+ (non )?sucr/i,{pc:{u:'boîte',l:[{mot:'carton',n:48}]}}],
+  [/sardine|maquereau|\bthon\b|conserve|corned|petits? pois|tomate.*(bo[iî]te|ndop|\d+ ?g\b)|concentr[ée]+ de tomate/i,{pc:{u:'boîte',l:[{mot:'carton',n:50}]}}],
   [/huile/i,{pc:{u:'bouteille',l:[{mot:'carton',n:12}]},L:[{mot:'bidon',n:20}],kg:[{mot:'bidon',n:20}]}],
   [/\briz\b/i,{kg:[{mot:'sac',n:25}]}],
   [/couscous|semoule|\bsel\b|gari|tapioca/i,{kg:[{mot:'sac',n:25}]}],
   [/sucre|farine|haricot|ni[ée]b[ée]|arachide|ma[ïi]s\b|soja|lentille/i,{kg:[{mot:'sac',n:50}]}],
   [/maggi|jumbo|\bcubes?\b|bouillon|\bdoli\b/i,{pc:{u:'cube',l:[{mot:'paquet',n:10},{mot:'carton',n:10}]}}],
-  [/sardine|maquereau|conserve|corned|petits? pois|tomate.*(bo[iî]te|ndop|\d+ ?g\b)|concentr/i,{pc:{u:'boîte',l:[{mot:'carton',n:50}]}}],
-  [/lait.*(concentr|sucr)/i,{pc:{u:'boîte',l:[{mot:'carton',n:48}]}}],
-  [/lait.*sachet|sachet.*lait|nescaf|milo.*sachet/i,{pc:{u:'sachet',l:[{mot:'paquet',n:10},{mot:'carton',n:10}]}}],
-  [/lait|nido|peak|milo|ovaltine/i,{pc:{u:'boîte',l:[{mot:'carton',n:24}]}}],
+  [/\blait\b.*sachet|sachet.*\blait\b|nescaf|milo.*sachet/i,{pc:{u:'sachet',l:[{mot:'paquet',n:10},{mot:'carton',n:10}]}}],
+  [/\blait\b|nido|peak|milo|ovaltine/i,{pc:{u:'boîte',l:[{mot:'carton',n:24}]}}],
   [/spaghetti|macaroni|p[âa]tes|vermicelle|coquillette/i,{pc:{u:'paquet',l:[{mot:'carton',n:20}]}}],
   [/biscuit|gaufrette|chips/i,{pc:{u:'paquet',l:[{mot:'carton',n:48}]}}],
   [/bonbon|sucette|chewing/i,{pc:{u:'pièce',l:[{mot:'paquet',n:100}]}}],
@@ -24773,6 +24777,7 @@ function _condProposition(nm,mes){
   for(var j=0;j<COND_TYPES.length;j++){
     if(!COND_TYPES[j][0].test(nm))continue;
     var t=COND_TYPES[j][1];
+    if(!t)return null;
     if(mes){var lm=t[mes]||null;if(lm&&lm.length)return {u:'',l:cp(lm)};continue;}
     if(t.pc&&t.pc.l&&t.pc.l.length)return {u:t.pc.u||'pièce',l:cp(t.pc.l)};
   }
