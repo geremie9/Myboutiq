@@ -32769,6 +32769,7 @@ function expToutEnGros(){
 function expSetGros(i,v){
   var a=_expListe[i];if(!a)return;
   a.gros=Math.max(0,Math.round(parseFloat(String(v).replace(',','.'))||0));
+  if(a._propPris){delete a._propPris;delete a.umParMot;delete a.umParTaille;delete a.umPar;}   // 25.31 — son nombre à lui remplace le format proposé
   expRender();
 }
 // Le prix saisi sur la ligne, sans redessiner : redessiner ferait perdre le
@@ -32791,6 +32792,39 @@ function expSetGros(i,v){
 //  il touche ce qu'il vend, et chaque format devient une ligne où il
 //  n'a qu'un prix à donner. Un geste au lieu d'un article à recréer.
 // ══════════════════════════════════════════════════════════════════
+// ⭐ 25.31 — À LA CRÉATION AUSSI, LE FORMAT D'HABITUDE (« Conditionnement
+// pour tout les articles », le patron, 27/12). Sur l'écran des prix, une
+// ligne qui n'a encore rien dit de son carton propose celui qui se fait
+// d'habitude ; un toucher le prend, un autre l'enlève. Rien n'est créé avant
+// « Créer les articles ».
+function _expFormatPropose(a,i){
+  if(!a||(a._vr&&a._vr.length))return '';
+  var fr=(lang!=='en'),mes=(a.um==='kg'||a.um==='L')?a.um:'';
+  var st='border-radius:8px;padding:4px 10px;font-size:11px;font-weight:800;cursor:pointer;font-family:Outfit,sans-serif;margin-top:5px';
+  if(a._propPris)return '<div style="margin-top:5px;font-size:11px;font-weight:800;color:var(--G)" onclick="event.stopPropagation()">📦 '+escH(a._propPris)
+    +' <button type="button" onclick="expFormatEnlever('+i+')" style="'+st+';border:1px solid var(--BD);background:#fff;color:var(--M);margin-left:4px">'+(fr?'Enlever':'Remove')+'</button></div>';
+  if((typeof a.gros==='number'&&a.gros>0)||Number(a.umSac)>0)return '';
+  var pr=null;try{pr=_condProposition(a.nm,mes);}catch(e){}
+  if(!pr||!pr.l.length)return '';
+  return '<div onclick="event.stopPropagation()"><button type="button" onclick="expFormatPrendre('+i+')" style="'+st+';border:1px dashed var(--B);background:#EFEDFD;color:var(--B)">📦 '
+    +escH((fr?'D\'habitude : ':'Usually: ')+_condPropTexte(pr,mes))+' · '+(fr?'Prendre':'Use')+'</button></div>';
+}
+function expFormatPrendre(i){
+  var a=_expListe[i];if(!a)return;
+  var mes=(a.um==='kg'||a.um==='L')?a.um:'',pr=null;try{pr=_condProposition(a.nm,mes);}catch(e){}
+  if(!pr||!pr.l.length)return;
+  var tot=_condTotal(pr.l),haut=pr.l[pr.l.length-1];
+  a.gros=tot;a.umCont=haut.mot;
+  if(!mes&&pr.u&&!a.umNom)a.umNom=pr.u;
+  if(pr.l.length>1){a.umParMot=pr.l[0].mot;a.umParTaille=pr.l[0].n;a.umPar=pr.l[1].n;}
+  a._propPris=_condPropTexte(pr,mes);
+  expRender();
+}
+function expFormatEnlever(i){
+  var a=_expListe[i];if(!a)return;
+  a.gros=0;delete a.umCont;delete a.umParMot;delete a.umParTaille;delete a.umPar;delete a._propPris;
+  expRender();
+}
 function _expChipsFormats(a,i){
   if(!a)return '';
   // Une famille porte déjà ses contenances dans ses variantes : lui proposer
@@ -33199,7 +33233,7 @@ function expRender(){
                      :(perte?(' · ⚠️ '+(fr?'à perte ':'at a loss ')+fmt(ben)):(' · '+(fr?'bénéfice ':'profit ')+fmt(ben)+'/'+u)))+
               (a.stk>0?(' · '+fmtQ(a.stk)+' '+u):'')+'</div>'))+
         '<div style="font-size:10px;font-weight:700;color:var(--B);margin-top:1px">'+achat+' ✎</div>'+
-        _expChipsFormats(a,i)+
+        _expChipsFormats(a,i)+_expFormatPropose(a,i)+
       '</div>'+
       '<button type="button" onclick="expSupprimer('+i+')" style="background:#FFEBEE;color:var(--R);border:none;border-radius:8px;width:30px;height:30px;font-size:13px;cursor:pointer;flex-shrink:0">✕</button>'+
       '</div>';

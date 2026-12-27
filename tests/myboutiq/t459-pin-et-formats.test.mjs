@@ -57,6 +57,19 @@ const pc = await p.evaluate(() => {
 t(pc.n === 50 && pc.mot === 'carton' && pc.note, `la pièce et le carton : 1 carton = ${pc.n} proposé, et dit`);
 t(pc.apres === 0 && !pc.ecrit, '« Je ne le vends pas en carton » efface la proposition, rien n\'est écrit');
 
+// À la création (écran des prix) : « D'habitude : … · Prendre », puis « Enlever »
+const ex = await p.evaluate(() => {
+  _expListe = [{ nm: 'Sardines Delmonaco', px: 750, pa: 0 }];
+  const h1 = _expFormatPropose(_expListe[0], 0);
+  try { expFormatPrendre(0); } catch (e) {}
+  const a = _expListe[0], pris = { gros: a.gros, cont: a.umCont, u: a.umNom };
+  try { expFormatEnlever(0); } catch (e) {}
+  return { h1, pris, apres: _expListe[0].gros, cont2: _expListe[0].umCont };
+});
+t(/carton = 50 boîtes/.test(ex.h1) && /Prendre/.test(ex.h1), 'écran des prix : « D\'habitude : 1 carton = 50 boîtes · Prendre »');
+t(ex.pris.gros === 50 && ex.pris.cont === 'carton' && ex.pris.u === 'boîte', `« Prendre » pose 50 au carton (${JSON.stringify(ex.pris)})`);
+t(ex.apres === 0 && !ex.cont2, '« Enlever » le retire');
+
 // 2. Les cases du PIN équipe à la porte du vendeur
 const cases = await p.evaluate(() => {
   localStorage.setItem('myboutiq_entree', JSON.stringify({ role: 'vendeur', code: '1234567890', nom: 'Awa', boutique: 'Test' }));
