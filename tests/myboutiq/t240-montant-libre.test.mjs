@@ -11,7 +11,7 @@ const b = await chromium.launch();
 const { ctx, p, errs } = await ouvrirCaisse(b, port, nouvelleBoutique(), { tactile: true });
 const bt = await p.evaluate(() => { const x = document.getElementById('btn-libre'), r = x.getBoundingClientRect(), cs = getComputedStyle(x);
   return { vu: cs.display !== 'none' && r.width > 0, h: Math.round(r.height), bord: cs.borderTopWidth, txt: x.textContent.trim(), svg: !!x.querySelector('svg') }; });
-t(bt.vu && bt.h >= 36 && bt.bord !== '0px' && bt.svg && bt.txt === 'Montant libre', `un vrai bouton : ${bt.h} px de haut, un cadre, son icône (« ${bt.txt} »)`);
+t(bt.vu && bt.h >= 36 && bt.bord !== '0px' && bt.svg && bt.txt === 'Taper un montant', `un vrai bouton : ${bt.h} px de haut, un cadre, son icône (« ${bt.txt} »)`);
 await p.locator('#btn-libre').tap(); await p.waitForTimeout(400);
 const f = await p.evaluate(() => { const ov = document.getElementById('ov-libre'), sh = ov.querySelector('.bsht'), r = sh ? sh.getBoundingClientRect() : null;
   return { ouvert: ov.classList.contains('show'), fond: sh ? getComputedStyle(sh).backgroundColor : '', bas: r ? Math.round(r.bottom) : 0, h: innerHeight,

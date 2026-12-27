@@ -25,7 +25,8 @@ t(/vide/.test(riz) && /sac/.test(riz) && /prix \?/.test(riz), `au détail, un sa
 { const r3 = await pbas(d.p, 3);
   t(r3 === '' || (/pq/.test(r3) && !/carton|sac|palette/.test(r3.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/title="[^"]*"/g, ''))), `au détail, un article dont on ne connaît pas le contenant ne montre aucun mot deviné : pas de cubes partout (${r3.replace(/<svg[\s\S]*?<\/svg>/g, '').slice(0, 90)})`); }
 const n = await d.p.evaluate(() => { navTo('stock', document.querySelectorAll('.ni')[1]); majBandeauSansGros(); const z = document.getElementById('caisse-sansgros'); return { n: _articlesSansPrixGros().length, vu: z && z.style.display !== 'none', txt: z ? z.textContent : '' }; });
-t(n.n === 1 && n.vu && /1 article sans prix de gros/.test(n.txt), `au détail, le bandeau « ${n.txt} » apparaît aussi`);
+// 25.28 — au détail, le bandeau attend que la boutique dise vendre en gros (bilan du 27/12) ; le « sac · prix ? » de la tuile reste.
+t(n.n === 1 && !n.vu, `au détail, le sac sans prix reste compté (${n.n}) mais le bandeau attend « Gros »`);
 await d.p.evaluate(() => navTo('caisse', document.querySelectorAll('.ni')[0])); await d.p.waitForTimeout(300);
 await d.p.locator('#pc-2 .pbarre').tap(); await d.p.waitForTimeout(500);
 const ouvert = await d.p.evaluate(() => [...document.querySelectorAll('.ov.show')].map(o => o.id).join(','));

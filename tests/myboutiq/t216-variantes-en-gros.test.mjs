@@ -151,7 +151,7 @@ const ligne = (p, k) => p.evaluate(k => {
   await p.evaluate(() => { DB.cfg.venteDeverrouillee = false; });   /* 24.13 — en vente (« Bloqué ») : en « Modifier », la puce d'un carton qui a son prix ouvre la feuille qui le corrige (t330) */
   const band = await p.evaluate(() => { const z = document.getElementById('caisse-sansgros');
     return { vu: z.style.display !== 'none', txt: z.textContent, liste: _articlesSansPrixGros().map(x => x.nm) }; });
-  t(band.vu && /1 article sans prix de gros/.test(band.txt) && band.liste.join() === 'Huile — 5 L',
+  t(band.vu && /1 article en carton ou en sac sans prix du carton/.test(band.txt) && band.liste.join() === 'Huile — 5 L',
     `le bandeau compte aussi les sortes : « ${band.txt} » (${band.liste.join(', ')})`);
   await p.evaluate(() => document.getElementById('caisse-sansgros').click()); await p.waitForTimeout(500);
   const g = await p.evaluate(() => ({ ouvert: !!document.querySelector('#ov-grille.show'),

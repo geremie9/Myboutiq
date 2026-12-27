@@ -29,12 +29,16 @@ const onglet = (p, i) => p.evaluate(i => { document.querySelectorAll('.set-tab')
   const code = await p.evaluate(() => { document.querySelectorAll('.set-tab')[1].click(); const pane = document.querySelector('.set-pane.on');
     return { code: !!pane.querySelector('#code-val') && pane.querySelector('#code-val').offsetParent !== null, pin: !!pane.querySelector('#teamcode-val'), entete: !!document.querySelector('#s-settings .sthdr .qr-wrap') }; });
   t(code.code && code.pin && !code.entete, `« Équipe » : le code de la boutique et le PIN équipe y sont, plus dans l'en-tête (${JSON.stringify(code)})`);
-  t(['Changer mon PIN', 'Ouvrir avec 4 chiffres', 'Empreinte / Face ID', 'Aide & Support', 'Se déconnecter'].every(x => compte.some(y => y.indexOf(x) === 0)), `« Compte » : ${compte.join(' · ')}`);
-  t(!compte.concat(boutique).some(x => /Contacter le support/.test(x)), 'plus de doublon « Contacter le support » à côté de « Aide & Support »');
+  t(['Changer mon PIN', 'Ouvrir avec 4 chiffres', 'Empreinte / Face ID', 'Se déconnecter'].every(x => compte.some(y => y.indexOf(x) === 0)), `« Compte » : ${compte.join(' · ')}`);
+  // 25.28 — l'aide a sa section, en tête de « Boutique » (bilan du 27/12) : le guide, le WhatsApp, les questions.
+  t(boutique.slice(0, 3).join('|') === 'Montre-moi comment faire|Écrire à MyBoutiQ sur WhatsApp|Questions et réponses', `« Boutique » commence par l'aide : ${boutique.slice(0, 3).join(' · ')}`);
+  t(!compte.concat(boutique).some(x => /Contacter le support|Aide & Support/.test(x)), 'plus de doublon de l\'aide ailleurs');
   // ── 3) RIEN DU QUOTIDIEN N'EST CACHÉ ─────────────────────────────────
   // (La leçon du mode expert d'avant : 11 fonctions sans entrée nulle part.)
   const tout = boutique.concat(equipe, articles, ventes, compte).join(' | ');
-  const quotidien = ['Tout configurer', 'Modifier les prix', 'Entrée de stock', 'Relevé', 'Photos de mes articles', 'Historique des ventes', 'Mon année', 'Clôture journée', 'Dépenses boutique', 'Inviter un vendeur'];
+  // 25.28 — « Tout configurer », « Modifier les prix » et « Entrée de stock » : une ligne, « Mes prix et mes quantités »
+  // (les deux autres restent en mode expert, et l'arrivage dans Stock). « Clôture » devient « Fermer ma journée ».
+  const quotidien = ['Mes prix et mes quantités', 'Relevé pour un prêteur', 'Ma vitrine en ligne', 'Photos de mes articles', 'Historique des ventes', 'Mon année', 'Fermer ma journée', 'Dépenses boutique', 'Inviter un vendeur', 'Langue & Pays', 'Je facture la TVA'];
   const manque = quotidien.filter(x => tout.indexOf(x) < 0);
   t(manque.length === 0, `les outils de tous les jours restent à portée, sans mode expert (manquent : ${manque.join(', ') || 'aucun'})`);
   await p.evaluate(() => toggleParametresAvances()); await p.waitForTimeout(200);

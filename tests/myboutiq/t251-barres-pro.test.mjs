@@ -32,7 +32,7 @@ const tete = p => p.evaluate(() => {
   // 23.52 — la dépense a rejoint le bouton « Ajouter » du centre de la barre du bas.
   // 25.14 — « Aide » (👆, l'assistant) en tête : le patron l'a voulu « activable
   // facilement », donc là où il regarde ; il porte son mot comme les autres.
-  t(h.mots.join(',') === 'Aide,Bloqué,Alertes,Réglages', `une icône et son mot : ${h.mots.join(' · ')} — plus de « Sortir » d'un toucher`);
+  t(h.mots.join(',').replace(/\s+/g, ' ') === 'Aide,Prix protégés,Alertes,Réglages', `une icône et son mot : ${h.mots.join(' · ')} — plus de « Sortir » d'un toucher`);
   t(h.haut <= 72, `toujours une seule rangée (${h.haut} px)`);
   await p.locator('#btn-verrou').tap(); await p.waitForTimeout(250);
   const v = await p.evaluate(() => { const x = document.getElementById('btn-verrou'); return { mot: x.querySelector('.hl').textContent, on: x.classList.contains('on'), svg: !!x.querySelector('svg') }; });

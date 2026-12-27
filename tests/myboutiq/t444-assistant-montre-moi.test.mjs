@@ -213,9 +213,15 @@ const attendre = ms => new Promise(r => setTimeout(r, ms));
   const { ctx, p, errs } = await ouvrirCaisse(b, port, boutique(), { tactile: true });
   await p.setViewportSize({ width: 360, height: 740 }); await p.waitForTimeout(900);
   const main = () => p.evaluate(() => document.getElementById('asst-main').style.display !== 'none');
+  // 25.28 — « Aide » ouvre l'aide (bilan du 27/12) : le WhatsApp du support, le doigt qui suit,
+  // et le guide pas à pas. Le doigt s'allume d'une touche dans cette feuille.
   await p.locator('#btn-aide').tap(); await p.waitForTimeout(600);
+  t(await p.evaluate(() => document.getElementById('ov-asst').classList.contains('show') && !!document.getElementById('asst-wa') && !!document.getElementById('asst-mode') && document.querySelectorAll('#asst-grille .asst-t').length > 0 && /Aide/.test(document.getElementById('asst-tit').textContent)),
+    '« Aide » ouvre l\'aide : écrire sur WhatsApp, le doigt qui suit, et « Montre-moi comment faire »');
+  await p.locator('#asst-mode').tap(); await p.waitForTimeout(300);
+  await p.evaluate(() => closeSheet('ov-asst')); await p.waitForTimeout(400);
   t(await p.evaluate(() => _asstMode && document.getElementById('btn-aide').classList.contains('on') && !document.querySelector('.ov.show') && localStorage.getItem('mb_assistant') === '1'),
-    'une touche sur 👆 l\'allume : aucune fenêtre ne s\'ouvre, le téléphone s\'en souvient');
+    'une touche sur « Le doigt me suit » l\'allume, le téléphone s\'en souvient');
   t(!(await main()), 'caisse au repos : rien ne s\'affiche (il ne gêne pas la vente)');
   let parle = 0; await p.evaluate(() => { window.__parle = 0; window.parler = () => { window.__parle++; }; });
   await p.locator('#pc-1').tap(); await p.waitForTimeout(700);
@@ -254,7 +260,9 @@ const attendre = ms => new Promise(r => setTimeout(r, ms));
   t(await p.evaluate(() => _asst === null && !document.getElementById('ov-asst').classList.contains('show')), 'aucune visite guidée lancée : il accompagne, il ne fait pas la leçon');
   await p.evaluate(() => closeSheet('ov-stk'));
   await p.locator('#btn-aide').tap(); await p.waitForTimeout(600);
-  t(await p.evaluate(() => !_asstMode && localStorage.getItem('mb_assistant') === '0') && !(await main()), 'une autre touche sur 👆 l\'éteint');
+  await p.locator('#asst-mode').tap(); await p.waitForTimeout(300);
+  await p.evaluate(() => closeSheet('ov-asst')); await p.waitForTimeout(300);
+  t(await p.evaluate(() => !_asstMode && localStorage.getItem('mb_assistant') === '0') && !(await main()), 'une autre touche, dans l\'aide, l\'éteint');
   if (errs.length) t(false, 'erreur JS : ' + errs.join(' | '));
   await ctx.close();
 }

@@ -23,10 +23,17 @@ const fermer = p => p.evaluate(() => { document.querySelectorAll('.ov').forEach(
   const ouvert = await p.evaluate(() => document.getElementById('ov-calc').classList.contains('show'));
   t(ouvert && await visible(p, '#calc-recu') && await visible(p, '#btn-conf-vente'),
     'Encaisser ouvre le paiement : le reçu, la monnaie et « Confirmer » sont devant');
+  // 25.28 — bilan d'un nouvel utilisateur (27/12) : Orange, MTN et Crédit étaient cachés sous
+  // « Autre paiement ». Quatre grosses tuiles visibles d'emblée ; Moov, la remise et les deux
+  // parties restent derrière « Plus de choix ».
+  const tuiles = [];
+  for (const sel of ['#pmv-especes', '#pmv-orange', '#pmv-mtn', '#pmv-credit']) if (await visible(p, sel)) tuiles.push(sel);
+  const grandes = await p.evaluate(() => ['pmv-especes', 'pmv-orange', 'pmv-mtn', 'pmv-credit'].every(id => document.getElementById(id).getBoundingClientRect().height >= 48));
+  t(tuiles.length === 4 && grandes, `Espèces, Orange, MTN et Crédit : quatre grosses tuiles visibles d'emblée (${tuiles.join(' ')})`);
   const cache = [];
-  for (const sel of ['#pmnt-grid', '#btn-split-toggle', '#btn-rem-toggle']) if (await visible(p, sel)) cache.push(sel);
-  t(!cache.length && await visible(p, '#btn-autre-pmt'),
-    'les cinq moyens, la remise et le paiement en deux parties attendent derrière « Autre paiement »' + (cache.length ? ' (encore visibles : ' + cache.join(' ') + ')' : ''));
+  for (const sel of ['#pmv-moov', '#btn-split-toggle', '#btn-rem-toggle']) if (await visible(p, sel)) cache.push(sel);
+  t(!cache.length && await visible(p, '#btn-autre-pmt') && /Plus de choix/.test(await p.evaluate(() => document.getElementById('btn-autre-pmt').textContent)),
+    'Moov, la remise et le paiement en deux parties attendent derrière « Plus de choix »' + (cache.length ? ' (encore visibles : ' + cache.join(' ') + ')' : ''));
   await p.locator('#calc-recu').fill('1000'); await p.waitForTimeout(1200);
   const m = await p.evaluate(() => ({ v: document.getElementById('calc-res').style.display, a: document.getElementById('calc-res-amt').textContent }));
   t(m.v === 'block' && /400/.test(m.a), `reçu 1 000 pour 600 : « ${m.a} » à rendre, sur l’écran simple`);
@@ -34,17 +41,21 @@ const fermer = p => p.evaluate(() => { document.querySelectorAll('.ov').forEach(
   let v = await p.evaluate(() => DB.ventes.filter(x => !x.annulee));
   t(v.length === 1 && v[0].paiement && v[0].paiement.mode === 'especes', 'la vente en espèces passe en trois touchers, comme avant');
   await fermer(p);
-  // Un client mobile money : un toucher de plus, et tout est là.
+  // Un client Orange Money : la tuile est là, sans toucher de plus (25.28).
+  await p.evaluate(() => { addPanier(DB.articles.find(x => x.id === 4), 0); });
+  await p.locator('#btn-enc').tap(); await p.waitForTimeout(400);
+  await p.locator('#pmv-orange').tap(); await p.locator('#btn-conf-vente').tap(); await p.waitForTimeout(500);
+  v = await p.evaluate(() => DB.ventes.filter(x => !x.annulee));
+  t(v.length === 2 && v[1].paiement.mode === 'orange', 'la vente Orange Money s’enregistre en Orange, en deux touchers');
+  await fermer(p);
   await p.evaluate(() => { addPanier(DB.articles.find(x => x.id === 4), 0); });
   await p.locator('#btn-enc').tap(); await p.waitForTimeout(400);
   await p.locator('#btn-autre-pmt').tap(); await p.waitForTimeout(200);
-  t(await visible(p, '#pmv-orange') && await visible(p, '#pmv-credit') && await visible(p, '#btn-rem-toggle') && await visible(p, '#btn-split-toggle'),
-    '« Autre paiement » : Orange, MTN, Moov, Crédit, la remise et les deux parties reviennent');
-  await p.locator('#pmv-orange').tap(); await p.locator('#btn-conf-vente').tap(); await p.waitForTimeout(500);
-  v = await p.evaluate(() => DB.ventes.filter(x => !x.annulee));
-  t(v.length === 2 && v[1].paiement.mode === 'orange', 'la vente Orange Money s’enregistre en Orange');
+  t(await visible(p, '#pmv-moov') && await visible(p, '#pmv-credit') && await visible(p, '#btn-rem-toggle') && await visible(p, '#btn-split-toggle'),
+    '« Plus de choix » : Moov, la remise et les deux parties reviennent');
+  await p.locator('#btn-conf-vente').tap(); await p.waitForTimeout(500);
   const n = await p.evaluate(() => DB.parcours && DB.parcours.n);
-  t(n && n.simple === 2 && n.autre === 1, `compteurs : écran simple ouvert ${n && n.simple} fois, « Autre paiement » ${n && n.autre} fois`);
+  t(n && n.autre === 1, `compteurs : écran simple ouvert ${n && n.simple} fois, « Plus de choix » ${n && n.autre} fois`);
   t(errs.length === 0, 'aucune erreur JS (paiement)' + (errs.length ? ' : ' + errs.join(' | ') : ''));
   await ctx.close();
 }

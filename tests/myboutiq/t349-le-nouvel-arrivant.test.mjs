@@ -21,7 +21,7 @@ t(await p.evaluate(() => !venteVerrouillee() && DB.cfg.verrouAuto === 1), `19 ve
 await p.evaluate(() => { window.__toasts = []; });
 await vendre(p, { lignes: [[7, 1]] }); await p.evaluate(() => { try { fermerSucces(); } catch (e) {} });
 await p.waitForTimeout(1100);
-const v20 = await p.evaluate(() => ({ bloque: venteVerrouillee(), auto: DB.cfg.verrouAuto, toast: window.__toasts.find(x => /Bloqué/.test(x)) || '', appel: document.getElementById('btn-verrou').classList.contains('appel'), lab: document.getElementById('btn-verrou').textContent }));
+const v20 = await p.evaluate(() => ({ bloque: venteVerrouillee(), auto: DB.cfg.verrouAuto, toast: window.__toasts.find(x => /Prix protégés/.test(x)) || '', appel: document.getElementById('btn-verrou').classList.contains('appel'), lab: document.getElementById('btn-verrou').textContent }));
 t(v20.bloque && v20.auto === 2 && /20 ventes/.test(v20.toast) && v20.appel, `20e vente : bloqué une fois, le bouton s'anime, et l'app dit pourquoi (« ${v20.toast.slice(0, 70)}… »)`);
 // il rouvre lui-même : plus jamais l'app ne décide
 await p.evaluate(() => { toggleVerrouVente(); });

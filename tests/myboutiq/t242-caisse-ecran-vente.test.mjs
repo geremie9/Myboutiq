@@ -62,7 +62,7 @@ const r = await p.evaluate(() => {
     install: !!document.getElementById('cai-install').closest('#s-stock'), bio: !!document.getElementById('cai-bio').closest('#s-stock') };
 });
 t(!r.surCaisse && r.dansStock && r.install && r.bio, 'les cartes de rangement (prix de gros, installer, empreinte) vivent dans Stock');
-t(r.pastille && /1 article sans prix de gros/.test(r.txt), `une pastille sur l'onglet Stock dit qu'il y a quelque chose (« ${r.txt} »)`);
+t(r.pastille && /1 article en carton ou en sac sans prix du carton/.test(r.txt), `une pastille sur l'onglet Stock dit qu'il y a quelque chose (« ${r.txt} »)`);
 await p.locator('#s-caisse .ni-stock').tap(); await p.waitForTimeout(400);
 const st = await p.evaluate(() => { const z = document.getElementById('caisse-sansgros').getBoundingClientRect(); return { vu: z.height > 0, haut: Math.round(z.top) }; });
 t(st.vu && st.haut < 200, `dans Stock, la carte est en tête (${st.haut} px)`);

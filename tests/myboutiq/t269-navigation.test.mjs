@@ -40,7 +40,7 @@ await p.evaluate(() => { document.querySelectorAll('.ov').forEach(x => x.classLi
 const haut = await p.evaluate(() => [...document.querySelectorAll('#s-caisse .mhdr .hbtn')].filter(x => getComputedStyle(x).display !== 'none' && x.getBoundingClientRect().width > 0).map(x => (x.querySelector('.hl') || {}).textContent || x.id));
 // 25.14 — un quatrième, « Aide » (l'assistant 👆), demandé par le patron
 // « activable facilement » ; il porte son mot comme les trois autres.
-t(haut.join(',') === 'Aide,Bloqué,Alertes,Réglages' || haut.join(',') === 'Aide,Modifier,Alertes,Réglages', `en haut, Aide et les trois boutons : ${haut.join(' · ')}`);
+t(haut.join(',').replace(/\s+/g, ' ') === 'Aide,Prix protégés,Alertes,Réglages' || haut.join(',').replace(/\s+/g, ' ') === 'Aide,Prix ouverts,Alertes,Réglages', `en haut, Aide et les trois boutons : ${haut.join(' · ')}`);
 t(await p.evaluate(() => getComputedStyle(document.getElementById('fab-add')).display === 'none'), 'plus de bouton flottant « + Article » : il est au centre de la barre');
 // ── En anglais ──
 await p.evaluate(() => { DB.cfg.lang = 'en'; appliquerLang(); });

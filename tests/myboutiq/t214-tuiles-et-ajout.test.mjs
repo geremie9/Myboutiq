@@ -98,7 +98,10 @@ const panier6 = p => p.evaluate(() => ({ q: panier['6-0'] || 0, lots: ((_grosPan
   await p.locator('#pc-6 .pbas .pbarre').click(); await p.waitForTimeout(300);
   const c = await panier6(p);
   t(c.q === 25 && c.total === 13600, `tuile = 1 pièce, barre du bas = 1 carton : 25 pièces, 600 + 13 000 = ${c.total}`);
-  t(await p.evaluate(() => { majBandeauSansGros(); const z = document.getElementById('caisse-sansgros'); return z.style.display !== 'none' && /sans prix de gros/.test(z.textContent); }), 'au détail aussi, le bandeau propose de régler les contenants connus sans prix (23.51)');
+  // 25.28 — le patron (« faire les 5 corrections » du bilan du 27/12) : au détail, le bandeau
+  // « sans prix de gros » faisait peur à un débutant. Il attend que la boutique dise vendre en gros.
+  t(await p.evaluate(() => { majBandeauSansGros(); const z = document.getElementById('caisse-sansgros'); return z.style.display === 'none'; }), 'au détail, pas de bandeau des cartons sans prix : il attend « Je vends surtout : Gros » (25.28)');
+  t(await p.evaluate(() => { DB.cfg.facon = 'gros'; majBandeauSansGros(); const z = document.getElementById('caisse-sansgros'); const ok = z.style.display !== 'none' && /en carton ou en sac sans prix du carton/.test(z.textContent); DB.cfg.facon = 'detail'; majBandeauSansGros(); return ok; }), 'en gros, le bandeau propose de régler les contenants connus sans prix, en mots simples');
   t(errs.length === 0, 'aucune erreur JS' + (errs.length ? ' : ' + errs.join(' | ') : ''));
   await ctx.close();
 }
@@ -130,7 +133,7 @@ const panier6 = p => p.evaluate(() => ({ q: panier['6-0'] || 0, lots: ((_grosPan
   // « Peut-être que les grossistes trouvent l'app complexe. » Les prix de gros
   // qui manquent se règlent d'un seul écran, pas un par un sous les tuiles.
   const band = await p.evaluate(() => { const z = document.getElementById('caisse-sansgros'); return { vu: z && z.style.display !== 'none', txt: z ? z.textContent : '' }; });
-  t(band.vu && /2 articles sans prix de gros/.test(band.txt), `un bandeau compte les contenants sans prix (« ${band.txt} »)`);
+  t(band.vu && /2 articles en carton ou en sac sans prix du carton/.test(band.txt), `un bandeau compte les contenants sans prix (« ${band.txt} »)`);
   // 23.23 — ce bandeau vit dans Stock (le rangement n'est plus sur la caisse).
   await p.evaluate(() => navTo('stock', document.querySelector('#s-caisse .ni-stock'))); await p.waitForTimeout(400);
   await p.locator('#caisse-sansgros').click(); await p.waitForTimeout(400);

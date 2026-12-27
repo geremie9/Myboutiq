@@ -28,7 +28,7 @@ t(vid.vu && vid.ligne && vid.pos !== 'fixed' && vid.w <= 90 && vid.h <= 44,   //
 
 // 24.43 — la caisse gagne de la place : le premier article plus haut, « Montant libre » plus étroit
 const place = await p.evaluate(() => { const c = document.querySelector('#pgrid .pcard'), ml = document.getElementById('btn-libre'); return { haut: Math.round(c.getBoundingClientRect().top), libre: Math.round(ml.getBoundingClientRect().width), txt: ml.textContent.trim() }; });
-t(place.haut <= 185 && place.libre <= 100 && place.txt === 'Montant libre', `premier article à ${place.haut} px (207 avant) ; « ${place.txt} » tient en ${place.libre} px`);
+t(place.haut <= 185 && place.libre <= 100 && place.txt === 'Taper un montant', `premier article à ${place.haut} px (207 avant) ; « ${place.txt} » tient en ${place.libre} px`);
 
 // L'abonnement en images
 const abo = await p.evaluate(() => {
