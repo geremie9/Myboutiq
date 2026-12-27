@@ -9204,7 +9204,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.28'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.29'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -9666,6 +9666,81 @@ function authEmailFromPhone(phone){
   var digits=normalizePhone(phone).replace(/\D/g,'');
   return digits?('owner-'+digits+'@myboutiq.app'):'';
 }
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 25.29 — LE MÊME NUMÉRO, AVEC OU SANS SON +237, EST LE MÊME COMPTE.
+//  Le patron, le 27/12/2026 : « Corriger le +237 ».
+//  MESURÉ EN BASE le 27/12 : 54 comptes patron, 5 créés sans indicatif
+//  (« owner-693930689@ », juillet à septembre 2026, avant que la création
+//  ne fixe le pays), et 3 numéros qui ont DEUX comptes, un avec et un sans
+//  indicatif (2 au Cameroun). La connexion essayait déjà les deux
+//  écritures ; trois trous restaient :
+//    1. la création ne vérifiait pas que le numéro portait un indicatif ;
+//    2. elle ne cherchait pas si ce numéro avait déjà un compte sous
+//       l'autre écriture — elle en créait un deuxième, vide ;
+//    3. à la connexion, quand le compte ouvert en premier est vide et que
+//       l'autre écriture a la boutique, on montrait « boutique introuvable ».
+//  Aucun compte n'est modifié ni fusionné : on ouvre celui qui existe.
+// ══════════════════════════════════════════════════════════════════
+// Les écritures « sœurs » d'un numéro complet : sans son indicatif, et avec
+// ou sans son zéro local. Jamais un autre indicatif deviné.
+function _ecrituresSoeurs(phone){
+  var d=normalizePhone(phone).replace(/\D/g,''),out=[];
+  if(!d)return out;
+  try{
+    var cc='';
+    (PAYS||[]).forEach(function(p){if(p&&p.cc&&d.indexOf(p.cc)===0&&d.length>=p.cc.length+7&&p.cc.length>cc.length)cc=p.cc;});
+    if(cc){
+      var l=d.slice(cc.length);
+      out.push(l);
+      if(l[0]!=='0')out.push('0'+l);else out.push(l.replace(/^0+/,''));
+    }
+    var jz=_jumeauZero(d);if(jz)out.push(jz);
+  }catch(e){}
+  return out.filter(function(x,i,a){return x&&x!==d&&a.indexOf(x)===i;});
+}
+// Ce compte (son e-mail) est-il bien celui de ce numéro, sous l'une de ses écritures ?
+function _memeNumeroEmail(email,phone){
+  var m=String(email||'').toLowerCase().match(/^owner-(\d+)@myboutiq\.app$/);if(!m)return false;
+  var d=normalizePhone(phone).replace(/\D/g,'');
+  return m[1]===d||_ecrituresSoeurs(phone).indexOf(m[1])>=0;
+}
+// Un compte existe-t-il déjà sous une écriture sœur, avec CE PIN ? On essaie
+// d'y entrer — au plus deux essais, pour ne pas brûler ceux du serveur.
+async function _compteSousAutreEcriture(phone,pin){
+  if(!supa||!supa.auth||!pin)return null;
+  var l=_ecrituresSoeurs(phone).slice(0,2);
+  for(var i=0;i<l.length;i++){
+    try{
+      var em='owner-'+l[i]+'@myboutiq.app';
+      var r=await supa.auth.signInWithPassword({email:em,password:pin});
+      if(r&&!r.error)return {email:em,digits:l[i]};
+    }catch(e){}
+  }
+  return null;
+}
+// À la connexion : le compte ouvert n'a aucune boutique, mais le même numéro
+// a peut-être un autre compte, sous l'autre écriture, qui en a. On y passe ;
+// sinon on revient au premier. Rend {mes, email}.
+async function _boutiquesDuNumero(phone,pin,email){
+  var mes=[];try{mes=await listerBoutiquesDuCompte();}catch(e){mes=[];}
+  if(mes.length||!pin)return {mes:mes,email:email};
+  var vus=[String(email||'').toLowerCase()];
+  var l=[normalizePhone(phone).replace(/\D/g,'')].concat(_ecrituresSoeurs(phone)).slice(0,3);
+  for(var i=0;i<l.length;i++){
+    var em='owner-'+l[i]+'@myboutiq.app';
+    if(vus.indexOf(em)>=0)continue;vus.push(em);
+    try{
+      var r=await supa.auth.signInWithPassword({email:em,password:pin});
+      if(r&&!r.error){
+        var m2=[];try{m2=await listerBoutiquesDuCompte();}catch(e){m2=[];}
+        if(m2.length){if(DB&&DB.cfg&&DB.cfg.ownerEmail&&_memeNumeroEmail(DB.cfg.ownerEmail,phone))DB.cfg.ownerEmail=em;return {mes:m2,email:em};}
+      }
+    }catch(e){}
+  }
+  // Rien ailleurs : la session du premier compte, comme avant.
+  try{if(email)await supa.auth.signInWithPassword({email:email,password:pin});}catch(e){}
+  return {mes:[],email:email};
+}
 async function getAuthUser(){
   if(!supa||!supa.auth)return null;
   try{
@@ -9747,6 +9822,15 @@ async function nbBoutiquesDuCompte(){
 async function signUpOwnerAuth(phone,pin){
   if(!supa||!supa.auth)return {user:null,error:new Error('auth indisponible')};
   var email=authEmailFromPhone(phone);
+  // 25.29 — ce numéro a peut-être déjà un compte sous son autre écriture
+  // (sans +237) : on y entre au lieu d'en fabriquer un deuxième, vide.
+  // Seulement si le compte de l'écriture complète n'existe pas encore avec ce PIN.
+  try{
+    var _ici=await supa.auth.signInWithPassword({email:email,password:pin});
+    if(_ici&&!_ici.error){var _u0=await getAuthUser();return {user:_u0,error:null,email:email};}
+    var _autre=await _compteSousAutreEcriture(phone,pin);
+    if(_autre){var _u1=await getAuthUser();return {user:_u1,error:null,email:_autre.email,existant:true};}
+  }catch(e){}
   var res=await supa.auth.signUp({email:email,password:pin,options:{data:{phone:normalizePhone(phone)}}});
   if(res.error){
     var msg=String(res.error.message||'').toLowerCase();
@@ -9766,7 +9850,7 @@ async function signUpOwnerAuth(phone,pin){
     if(loginRes.error)return {user:null,error:authFriendlyError(loginRes.error)};
   }
   var user=await getAuthUser();
-  return {user:user||(res.data&&res.data.user?res.data.user:null),error:null};
+  return {user:user||(res.data&&res.data.user?res.data.user:null),error:null,email:email};
 }
 // ═══════════════════════════════════════════════════════════════════
 // LA LECTURE QUI PROTÈGE L'AUTRE TÉLÉPHONE.
@@ -12435,7 +12519,10 @@ async function validerEntreeRapide(pinImpose){
     _pinPatronValide=pin;   // accepte par le serveur : il fera foi hors reseau
     try{memoriserEntree({role:'patron',tel:e.tel,email:email});}catch(x){}
     _dire(fr?'Je cherche tes boutiques…':'Looking up your shops…');
-    var mes=await listerBoutiquesDuCompte();
+    // 25.29 — compte vide, mais le même numéro a l'autre écriture : on y passe.
+    var _bn=await _boutiquesDuNumero(e.tel,pin,email);
+    var mes=_bn.mes;
+    if(_bn.email!==email){email=_bn.email;try{memoriserEntree({role:'patron',tel:e.tel,email:email});}catch(x){}}
     if(!mes.length){
       // Compte reconnu mais aucune boutique en ligne : on reprend celle du
       // téléphone plutôt que de le laisser dehors.
@@ -13454,10 +13541,16 @@ async function finaliserOb(){
   //  essayer les deux écritures et ouvrir celle qui existe — pas ici, où
   //  l'on graverait une devinette dans l'identité du commerçant.
   // ══════════════════════════════════════════════════════════════
+  // 25.29 — le pays affiché sur l'écran (« 🇨🇲 Cameroun · FCFA ») est
+  // celui qui complète le numéro. S'il manquait, on prend le même point de
+  // départ que l'écran, et un numéro qui ressortirait SANS indicatif est
+  // refusé : c'est ainsi que naissaient les comptes « owner-693930689@ ».
+  try{if(!obPays||!obPays.cc){obPays=paysParDefaut();majLignePays();}}catch(e){}
   var tel=normalizePhone(document.getElementById('ob-tel')?.value.trim()||'');
   var pin=document.getElementById('ob-pin')?.value.trim()||'';
   if(!nm){showToast(t('errBoutique'));return;}
   if(!tel){showToast(t('errTel'));return;}
+  if(tel[0]!=='+'){showToast('🌍 '+(obLang==='fr'?'Touche « Changer » et choisis ton pays : il complète ton numéro.':'Tap “Change” and pick your country: it completes your number.'));return;}
   if(!pinPatronValide(pin)){showToast('⚠️ '+pinPatronMot(obLang==='fr'));return;}
   _obEnCours=true;
   var _btn=document.getElementById('ob7-btn');
@@ -13525,6 +13618,8 @@ async function _finaliserObSuite(nm,tel,pin,_relacher){
   // que de livrer le commerce de quelqu'un à un autre.
   // (Hors réseau il n'y a aucun compte à estampiller : rien à confondre.)
   var _attendu=authEmailFromPhone(tel);
+  // 25.29 — le compte peut être celui du même numéro écrit sans indicatif (créé avant) : c'est le sien.
+  if(!horsReseau&&authUser&&authUser.email&&_memeNumeroEmail(authUser.email,tel))_attendu=String(authUser.email).toLowerCase();
   if(!horsReseau&&(!authUser||!authUser.email||String(authUser.email).toLowerCase()!==String(_attendu).toLowerCase())){
     var fr=(obLang==='fr');
     showToast('⚠️ '+(fr?'Impossible de créer ce compte ici. Ferme l\'app et rouvre-la, puis réessaie.'
@@ -13541,7 +13636,7 @@ async function _finaliserObSuite(nm,tel,pin,_relacher){
   // La boutique démarre VIDE : le patron ajoute SES articles.
   // (Le modèle d'articles reste disponible en OPTION, depuis le guide de la caisse vide.)
   DB={
-    cfg:{lang:obLang,pays:p,secteur:obSecteur,nom:nm,tel,pin,s:p.s,d:p.d,code,region:reg,veille:false,idFiscal:'',plan:'gratuit',biometrie:false,paramAvances:false,ownerEmail:authEmailFromPhone(tel),ownerId:authUser?authUser.id:null,
+    cfg:{lang:obLang,pays:p,secteur:obSecteur,nom:nm,tel,pin,s:p.s,d:p.d,code,region:reg,veille:false,idFiscal:'',plan:'gratuit',biometrie:false,paramAvances:false,ownerEmail:(authUser&&authUser.email&&_memeNumeroEmail(authUser.email,tel))?String(authUser.email).toLowerCase():authEmailFromPhone(tel),ownerId:authUser?authUser.id:null,
          compteEnAttente:horsReseau?1:0,origine:_origineBoutique(),venteDeverrouillee:true,verrouAuto:1},
     articles:[],
     boutiques:[{id:1,nm,code,secteur:obSecteur,actif:true,ventes:0}],
@@ -13612,10 +13707,11 @@ async function _creerCompteEnAttente(){
       if(e2&&e2.error){_compteEnCours=false;return false;}
     }
     var u=await getAuthUser();
-    if(!u||!u.email||String(u.email).toLowerCase()!==String(authEmailFromPhone(tel)).toLowerCase()){
+    // 25.29 — le même numéro sans indicatif est le même commerçant.
+    if(!u||!u.email||!_memeNumeroEmail(u.email,tel)){
       _compteEnCours=false;return false;
     }
-    DB.cfg.ownerId=u.id; DB.cfg.compteEnAttente=0; save();
+    DB.cfg.ownerId=u.id; DB.cfg.ownerEmail=String(u.email).toLowerCase(); DB.cfg.compteEnAttente=0; save();
     var ok=await syncToSupa();
     if(ok)showToast('☁️ '+(lang==='fr'?'Ta boutique est sauvegardée en ligne':'Your shop is now backed up online'));
     _compteEnCours=false;
@@ -14762,7 +14858,9 @@ async function _loginPCorps(){
   // ═══ Un numéro peut posséder PLUSIEURS boutiques ═══
   // L'app devinait laquelle ouvrir (la dernière modifiée). Un ordinateur ne
   // doit pas deviner de quelle caisse on parle : il demande.
-  var mes=await listerBoutiquesDuCompte();
+  // 25.29 — compte vide, mais le même numéro a l'autre écriture : on y passe.
+  var _bn=await _boutiquesDuNumero(tel,pin,email);
+  var mes=_bn.mes;email=_bn.email;
   // La liste est LÉGÈRE : les données de la boutique viennent ensuite, et
   // pour elle seule (voir `_ouvrirBoutiqueDuCompte`).
   if(mes.length>1){
