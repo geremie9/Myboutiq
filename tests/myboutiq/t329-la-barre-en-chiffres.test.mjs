@@ -18,7 +18,7 @@ const attendre = () => p.waitForTimeout(1500);
 await p.evaluate(() => _navChiffres()); 
 const a0 = await lire();
 const stk0 = await p.evaluate(() => _alertesStock().tout.length);
-t(a0.stock && +a0.stock.t === stk0 && /rouge/.test(a0.stock.c), `Stock porte le nombre d'articles à racheter : « ${a0.stock && a0.stock.t} » (${stk0}), plus un point muet`);
+t(a0.stock && nombre(a0.stock.t) === stk0 && /à racheter/.test(a0.stock.t) && /rouge/.test(a0.stock.c), `Stock porte le nombre d'articles à racheter : « ${a0.stock && a0.stock.t} » (${stk0}), plus un point muet`);
 t(!a0.rapports && !a0.clients, 'rien sur Ma journée ni Dettes tant que c\'est zéro');
 
 await vendre(p, { lignes: [[1, 2]] }); await p.evaluate(() => fermerSucces());
@@ -27,7 +27,7 @@ await attendre();
 const a1 = await lire();
 const jour = await p.evaluate(() => getTodaySales().reduce((s, v) => s + v.total, 0));
 const du = await p.evaluate(() => DB.clients.reduce((s, c) => s + Math.max(0, Number(c.credit) || 0), 0));
-t(a1.rapports && nombre(a1.rapports.t) === jour && /vert/.test(a1.rapports.c), `deux ventes : Ma journée dit « ${a1.rapports && a1.rapports.t} » en vert (${jour})`);
+t(a1.rapports && nombre(a1.rapports.t) === jour && /\sF$/.test(a1.rapports.t) && /vert/.test(a1.rapports.c), `deux ventes : Ma journée dit « ${a1.rapports && a1.rapports.t} » en vert (${jour})`);
 t(a1.clients && nombre(a1.clients.t) === du && /rouge/.test(a1.clients.c), `une vente à crédit : Dettes dit « ${a1.clients && a1.clients.t} » en rouge (${du})`);
 t(await p.evaluate(() => document.querySelectorAll('.bnav .ni-rapports .nnum, .bnav .nnum').length >= 3), 'les chiffres suivent sur les barres des autres écrans');
 const pt = await p.evaluate(() => getComputedStyle(document.querySelector('#s-caisse .bnav .ni-stock .ne'), '::after').display);

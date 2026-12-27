@@ -55,6 +55,9 @@ export async function ouvrirCaisse(b, port, db, { vendeur = null, tactile = fals
   await p.goto(`http://127.0.0.1:${port}/index.html`); await p.waitForTimeout(1500);
   await p.evaluate(([db, vendeur, testeur]) => {
     try { localStorage.setItem('mb_admin', testeur ? '1' : '0'); } catch (e) {}
+    // 25.30 — la bulle qui présente les onglets après la première vente : déjà
+    // vue au banc, sauf pour t458 qui la rejoue.
+    try { localStorage.setItem('mb_onglets_vus', '1'); localStorage.setItem('mb_onglets_vus_demo', '1'); } catch (e) {}
     window.__toasts = [];
     const st = window.showToast;
     window.showToast = function (m) { window.__toasts.push(String(m)); try { return st.apply(this, arguments); } catch (e) {} };
