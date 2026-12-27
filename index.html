@@ -5412,7 +5412,7 @@ body.stk-a-faire .bnav .ni.ni-stock .ne::after,body.cli-a-faire .bnav .ni.ni-cli
                qui ont essayé pendant la construction. -->
           <ul>
             <li class="rv" id="vp-l1"><b>Gratuit — 0 F, pour toujours :</b> ventes, stock, dettes, commandes à livrer, clôture du soir, une boutique.</li>
-            <li class="rv" id="vp-l2"><b>Pro — 3 000 F/mois :</b> récupère tes dettes avec le rappel WhatsApp, un relevé de ventes à montrer à un prêteur, tes bilans sur des mois, tes vendeurs sur plusieurs téléphones et ta boutique retrouvée sur un nouveau téléphone. <b>Bientôt :</b> l'assistant WhatsApp et la vente à la voix, avec 300 crédits par mois.</li>
+            <li class="rv" id="vp-l2"><b>Pro — 3 000 F/mois, ou 700 F/semaine :</b> récupère tes dettes avec le rappel WhatsApp, un relevé de ventes à montrer à un prêteur, tes bilans sur des mois, tes vendeurs sur plusieurs téléphones et ta boutique retrouvée sur un nouveau téléphone. <b>Bientôt :</b> l'assistant WhatsApp et la vente à la voix, avec 300 crédits par mois.</li>
             <li class="rv" id="vp-l3"><b>Grossiste — 5 000 F/mois :</b> tout le Pro, jusqu'à 3 boutiques, puis 1 000 F par boutique en plus. 1 000 crédits par mois pour l'assistant et la voix.</li>
             <li class="rv" id="vp-l4"><b>Fondateurs :</b> crée ta boutique avant la fin du 31 décembre 2026 : Pro offert jusqu'au 1ᵉʳ juin 2027, puis 2 000 F/mois à vie.</li>
           </ul>
@@ -9285,7 +9285,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.35'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.36'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -45600,7 +45600,7 @@ function _vitrineLangue(){
     'vp-t':'What it costs',
     'vp-s':'The till, forever. Everything else is free until 1 March 2027.',
     'vp-l1':'Free — 0 F, forever: sales, stock, debts, orders to deliver, evening closing, one shop.',
-    'vp-l2':'Pro — 3,000 F/month: get your debts back with the WhatsApp reminder, a sales statement to show a lender, reports over months, sellers on several phones, and your shop back on a new phone. <b>Coming soon:</b> the WhatsApp assistant and selling by voice, with 300 credits a month.',
+    'vp-l2':'Pro — 3,000 F/month, or 700 F/week: get your debts back with the WhatsApp reminder, a sales statement to show a lender, reports over months, sellers on several phones, and your shop back on a new phone. <b>Coming soon:</b> the WhatsApp assistant and selling by voice, with 300 credits a month.',
     'vp-l3':'Wholesale — 5,000 F/month: all of Pro, up to 3 shops, then 1,000 F per extra shop. 1,000 credits a month for the assistant and voice.',
     'vp-l4':'Founders: create your shop by 31 December 2026 and Pro is free until 1 June 2027, then 2,000 F/month for life.',
     'vp-note':'No advertising, and your data is sold to nobody. When a subscription stops, nothing closes and nothing is deleted: the till carries on for free. Payment by Mobile Money.',
@@ -48928,7 +48928,12 @@ function majEtatAbonnement(){
 // février ; le 1ᵉʳ janvier, il n'existait pas. L'offre fondateurs garde sa
 // date limite (boutique active avant le 31/12/2026 : l'urgence reste) et ses
 // 3 mois offerts comptent à partir du nouveau départ : jusqu'au 1ᵉʳ juin.
-var ABO_PAYANT_DES='2027-03-01',ABO_ESSAI_JOURS=30,ABO_FONDATEURS_AVANT='2026-12-31',ABO_SEMAINE=false;
+var ABO_PAYANT_DES='2027-03-01',ABO_ESSAI_JOURS=30,ABO_FONDATEURS_AVANT='2026-12-31',ABO_SEMAINE=true;
+// ⭐ 25.36 — LE PRO À LA SEMAINE (le patron, 27/12 : « Au semaine aussi en
+// ligne »). Le prix vit AUSSI sur le serveur (abo_devis_duree) : le téléphone
+// ne fait que l'afficher. Pas de semaine pour les fondateurs (2 000 F/mois à vie)
+// ni pour le Grossiste.
+var ABO_PRIX_SEMAINE=700;
 // ⭐ 25.34 — LES DURÉES (étude « comment faire payer », 27/12) : 100 F le jour,
 // 700 F la semaine, 30 000 F l'année, à côté des 3 000 F du mois. AFFICHÉES
 // seulement : le paiement (CamerPay, serveur `payer`) reste au mois tant que
@@ -48938,7 +48943,7 @@ var ABO_PAYANT_DES='2027-03-01',ABO_ESSAI_JOURS=30,ABO_FONDATEURS_AVANT='2026-12
 var ABO_PERIODES=false;
 var FORMULES={
   gratuit:{nom:'Gratuit',mois:0,credits:0},
-  pro:{nom:'Pro',mois:3000,sem:900,credits:300,jour:100,sem2:700,an:30000},
+  pro:{nom:'Pro',mois:3000,sem:ABO_PRIX_SEMAINE,credits:300,jour:100,sem2:ABO_PRIX_SEMAINE,an:30000},
   grossiste:{nom:'Grossiste',mois:5000,sem:1500,credits:1000,boutiques:3,parBoutique:1000},
   fondateur:{nom:'Fondateur',mois:2000,credits:300}
 };
@@ -49057,22 +49062,24 @@ function fermerRappelAbo(){
 }
 function renouvelerAbonnement(){payerAbonnement(_formuleActuelle());}
 // PAYER EN TROIS GESTES : le montant, le numéro à copier, « J'ai payé ».
-function payerAbonnement(plan){
+function _semainePossible(){return ABO_SEMAINE&&!_estFondateur();}
+function payerAbonnement(plan,duree){
   if(!_zoneFCFA()){ecrireePourTarif();return;}
   var fr=(lang!=='en'),c=document.getElementById('abo-corps');
   plan=_formulePour(FORMULES[plan]&&plan!=='gratuit'?plan:'pro');
-  var nb=_nbBoutiques(),m=_montantAbo(plan,nb),a=ABO_MOMO.length>0;
+  var sem=(duree==='semaine'&&plan==='pro'&&_semainePossible());
+  var nb=_nbBoutiques(),m=sem?FORMULES.pro.sem:_montantAbo(plan,nb),a=ABO_MOMO.length>0;
   var pas=function(n,h){return '<div class="ab-pas"><span>'+n+'</span><div>'+h+'</div></div>';};
-  c.innerHTML=pas(1,(fr?'Formule ':'Plan ')+FORMULES[plan].nom+(plan==='grossiste'&&nb>1?(' · '+nb+(fr?' boutiques':' shops')):'')+' · '+(fr?'un mois':'one month')+'<b class="gros nw" id="abo-montant">'+fmt(m)+'</b>')
+  c.innerHTML=pas(1,(fr?'Formule ':'Plan ')+FORMULES[plan].nom+(plan==='grossiste'&&nb>1?(' · '+nb+(fr?' boutiques':' shops')):'')+' · '+(sem?(fr?'une semaine':'one week'):(fr?'un mois':'one month'))+'<b class="gros nw" id="abo-montant">'+fmt(m)+'</b>')
     +pas(2,a?((fr?'Envoie-le par Mobile Money à':'Send it by Mobile Money to')+ABO_MOMO.map(function(x,i){return '<div class="ab-num"><b>'+escH(x.num)+'</b><button type="button" onclick="copierMomo('+i+')">'+(fr?'Copier':'Copy')+'</button></div><div style="font-size:14px;color:var(--M)">'+escH(x.op)+' · '+escH(x.nom)+'</div>';}).join(''))
            :(fr?'Demande-nous le numéro Mobile Money sur WhatsApp. Ne paie à aucun autre numéro.':'Ask us for the Mobile Money number on WhatsApp. Do not pay to any other number.'))
     +pas(3,a?(fr?'Envoie-nous la référence : on active ta formule.':'Send us the reference: we switch your plan on.')
            :(fr?'Paie, puis renvoie la référence dans la même discussion.':'Pay, then send the reference in the same chat.'))
-    +'<div class="ab-btns" style="margin-top:8px"><button type="button" class="bnxt" id="abo-paye" onclick="ecrireAbonnement(\''+plan+'\','+a+')">'+ico('whatsapp',20)+' '+(a?(fr?'J’ai payé':'I have paid'):(fr?'Demander le numéro':'Ask for the number'))+'</button>'
+    +'<div class="ab-btns" style="margin-top:8px"><button type="button" class="bnxt" id="abo-paye" onclick="ecrireAbonnement(\''+plan+'\','+a+(sem?',\'semaine\'':'')+')">'+ico('whatsapp',20)+' '+(a?(fr?'J’ai payé':'I have paid'):(fr?'Demander le numéro':'Ask for the number'))+'</button>'
     +'<button type="button" class="ab-b2" onclick="ouvrirMonAbonnement()">'+(fr?'Retour':'Back')+'</button></div>';
   document.getElementById('ov-abo').classList.add('show');
   try{document.querySelector('#ov-abo .bsht').scrollTop=0;}catch(e){}
-  _offrePaiement(plan);
+  _offrePaiement(plan,sem?'semaine':'mois');
 }
 // ══════════════════════════════════════════════════════════════════
 //  ⭐ 25.27 — PAYER ICI, PAR ORANGE MONEY OU MTN (CamerPay, en essai).
@@ -49086,29 +49093,34 @@ async function _payAppel(corps){
   if(!supa||!supa.functions||!navigator.onLine)return null;
   try{var r=await supa.functions.invoke('payer',{body:corps});return (r&&!r.error&&r.data)||null;}catch(e){return null;}
 }
-async function _offrePaiement(plan){
+async function _offrePaiement(plan,duree){
   var c=document.getElementById('abo-corps'),repere=c&&c.querySelector('#abo-paye');
   if(!repere||role!=='patron'||estDemo())return;
-  var d=await _payAppel({action:'offre',code:DB.cfg.code,formule:plan});
+  var sem=(duree==='semaine'),q={action:'offre',code:DB.cfg.code,formule:plan};if(sem)q.duree='semaine';
+  var d=await _payAppel(q);
   // Il a pu fermer ou changer de formule pendant la réponse.
   if(!d||!d.ouvert||!repere.isConnected)return;
+  // 25.36 — un serveur qui ne connaît pas encore la semaine répond le prix du
+  // mois : on garde alors l'écran WhatsApp, jamais « 3 000 F pour une semaine ».
+  if(sem&&d.duree!=='semaine')return;
   var fr=(lang!=='en');
-  c.innerHTML=_htmlPayerIci(FORMULES[d.formule]?FORMULES[d.formule].nom:'',Number(d.montant)||0,Number(d.boutiques)||1,plan)
+  c.innerHTML=_htmlPayerIci(FORMULES[d.formule]?FORMULES[d.formule].nom:'',Number(d.montant)||0,Number(d.boutiques)||1,plan,sem?'semaine':'')
     +'<button type="button" class="ab-b2" style="width:100%;margin-top:8px" onclick="ouvrirMonAbonnement()">'+(fr?'Retour':'Back')+'</button>';
 }
-function _htmlPayerIci(nom,montant,nb,plan){
+function _htmlPayerIci(nom,montant,nb,plan,duree){
   var fr=(lang!=='en');
   return '<div class="ab-moi"><span class="ab-etat">'+(fr?'Formule ':'Plan ')+escH(nom)+(nb>1?(' · '+nb+(fr?' boutiques':' shops')):'')+'</span>'
-    +'<div class="ab-moi-p" id="abo-montant">'+fmt(montant)+'<i class="j">'+(fr?'pour un mois':'for one month')+'</i></div></div>'
-    +'<div class="ab-btns"><button type="button" class="bnxt" id="abo-payer-ici" style="min-height:56px" onclick="payerIci('+jsStr(plan)+')">'+(fr?'Payer par Orange Money ou MTN':'Pay with Orange Money or MTN')+'</button></div>'
+    +'<div class="ab-moi-p" id="abo-montant">'+fmt(montant)+'<i class="j">'+(duree==='semaine'?(fr?'pour une semaine':'for one week'):(fr?'pour un mois':'for one month'))+'</i></div></div>'
+    +'<div class="ab-btns"><button type="button" class="bnxt" id="abo-payer-ici" style="min-height:56px" onclick="payerIci('+jsStr(plan)+(duree==='semaine'?',\'semaine\'':'')+')">'+(fr?'Payer par Orange Money ou MTN':'Pay with Orange Money or MTN')+'</button></div>'
     +'<div style="font-size:14px;font-weight:700;color:var(--M);text-align:center;margin:9px 0;line-height:1.4">'+(fr?'Tu valides sur ton téléphone, puis tu reviens ici. Ne donne ton code secret à personne.':'Approve on your phone, then come back here. Never share your secret code.')+'</div>';
 }
-async function payerIci(plan){
+async function payerIci(plan,duree){
   if(_payEnCours)return;
   var fr=(lang!=='en'),b=document.getElementById('abo-payer-ici');
   if(!navigator.onLine){showToast('📴 '+(fr?'Il faut du réseau pour payer':'Network needed to pay'));return;}
   _payEnCours=true;if(b){b.disabled=true;b.textContent=fr?'Un instant…':'One moment…';}
-  var d=await _payAppel({action:'ouvrir',code:DB.cfg.code,formule:plan}),lien='';
+  var q={action:'ouvrir',code:DB.cfg.code,formule:plan};if(duree==='semaine')q.duree='semaine';
+  var d=await _payAppel(q),lien='';
   try{var u=new URL(String(d&&d.lien||''));if(u.protocol==='https:'&&u.hostname==='camerpay.biz')lien=u.href;}catch(e){}
   _payEnCours=false;
   if(!lien){
@@ -49278,13 +49290,14 @@ function _htmlFormules(){
         :ABO_SEMAINE?((fr?'ou ':'or ')+nb2(FORMULES.pro.sem)+(fr?' par semaine':' a week')):'',true)
     +carte('grossiste','stock',fr?[['etoile','Tout le Pro'],['stock','3 boutiques, puis '+nb2(FORMULES.grossiste.parBoutique)+' par boutique en plus'],['billet','1 000 crédits par mois'.replace('1 000','<span class="nw">1\u202f000</span>')]]
                                  :[['etoile','Everything in Pro'],['stock','3 shops, then '+nb2(FORMULES.grossiste.parBoutique)+' per extra shop'],['billet','1,000 credits a month']],
-      parMois(FORMULES.grossiste.mois),(nb>1?((fr?'Tes ':'Your ')+nb+(fr?' boutiques : ':' shops: ')+nb2(_montantAbo('grossiste',nb))+(fr?'/mois':'/month')):(ABO_SEMAINE?((fr?'ou ':'or ')+nb2(FORMULES.grossiste.sem)+(fr?' par semaine':' a week')):'')),false)
+      parMois(FORMULES.grossiste.mois),(nb>1?((fr?'Tes ':'Your ')+nb+(fr?' boutiques : ':' shops: ')+nb2(_montantAbo('grossiste',nb))+(fr?'/mois':'/month')):''),false)
     // L'offre ne s'écrit que pour le visiteur de la boutique d'exemple, et tant
     // qu'elle court : le fondateur l'a déjà en haut, les autres n'y ont plus droit.
     +((estDemo()&&_aujourdhuiIso()<=ABO_FONDATEURS_AVANT)?('<div class="ab-fond">⭐ <b>'+(fr?'Offre fondateurs':'Founders offer')+'</b> — '+(fr?('crée ta boutique avant la fin du 31 décembre 2026 : <b>Pro offert jusqu’au 1ᵉʳ juin 2027</b>, puis <b>'+nb2(FORMULES.fondateur.mois)+'/mois à vie</b>.'):('create your shop by 31 December 2026: Pro free until 1 June 2027, then '+nb2(FORMULES.fondateur.mois)+'/month for life.'))+'</div>'):'')
     +'<div class="ab-cred">'+ico('billet',16)+' '+(fr?'1 crédit = 1 message de l’assistant ou 1 commande à la voix. Crédits finis : l’assistant fait une pause, la caisse continue.':'1 credit = 1 assistant message or 1 spoken order. Out of credits: the assistant pauses, the till goes on.')+'</div>'
     +'<div class="ab-btns">'+(payer
-      ?('<button type="button" class="bnxt" onclick="payerAbonnement(\'pro\')">'+(fr?'Payer le Pro · ':'Pay for Pro · ')+nb2(pxPro)+'</button>'
+      ?('<button type="button" class="bnxt" onclick="payerAbonnement(\'pro\')">'+(fr?'Payer le Pro · ':'Pay for Pro · ')+nb2(pxPro)+(fr?' le mois':' a month')+'</button>'
+        +(_semainePossible()?('<button type="button" class="ab-b2" onclick="payerAbonnement(\'pro\',\'semaine\')">'+(fr?'Payer une semaine · ':'Pay one week · ')+nb2(FORMULES.pro.sem)+'</button>'):'')
         +'<button type="button" class="ab-b2" onclick="payerAbonnement(\'grossiste\')">'+(fr?'Payer le Grossiste · ':'Pay for Wholesale · ')+nb2(_montantAbo('grossiste',nb))+'</button>')
       :('<button type="button" class="ab-b2" onclick="ecrireAbonnement()">'+ico('whatsapp',18)+' '+(fr?'Une question sur le prix ?':'A question about the price?')+'</button>'))+'</div>';
   return h;
@@ -49345,12 +49358,12 @@ function majLigneAbonnement(){
 }
 // « J'ai payé » : le message part avec ce que l'exploitant doit retrouver —
 // la boutique, le code, et la place pour coller la référence Mobile Money.
-function ecrireAbonnement(plan,paye){
+function ecrireAbonnement(plan,paye,duree){
   var fr=(lang!=='en'),bq='',cd='';
   try{bq=(DB&&DB.cfg&&DB.cfg.nom)||'';cd=(DB&&DB.cfg&&DB.cfg.code)||'';}catch(e){}
   var _fp=(plan&&FORMULES[plan])?plan:null,_nb=_nbBoutiques();
   var m=(fr?'Bonjour MyBoutiQ 👋\n\n':'Hello MyBoutiQ 👋\n\n')
-    +(_fp?((paye?(fr?'J’ai payé la formule ':'I have paid for the plan '):(fr?'Je veux la formule ':'I want the plan '))+FORMULES[_fp].nom+' — '+fmt(_montantAbo(_fp,_nb))+(fr?' par mois':' a month')+(_fp==='grossiste'&&_nb>1?(' ('+_nb+(fr?' boutiques)':' shops)')):'')+'.\n')
+    +(_fp?((paye?(fr?'J’ai payé la formule ':'I have paid for the plan '):(fr?'Je veux la formule ':'I want the plan '))+FORMULES[_fp].nom+' — '+(duree==='semaine'?(fmt(FORMULES.pro.sem)+(fr?' pour une semaine':' for one week')):(fmt(_montantAbo(_fp,_nb))+(fr?' par mois':' a month')))+(_fp==='grossiste'&&_nb>1?(' ('+_nb+(fr?' boutiques)':' shops)')):'')+'.\n')
          :(fr?'J’ai une question sur le prix.\n':'I have a question about the price.\n'))
     +(bq?((fr?'Boutique : ':'Shop: ')+bq+'\n'):'')+(cd?('Code : '+cd+'\n'):'')
     +(paye?(fr?'\nRéférence du paiement Mobile Money :\n':'\nMobile Money payment reference:\n')
@@ -50101,7 +50114,7 @@ function _apresEcheance(jusqu,mois){
     if(!isNaN(j.getTime())&&j.getTime()>base.getTime())base=j;
   }
   var d=new Date(base.getTime());
-  d.setMonth(d.getMonth()+mois);
+  if(mois==='semaine')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+mois);
   return _isoDate(d);
 }
 async function ouvrirAbonnes(){
@@ -50295,7 +50308,10 @@ function ouvrirProlonger(code){
       +'<span style="color:#2E7D32">+ '+nom+'</span>'
       +'<span style="display:block;font-size:11.5px;font-weight:700;color:var(--M);margin-top:2px">'
       +(fr?'jusqu’au ':'until ')+_dateLisible(d)+'</span></button>';
-  }).join('');
+  }).join('')
+    // 25.36 — le Pro se paie aussi à la semaine : 7 jours après l'échéance.
+    +'<button class="se-m" onclick="prolongerAbonnement(\'semaine\')"><span style="color:#2E7D32">+ '+(fr?'1 semaine':'1 week')+'</span>'
+    +'<span style="display:block;font-size:11.5px;font-weight:700;color:var(--M);margin-top:2px">'+(fr?'jusqu’au ':'until ')+_dateLisible(_apresEcheance(b.abonne_jusqu,'semaine'))+'</span></button>';
   var ch=document.getElementById('pr-date');ch.value='';
   document.getElementById('pr-date-b').textContent=fr?'Poser cette date':'Set this date';
   document.getElementById('pr-date-t').textContent=fr?'Ou une date précise :':'Or a specific date:';

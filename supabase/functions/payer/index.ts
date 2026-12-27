@@ -86,12 +86,18 @@ Deno.serve(async (req) => {
     if (action === 'offre' || action === 'ouvrir') {
       if (!(await permis(u.id))) return rep({ ok: true, ouvert: false });
       const code = String(c.code || '').slice(0, 20), formule = String(c.formule || '').slice(0, 20);
+      // 25.36 — la semaine passe par ses propres fonctions ; le mois ne change pas.
+      const semaine = c.duree === 'semaine';
       if (action === 'offre') {
-        const { data } = await db.rpc('abo_devis', { p_user: u.id, p_code: code, p_formule: formule });
+        const { data } = semaine
+          ? await db.rpc('abo_devis_duree', { p_user: u.id, p_code: code, p_formule: formule, p_duree: 'semaine' })
+          : await db.rpc('abo_devis', { p_user: u.id, p_code: code, p_formule: formule });
         const d = data && data[0];
-        return rep(d ? { ok: true, ouvert: true, formule: d.formule, montant: d.montant, boutiques: d.boutiques } : { ok: true, ouvert: false });
+        return rep(d ? { ok: true, ouvert: true, formule: d.formule, montant: d.montant, boutiques: d.boutiques, duree: semaine ? 'semaine' : 'mois' } : { ok: true, ouvert: false });
       }
-      const { data, error } = await db.rpc('abo_ouvrir', { p_user: u.id, p_code: code, p_formule: formule });
+      const { data, error } = semaine
+        ? await db.rpc('abo_ouvrir_duree', { p_user: u.id, p_code: code, p_formule: formule, p_duree: 'semaine' })
+        : await db.rpc('abo_ouvrir', { p_user: u.id, p_code: code, p_formule: formule });
       if (error) throw new Error(error.message);
       const p = data && data[0];
       if (!p || !p.id) return rep({ ok: false, erreur: (p && p.motif) || 'refuse' });
