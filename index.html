@@ -4956,6 +4956,9 @@ body.stk-a-faire .bnav .ni.ni-stock .ne::after,body.cli-a-faire .bnav .ni.ni-cli
 @media (prefers-reduced-motion:reduce){.bnav .ni.on .ne{animation:none}}
 
 /* ⭐ 25.34 — Ma journée : ce que le Pro rapporte, et le relevé pour un prêteur. */
+#qe-lst .qe-b{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;border-radius:14px;border:2px solid #E0DCF0;background:#fff;font:800 16px 'Outfit',sans-serif;color:#1E1B2E;text-align:left;cursor:pointer}
+#qe-lst .qe-b:active{transform:scale(.98)}
+#qe-lst .qe-b i{font-style:normal;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none}
 #pro-jour{display:flex;flex-direction:column;gap:10px;margin:12px 15px 0}
 #pro-jour:empty{display:none}
 .pj-c{display:flex;align-items:center;gap:10px;padding:11px 14px;min-height:50px;border-radius:14px;font:800 14.5px/1.25 'Outfit',sans-serif;text-align:left;width:100%;cursor:pointer}
@@ -7095,6 +7098,20 @@ body.stk-a-faire .bnav .ni.ni-stock .ne::after,body.cli-a-faire .bnav .ni.ni-cli
 </div>
 
 <!-- LE CODE PERSONNEL DU VENDEUR -->
+<!-- ⭐ 25.38 — « QUI ES-TU ? » : l'ancien vendeur touche son nom au lieu de le
+     retaper (« Amadou », « amadou », « hamadou », « HAMADOU » : quatre vendeurs
+     pour un seul homme dans la boutique du patron). -->
+<div class="ov" id="ov-quies">
+  <div class="bsht"><div class="shndl"></div>
+    <div class="shhdr"><div class="shtit" id="qe-tit">Qui es-tu ?</div></div>
+    <div style="padding:14px 19px 20px">
+      <div style="font-size:13px;font-weight:600;color:var(--M);margin-bottom:12px;line-height:1.5" id="qe-sub"></div>
+      <div id="qe-lst" style="display:flex;flex-direction:column;gap:9px;margin-bottom:12px"></div>
+      <button class="bvid" id="qe-neuf" onclick="_qeChoisir(-1)"></button>
+      <button class="bvid" style="background:transparent;color:var(--M)" onclick="_qeAnnuler()">↩︎ Retour</button>
+    </div>
+  </div>
+</div>
 <div class="ov" id="ov-codev">
   <div class="bsht"><div class="shndl"></div>
     <div class="shhdr"><div class="shtit" id="cv-tit">🔒 Ton code</div></div>
@@ -9285,7 +9302,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.37'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.38'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -11004,13 +11021,15 @@ function _ouvrirLaPorte(){
   // demandé suit le démarrage. Un habitué qui touche « Ouvrir ma caisse »
   // n'est jamais envoyé vers une nouvelle inscription : il a sa porte.
   try{
-    var _en=(location.search.match(/[?&]entrer=(nouveau|demo|deja)\b/)||[])[1];
+    var _en=(location.search.match(/[?&]entrer=(nouveau|demo|deja|vendeur)\b/)||[])[1];
     if(_en){
       setTimeout(function(){try{
         if(_en==='demo')entrerDemo();
         else if(_en==='nouveau'&&!_connu&&/[?&]i=[0-9a-f]{32}\b/.test(location.search))ouvrirInscriptionWa((location.search.match(/[?&]i=([0-9a-f]{32})\b/)||[])[1]);
         else if(_en==='nouveau'&&!_connu)ouvrirDepuisVitrine('new');
         else ouvrirDepuisVitrine('old');
+        // 25.38 — « Je suis vendeur » sur le site : la porte du vendeur, directement.
+        if(_en==='vendeur'&&role!=='vendeur'){var _tv=document.getElementById('lt-v');if(_tv)swTab(_tv,'fv');}
         history.replaceState(null,'',location.pathname);
       }catch(e){}},(_connu?0:1150)+250);
     }
@@ -15409,6 +15428,8 @@ async function loginV(){
   var nm=(document.getElementById('v-nom').value||'').trim();
   if(!code){showToast(t('errCode'));return;}
   if(!nm){showToast(t('errPrenom'));return;}
+  // 25.38 — « 689335389 » a vendu trois fois sous ce « prénom » : c'était un numéro.
+  if(/^[+\d\s().-]+$/.test(nm)){showToast('✍️ '+(lang==='fr'?'Écris ton prénom, pas ton numéro':'Type your first name, not your number'));return;}
   // S1 : le PIN équipe est OBLIGATOIRE (2e facteur — le code seul ne suffit plus)
   // Un code dicté « 482 913 » peut arriver avec son espace : seuls les chiffres comptent.
   var pin=(document.getElementById('v-pin').value||'').replace(/\s+/g,'');
@@ -15466,6 +15487,9 @@ function _finishLoginV(nm,code){
   try{_oublierEchecsLocal();}catch(e){}
   try{_bioCompterOuverture();}catch(e){}
   _pinRefuse=false;_pinRefuseJusqua=0;   // il vient de prouver son PIN : on repart propre
+  // ⭐ 25.38 — un prénom que l'équipe ne connaît pas : on lui montre l'équipe.
+  if(!window._qeFait&&_quiEsTuProposer(nm,code))return;
+  window._qeFait=false;
   // On demande AVANT d'ouvrir la boutique : un vendeur écarté par le patron,
   // ou un vendeur de trop, ne doit pas entrer.
   var etat=registerVendeurEquipe(nm),fr=lang==='fr';
@@ -15480,6 +15504,50 @@ function _finishLoginV(nm,code){
   // ⭐ LA SERRURE PERSONNELLE — voir « CHAQUE VENDEUR SON CODE ».
   // Le code équipe a ouvert LA BOUTIQUE ; il reste à prouver QUI entre.
   _passerPorteVendeur(nm,function(ok){if(ok)_ouvrirCaisseVendeur(nm,code);});
+}
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 25.38 — « C'EST COMPLEXE POUR UN VENDEUR DE RETROUVER SA CAISSE, DU
+//  NOUVEAU À L'ANCIEN » (le patron, 27/12). Dans sa boutique, les ventes
+//  portent « Amadou » (100), « amadou », « hamadou », « HAMADOU » : le même
+//  vendeur, retapé autrement, devenait un vendeur neuf — sans son code
+//  personnel, et le patron voyait un inconnu arriver. Le code équipe a
+//  prouvé qu'il est de la boutique : on lui montre l'équipe, il touche son
+//  nom. « Je suis nouveau » garde exactement le chemin d'avant.
+// ══════════════════════════════════════════════════════════════════
+var _qe=null;
+function _quiEsTuProposer(nm,code){
+  try{
+    var k=txtNorm(nm),eq=((DB&&DB.equipe)||[]).filter(function(v){return v&&v.role==='vendeur'&&v.nm&&v.actif!==false;});
+    if(!eq.length||eq.some(function(v){return txtNorm(v.nm)===k;}))return false;
+    // Déjà annoncé (le patron ne l'a pas encore accueilli) : c'est bien un nouveau, pas de question.
+    if(((DB&&DB.arrivees)||[]).some(function(x){return x&&txtNorm(x.nm||'')===k;}))return false;
+    // Les plus proches d'abord : même début, puis le reste par ordre alphabétique.
+    var proche=function(v){var a=txtNorm(v.nm);return (a.indexOf(k.slice(0,3))===0||k.indexOf(a.slice(0,3))===0||a.indexOf(k)>=0||k.indexOf(a)>=0)?0:1;};
+    eq=eq.slice().sort(function(a,b){return proche(a)-proche(b)||String(a.nm).localeCompare(String(b.nm));}).slice(0,8);
+    var fr=(lang!=='en');
+    _qe={nm:nm,code:code,noms:eq.map(function(v){return String(v.nm);})};
+    document.getElementById('qe-tit').textContent=fr?'Qui es-tu ?':'Who are you?';
+    document.getElementById('qe-sub').textContent=fr?('« '+nm+' » n\'est pas encore dans l\'équipe de '+((DB.cfg&&DB.cfg.nom)||'la boutique')+'. Si tu as déjà vendu ici, touche ton nom.')
+                                                    :('"'+nm+'" is not in the team yet. If you have sold here before, tap your name.');
+    document.getElementById('qe-lst').innerHTML=eq.map(function(v,i){
+      return '<button type="button" class="qe-b" onclick="_qeChoisir('+i+')"><i style="background:'+escH(v.bg||'#EDE7F6')+';color:'+escH(v.tc||'#4527A0')+'">'+escH(String(v.nm).charAt(0).toUpperCase())+'</i>'+escH(v.nm)+'</button>';
+    }).join('');
+    document.getElementById('qe-neuf').textContent=fr?('Je suis nouveau : '+nm):('I am new: '+nm);
+    document.getElementById('ov-quies').classList.add('show');
+    return true;
+  }catch(e){return false;}
+}
+function _qeChoisir(i){
+  if(!_qe)return;
+  var nm=(i>=0&&_qe.noms[i])?_qe.noms[i]:_qe.nm,code=_qe.code;_qe=null;
+  document.getElementById('ov-quies').classList.remove('show');
+  // Son vrai nom reste écrit sur ce téléphone : la prochaine fois, il n'a rien à retaper.
+  try{var c=document.getElementById('v-nom');if(c)c.value=nm;}catch(e){}
+  window._qeFait=true;_finishLoginV(nm,code);
+}
+function _qeAnnuler(){
+  _qe=null;document.getElementById('ov-quies').classList.remove('show');
+  try{var c=document.getElementById('v-nom');if(c)c.focus();}catch(e){}
 }
 function _ouvrirCaisseVendeur(nm,code){
   role='vendeur';nomVendeur=nm;
