@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { compteur } from './lib.mjs';
 const { t, fin } = compteur('t466');
 const lire = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
-const sw = lire('sw.js'), ix = lire('index.html'), vj = JSON.parse(lire('vercel.json')), ap = lire('api/apercu.js'), af = lire('api/affiche.js');
+const sw = lire('sw.js'), ix = lire('index.html'), vj = JSON.parse(lire('vercel.json')), ap = lire('api/apercu.js'), af = lire('api/affiche.mjs');
 t(/'\.\/boutique\.html'/.test(sw.split('\n').find(l => /APP_SHELL=/.test(l)) || ''), 'la page de la vitrine est gardée avec l\'app');
 t(/\/b\\\/\[a-z0-9-\]\{6,60\}/.test(sw) && /caches\.match\('\.\/boutique\.html'\)/.test(sw), 'sans réseau, un lien /b/ répond la vitrine, pas la caisse');
 t(/location\.replace\('\/boutique\.html\?b='/.test(ix.slice(0, 6000)), 'la caisse ouverte à une adresse /b/ repart vers la vitrine, dès le début de la page');

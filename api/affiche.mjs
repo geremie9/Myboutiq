@@ -6,7 +6,7 @@
 // un toucher ouvre la vitrine. Données publiques seulement (vitrine_lire).
 // Au moindre souci : l'image générale (partage.jpg), jamais une erreur.
 import { ImageResponse } from '@vercel/og';
-export const config = { runtime: 'edge' };
+// ⚠️ Pas en « edge » : la fonction pèse 1,26 Mo et la limite y est de 1 Mo.
 const SUPA = 'https://bbncilovxzkcvlxvoqtg.supabase.co';
 const KEY = 'sb_publishable_ioKcc8BWl0W5jXm4sJM1DA_KEi2ySXQ';
 const SITE = 'https://myboutiq.online';
@@ -19,7 +19,7 @@ function imgSure(u) {
 const argent = (n, sym) => { const s = String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return /^(\$|US\$|£|₦)$/.test(sym) ? sym + ' ' + s : s + ' ' + sym; };
 const el = (type, style, children) => ({ type, props: { style, children } });
 const img = (src, style) => ({ type: 'img', props: { src, style } });
-export default async function handler(req) {
+export async function GET(req) {
   const slug = (new URL(req.url).searchParams.get('slug') || '').toLowerCase();
   const repli = () => Response.redirect(SITE + '/partage.jpg', 302);
   if (!/^[a-z0-9-]{6,60}$/.test(slug)) return repli();
