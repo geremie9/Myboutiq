@@ -28710,7 +28710,7 @@ function _navChiffres(){
 //  jamais chez celui qui vendait déjà avant cette version (plus de 3 ventes).
 // ══════════════════════════════════════════════════════════════════
 var _obEtapes=null,_obI=0,_obVeille=null,_obJusqua=0;
-function _obCle(){var d=false;try{d=estDemo();}catch(e){}return d?'mb_onglets_vus_demo':'mb_onglets_vus';}
+function _obCle(){var d=false;try{d=estDemo();}catch(e){}return d?'mb_onglets_vus_ex':'mb_onglets_vus';}
 function _obFait(){try{return localStorage.getItem(_obCle())==='1';}catch(e){return true;}}
 function _obMarquer(){try{localStorage.setItem(_obCle(),'1');}catch(e){}}
 function _obBarre(){
@@ -28722,9 +28722,16 @@ function _obBarre(){
 // enregistrée lance la présentation dès que l'écran est libre.
 function _ongletsTourPeutEtre(){
   if(_obEtapes||_obFait()||!DB)return;
-  var n=0;try{n=(DB.ventes||[]).filter(function(v){return v&&!v.annulee;}).length;}catch(e){}
-  if(n<1)return;
-  if(n>3){_obMarquer();return;}          // il vendait déjà : il connaît ses onglets
+  var demo=false;try{demo=estDemo();}catch(e){}
+  if(demo){
+    // La boutique d'exemple arrive avec des ventes inventées : on attend
+    // celle du visiteur (le guide « Touche un article » fini).
+    if(!_guideDejaFait())return;
+  }else{
+    var n=0;try{n=(DB.ventes||[]).filter(function(v){return v&&!v.annulee;}).length;}catch(e){}
+    if(n<1)return;
+    if(n>3){_obMarquer();return;}        // il vendait déjà : il connaît ses onglets
+  }
   _obJusqua=Date.now()+120000;
   if(!_obVeille)_obVeille=setInterval(_ongletsEssayer,700);
   _ongletsEssayer();
