@@ -29,6 +29,9 @@ await p.waitForTimeout(1200);
 const b1 = await p.evaluate(() => { const b = document.getElementById('onglet-bulle'); return { vis: getComputedStyle(b).display !== 'none', t: b.textContent, cible: (document.querySelector('#s-caisse .ob-cible') || {}).getAttribute ? document.querySelector('#s-caisse .ob-cible').getAttribute('onclick') : '' }; });
 t(b1.vis && /Stock/.test(b1.t) && /stock/.test(b1.cible), `première bulle sur Stock : « ${b1.t.slice(0, 70)} »`);
 await p.evaluate(() => _ongletsSuivant());
+const bA = await p.evaluate(() => [document.getElementById('onglet-bulle-t').textContent, !!document.querySelector('#s-caisse .nadd.ob-cible')]);
+t(/Ajouter/.test(bA[0]) && /dépense/.test(bA[0]) && bA[1], `puis « + Ajouter », qui dit où noter une dépense : « ${bA[0]} »`);
+await p.evaluate(() => _ongletsSuivant());
 const b2 = await p.evaluate(() => document.getElementById('onglet-bulle-t').textContent);
 t(/Ma journée/.test(b2), `puis Ma journée : « ${b2.slice(0, 60)} »`);
 await p.evaluate(() => _ongletsSuivant());
@@ -45,6 +48,14 @@ t(await p.evaluate(() => getComputedStyle(document.getElementById('onglet-bulle'
 
 // 3. Le carnet
 t(await p.evaluate(() => [...document.querySelectorAll('.bnav .ni-cli svg')].every(s => s.querySelector('rect') && !s.querySelector('circle'))), 'Dettes : un carnet sur les quatre barres');
+
+// 5. Dépenses : visible sur Ma journée, et « Montre-moi » montre « + Ajouter »
+await p.evaluate(() => navTo('rapports', null)); await p.waitForTimeout(300);
+t(await p.evaluate(() => { const b = document.getElementById('btn-dep-jour'); const r = b.getBoundingClientRect(); return r.height > 40 && /dépense/.test(b.textContent); }), 'Ma journée : « Noter une dépense » visible en haut');
+await p.evaluate(() => navTo('caisse', null)); await p.waitForTimeout(300);
+const dep = await p.evaluate(() => { demarrerAssistant('depense'); return new Promise(r => setTimeout(() => { const t = document.getElementById('asst-bulle-t').textContent, b = document.getElementById('asst-bulle').getBoundingClientRect(), nav = _obBarre().getBoundingClientRect(); arreterAssistant(); r({ t, bas: b.bottom <= nav.top + 2 && b.top > innerHeight * 0.5 }); }, 600)); });
+t(/Ajouter/.test(dep.t) && !/ce bouton en haut/.test(dep.t), `« Noter une dépense » dit : « ${dep.t} »`);
+t(dep.bas, 'sa bulle se pose juste au-dessus de la barre du bas, pas sur les prix');
 
 // 4. « Aide » allumée
 const aide = await p.evaluate(() => { const b = document.querySelector('#s-caisse .hbtn-aide'); b.classList.add('on'); const c = getComputedStyle(b.querySelector('.hl')).color, f = getComputedStyle(b).backgroundColor; b.classList.remove('on'); return { c, f }; });
