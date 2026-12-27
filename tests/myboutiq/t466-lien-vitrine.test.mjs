@@ -13,4 +13,5 @@ const r = vj.rewrites.filter(x => x.source === '/b/:slug');
 t(r.length === 2 && r[0].has && /WhatsApp/.test(r[0].has[0].value) && r[1].destination === '/boutique.html' && !r[1].has, 'WhatsApp reçoit l\'aperçu ; les clients, la vitrine');
 t(/Touchez l\\'article que vous voulez pour commander/.test(ap) && /api\/affiche\?slug=/.test(ap), 'l\'aperçu dit « Touchez l\'article… » et montre l\'affiche');
 t(/width: 1200, height: 630/.test(af) && /partage\.jpg/.test(af), 'l\'affiche fait 1200 × 630, et retombe sur l\'image générale au moindre souci');
+t(/function vitrinePartagerFb\(\)/.test(ix) && /facebook\.com\/sharer\/sharer\.php\?u=/.test(ix) && /facebookexternalhit/.test(JSON.stringify(vj)), 'la vitrine se partage aussi sur Facebook, avec la même affiche');
 fin();
