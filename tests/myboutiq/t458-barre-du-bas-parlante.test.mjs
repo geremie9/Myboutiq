@@ -24,7 +24,8 @@ t(past.stock && /^\d+ à racheter$/.test(past.stock.t), `Stock dit « ${past.sto
 t(past.rapports && /\d\sF$/.test(past.rapports.t), `Ma journée dit « ${past.rapports && past.rapports.t} », avec sa monnaie`);
 t(past.stock && past.stock.dedans && past.rapports.dedans, 'les pastilles tiennent au-dessus de leur onglet à 360 px');
 
-// 1. La bulle des onglets, après la première vente
+// 1. La bulle des onglets, après la première vente (une fois « Annuler la vente » parti)
+await p.waitForFunction(() => !document.querySelector('#annul-chip.show'), null, { timeout: 25000 }).catch(() => {});
 await p.waitForTimeout(1200);
 const b1 = await p.evaluate(() => { const b = document.getElementById('onglet-bulle'); return { vis: getComputedStyle(b).display !== 'none', t: b.textContent, cible: (document.querySelector('#s-caisse .ob-cible') || {}).getAttribute ? document.querySelector('#s-caisse .ob-cible').getAttribute('onclick') : '' }; });
 t(b1.vis && /Stock/.test(b1.t) && /stock/.test(b1.cible), `première bulle sur Stock : « ${b1.t.slice(0, 70)} »`);
