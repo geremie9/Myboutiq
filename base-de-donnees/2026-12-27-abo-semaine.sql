@@ -26,7 +26,7 @@ begin
    where x.code = p_code and x.owner_id = p_user and coalesce(x.actif, true) limit 1;
   if not found then return; end if;
   if f = 'pro' and not public._abo_fondateur(b.created_at, b.plan) then
-    return query select 'pro'::text, 700, 1, 'semaine'::text;
+    return query select 'pro'::text, 900, 1, 'semaine'::text;
   end if;
 end $$;
 

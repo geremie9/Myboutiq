@@ -23,17 +23,17 @@ const r = await p.evaluate(async () => {
   DB.cfg.code = DB.cfg.code || 'TEST0001'; role = 'patron';
   await _offrePaiement('pro', 'semaine');
   o.garde = document.getElementById('abo-corps').innerHTML === avant;
-  // Le serveur connaît la semaine : « pour une semaine », 700
-  _payAppel = async () => ({ ok: true, ouvert: true, formule: 'pro', montant: 700, boutiques: 1, duree: 'semaine' });
+  // Le serveur connaît la semaine : « pour une semaine », 900
+  _payAppel = async () => ({ ok: true, ouvert: true, formule: 'pro', montant: 900, boutiques: 1, duree: 'semaine' });
   payerAbonnement('pro', 'semaine'); await new Promise(r => setTimeout(r, 50));
   o.ici = document.getElementById('abo-corps').textContent;
   o.ech = _apresEcheance('2030-01-01', 'semaine');
   _estFondateur = () => true; o.fond = _htmlFormules();
   return o;
 });
-t(r.prix === 700 && r.semaine === true, `la semaine à 700 (${r.prix})`);
+t(r.prix === 900 && r.semaine === true, `la semaine à 900 (${r.prix})`);
 t(/Payer une semaine/.test(r.cartes), 'le bouton « Payer une semaine » est là');
-t(/une semaine/.test(r.ecran) && /700/.test(r.ecran.replace(/\s/g, '')), 'l\'écran de paiement dit « une semaine » et 700');
+t(/une semaine/.test(r.ecran) && /900/.test(r.ecran.replace(/\s/g, '')), 'l\'écran de paiement dit « une semaine » et 900');
 t(r.garde, 'un serveur sans la semaine ne remplace pas l\'écran (pas de 3 000 pour une semaine)');
 t(/pour une semaine/.test(r.ici), 'Orange Money / MTN : « pour une semaine »');
 t(r.ech === '2030-01-08', `+ 1 semaine = 7 jours (${r.ech})`);
