@@ -9232,7 +9232,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.30'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.31'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -12066,7 +12066,13 @@ function majEntreeRapide(){
     // quatre suffisaient. Les ronds suivent le code de CE téléphone (et
     // s'allongent tout seuls s'il tape son PIN à la place).
     var _co4=false;try{_co4=!vend&&codeOuvertureActif();}catch(x){}
-    if(_pt){_pt.setAttribute('data-n',(vend||_co4)?4:(_pinAttendu()||6));if(window._majPoints)window._majPoints();}}catch(x){}
+    // ⚠️ 25.31 — LE PIN ÉQUIPE A SIX CHIFFRES DEPUIS LA 24.93, mais le vendeur
+    // voyait encore QUATRE cases (« Entre le PIN équipe pour ouvrir… », le
+    // patron, 27/12). Les cases suivent la longueur du PIN qui a déjà ouvert
+    // ce téléphone (`pl`, sa longueur seule, jamais le PIN), six sinon ; un
+    // ancien code à 4 chiffres reste accepté.
+    var _lv=6;try{var _pl=+(e&&e.pl);if(_pl>=4&&_pl<=6)_lv=_pl;}catch(x){}
+    if(_pt){_pt.setAttribute('data-n',vend?_lv:(_co4?4:(_pinAttendu()||6)));if(window._majPoints)window._majPoints();}}catch(x){}
   document.getElementById('er-chg').textContent=vend
     ?(fr?'Ce n\'est pas toi ? Changer de vendeur':'Not you? Switch seller')
     :(fr?'Autre numéro ?':'Another number?');
@@ -15354,6 +15360,7 @@ async function loginV(){
   // Un code dicté « 482 913 » peut arriver avec son espace : seuls les chiffres comptent.
   var pin=(document.getElementById('v-pin').value||'').replace(/\s+/g,'');
   if(!pin||pin.length<4){showToast(lang==='fr'?'🔐 Entre le PIN équipe (demande-le à ton patron)':'🔐 Enter the team PIN (ask your manager)');return;}
+  window._pinVL=pin.length;   // 25.31 — sa longueur seule, pour les cases de la porte
   // Autre boutique demandée ? -> purge du cache local (évite d'afficher l'ancienne)
   assurerBoutiqueLocale(code);
   // Même boutique déjà en cache -> connexion hors-ligne possible (le PIN sera vérifié au retour du réseau)
@@ -15435,7 +15442,7 @@ function _ouvrirCaisseVendeur(nm,code){
   showSecPatron(false);var spb=document.getElementById('sec-patron-backup');if(spb)spb.style.display='none';
   save();
   try{memoriserEntree({role:'vendeur',code:DB.cfg.code||code,nom:nm,
-    boutique:(DB.cfg&&DB.cfg.nom)||''});}catch(e){}
+    boutique:(DB.cfg&&DB.cfg.nom)||'',pl:window._pinVL||undefined});}catch(e){}
   subscribeRealtime(DB.cfg.code||code);
   try{demarrerSurveillanceTempsReel();}catch(e){}
   lancerApp();
@@ -18657,9 +18664,13 @@ function ouvrirCompleterArticle(p,vidFocus,pourVendre){
       //   · il est là mais faux        → « ✎ Ce n'est pas ça »
       // Facultatif dans les deux cas : rien n'oblige à y toucher.
       var _b=document.getElementById('cmp-um-resume-b');
+      // 25.31 — rien d'écrit : la fiche dit ce qui se fait d'habitude, et le
+      // bouton ouvre la feuille déjà remplie (rien n'est écrit sans lui).
+      var _prop=null;if(!(_n>0)){try{_prop=_condProposition(p.nm,_u==='pc'?'':_u);}catch(x){}}
+      if(_prop&&_t)_t.textContent=_txt+'  ·  '+(fr?'d\'habitude : ':'usually: ')+_condPropTexte(_prop,_u==='pc'?'':_u);
       if(_b)_b.textContent=(_n>0)
         ?(fr?'Ce n\'est pas ça':'Not right')
-        :(fr?'📦 Dire comment tu l\'achètes':'📦 Say how you buy it');
+        :(_prop?(fr?'📦 Choisir ce format':'📦 Use this format'):(fr?'📦 Dire comment tu l\'achètes':'📦 Say how you buy it'));
     }
   }
   // Le choix est visible d'emblée quand l'app ne sait rien ; sinon il dort
@@ -24711,6 +24722,71 @@ var COND_PROPOSES=[
   [/cigarett/i,{u:'tige',l:[{mot:'paquet',n:20},{mot:'cartouche',n:10}]}],
   [/(^|\s)(oeufs?|œufs?)(\s|$)/i,{u:'pièce',l:[{mot:'plateau',n:30}]}]
 ];
+// ⭐ 25.31 — LES FORMATS DE VENTE PROPOSÉS POUR TOUS LES ARTICLES.
+// Le patron, le 27/12 : « Conditionnement pour tout les articles ». Un
+// nouveau commerçant ne sait pas toujours dire « un carton = 100 cubes » : la
+// feuille « Comment tu le vends ? » (et « La pièce et le carton ») part donc
+// de ce qui se vend d'habitude au Cameroun. Rien n'est écrit sans son
+// « Enregistrer », tout se corrige, et un article qui a déjà son
+// conditionnement n'est jamais touché. Les nombres suivent le catalogue
+// embarqué quand il en a un (riz 25, sucre 50, cubes 100, huile 20 L…).
+// pc : l'article se vend à la pièce (u = le mot de la pièce) ; kg / L : au
+// poids ou au litre, les étages comptent alors des kilos ou des litres.
+var COND_TYPES=[
+  [/huile/i,{pc:{u:'bouteille',l:[{mot:'carton',n:12}]},L:[{mot:'bidon',n:20}],kg:[{mot:'bidon',n:20}]}],
+  [/\briz\b/i,{kg:[{mot:'sac',n:25}]}],
+  [/couscous|semoule|\bsel\b|gari|tapioca/i,{kg:[{mot:'sac',n:25}]}],
+  [/sucre|farine|haricot|ni[ée]b[ée]|arachide|ma[ïi]s\b|soja|lentille/i,{kg:[{mot:'sac',n:50}]}],
+  [/maggi|jumbo|\bcubes?\b|bouillon|\bdoli\b/i,{pc:{u:'cube',l:[{mot:'paquet',n:10},{mot:'carton',n:10}]}}],
+  [/sardine|maquereau|conserve|corned|petits? pois|tomate.*(bo[iî]te|ndop|\d+ ?g\b)|concentr/i,{pc:{u:'boîte',l:[{mot:'carton',n:50}]}}],
+  [/lait.*(concentr|sucr)/i,{pc:{u:'boîte',l:[{mot:'carton',n:48}]}}],
+  [/lait.*sachet|sachet.*lait|nescaf|milo.*sachet/i,{pc:{u:'sachet',l:[{mot:'paquet',n:10},{mot:'carton',n:10}]}}],
+  [/lait|nido|peak|milo|ovaltine/i,{pc:{u:'boîte',l:[{mot:'carton',n:24}]}}],
+  [/spaghetti|macaroni|p[âa]tes|vermicelle|coquillette/i,{pc:{u:'paquet',l:[{mot:'carton',n:20}]}}],
+  [/biscuit|gaufrette|chips/i,{pc:{u:'paquet',l:[{mot:'carton',n:48}]}}],
+  [/bonbon|sucette|chewing/i,{pc:{u:'pièce',l:[{mot:'paquet',n:100}]}}],
+  [/canette/i,{pc:{u:'canette',l:[{mot:'carton',n:24}]}}],
+  [/bi[èe]re|33 export|castel|m[üu]tzig|beaufort|guinness|kadji|amstel|sucrerie|coca|fanta|sprite|\btop\b|djino|vimto/i,{pc:{u:'bouteille',l:[{mot:'casier',n:12}]}}],
+  [/javel/i,{pc:{u:'bouteille',l:[{mot:'carton',n:12}]}}],
+  [/sachet d.eau/i,{pc:{u:'sachet',l:[{mot:'palette',n:12}]}}],
+  [/\beau\b|tangui|supermont|vitale/i,{pc:{u:'bouteille',l:[{mot:'palette',n:12}]}}],
+  [/jus|yaourt|malta|vitamalt/i,{pc:{u:'bouteille',l:[{mot:'carton',n:12}]}}],
+  [/whisky.*sachet|sachet.*whisky|\bkitoko\b/i,{pc:{u:'sachet',l:[{mot:'carton',n:100}]}}],
+  [/savon.*(toilette|lux|protex|rexona|palmolive|dove|camay|premier)/i,{pc:{u:'pièce',l:[{mot:'carton',n:48}]}}],
+  [/savon/i,{pc:{u:'pièce',l:[{mot:'carton',n:24}]}}],
+  [/omo|lessive|klin|ariel|sabala|d[ée]tergent/i,{pc:{u:'sachet',l:[{mot:'paquet',n:10},{mot:'carton',n:5}]}}],
+  [/dentifrice|colgate|signal|close.?up/i,{pc:{u:'pièce',l:[{mot:'carton',n:24}]}}],
+  [/serviettes? hygi|always|\bnana\b|kotex|cotex/i,{pc:{u:'paquet',l:[{mot:'carton',n:24}]}}],
+  [/papier hygi/i,{pc:{u:'rouleau',l:[{mot:'paquet',n:10}]}}],
+  [/cahier/i,{pc:{u:'pièce',l:[{mot:'paquet',n:10},{mot:'carton',n:5}]}}],
+  [/stylo|\bbic\b|crayon/i,{pc:{u:'pièce',l:[{mot:'boîte',n:50}]}}],
+  [/\bpiles?\b/i,{pc:{u:'pièce',l:[{mot:'boîte',n:60}]}}],
+  [/bougie/i,{pc:{u:'pièce',l:[{mot:'paquet',n:10}]}}],
+  [/ampoule/i,{pc:{u:'pièce',l:[{mot:'carton',n:24}]}}]
+];
+// La proposition pour un nom : d'abord les trois d'avant (allumettes,
+// cigarettes, œufs), puis la table. `mes` : 'kg', 'L' ou '' (à la pièce).
+function _condProposition(nm,mes){
+  nm=String(nm||'');if(!nm)return null;
+  var cp=function(l){return (l||[]).map(function(x){return {mot:x.mot,n:x.n};});};
+  if(!mes)for(var i=0;i<COND_PROPOSES.length;i++){if(COND_PROPOSES[i][0].test(nm))return {u:COND_PROPOSES[i][1].u,l:cp(COND_PROPOSES[i][1].l)};}
+  for(var j=0;j<COND_TYPES.length;j++){
+    if(!COND_TYPES[j][0].test(nm))continue;
+    var t=COND_TYPES[j][1];
+    if(mes){var lm=t[mes]||null;if(lm&&lm.length)return {u:'',l:cp(lm)};continue;}
+    if(t.pc&&t.pc.l&&t.pc.l.length)return {u:t.pc.u||'pièce',l:cp(t.pc.l)};
+  }
+  return null;
+}
+// « 1 paquet = 10 cubes · 1 carton = 10 paquets »
+function _condPropTexte(pr,mes){
+  if(!pr||!pr.l||!pr.l.length)return '';
+  var fr=(lang!=='en'),bas=mes?(mes==='kg'?'kg':(fr?'litres':'litres')):(pr.u||(fr?'pièce':'piece'));
+  return pr.l.map(function(x,k){
+    var dessous=k===0?bas:pr.l[k-1].mot;
+    return '1 '+x.mot+' = '+fmtQ(x.n)+' '+((k===0&&mes)?dessous:_condPl(dessous,x.n));
+  }).join(' · ');
+}
 function _condFem(m){return /^(palette|bo[iî]te|caisse|cagette|barquette|bouteille|plaquette|botte|cuvette|cartouche|douzaine|tige|canette|pi[eè]ce|unit[eé])$/i.test(String(m||''));}
 function _condUn(m){return lang==='fr'?(_condFem(m)?'Une':'Un'):'One';}
 function _condLe(m){return lang==='fr'?(_condFem(m)?'la ':'le '):'per ';}
@@ -24743,12 +24819,13 @@ function ouvrirConditionnement(o){
   var niv=_condNiveauxDe(cible);
   var unite=mes?'':(fam.umNom||'pièce');
   var propose=false;
-  if(!niv.length&&!fam.umNom&&!mes){
-    for(var i=0;i<COND_PROPOSES.length;i++){
-      if(COND_PROPOSES[i][0].test(nm)){
-        var pr=COND_PROPOSES[i][1];unite=pr.u;
-        niv=pr.l.map(function(x){return {mot:x.mot,n:x.n,px:0};});propose=true;break;
-      }
+  // 25.31 — ce qui se vend d'habitude, pour TOUS les articles (voir COND_TYPES),
+  // au kilo et au litre compris. Seulement quand l'article n'a encore rien.
+  if(!niv.length){
+    var pr=null;try{pr=_condProposition(nm,mes||'');}catch(x){}
+    if(pr&&pr.l.length){
+      if(!mes&&!fam.umNom&&pr.u)unite=pr.u;
+      niv=pr.l.map(function(x){return {mot:x.mot,n:x.n,px:0};});propose=true;
     }
   }
   var tot=_condTotal(niv);
@@ -26617,6 +26694,13 @@ function ouvrirPieceCarton(pid,vid,o){
        // générique qu'il montrait du doigt.
        mot:(cible.umCont||(v&&p.umCont)||(_umDe(p)?(lang!=='en'?'sac':'bag'):(lang!=='en'?'carton':'box'))),n:n>1?n:0,px:Number(cible.pxGros)||0,dejaLa:n>1,vendre:!!o.vendre,
        fiche:!!o.fiche,apres:o.apres||null};
+  // 25.31 — rien d'écrit : on part de ce qui se vend d'habitude (COND_TYPES),
+  // le carton entier en pièces. Il corrige, ou dit qu'il n'en vend pas.
+  if(!_pc.dejaLa){
+    var _pr=null;try{_pr=_condProposition(p.nm+(v?(' '+(v.nm||'')):''),_umDe(p)||'');}catch(x){}
+    if(_pr&&_pr.l.length){var _tt=_condTotal(_pr.l);
+      if(_tt>1){_pc.n=_tt;if(_pc.motAuto)_pc.mot=_pr.l[_pr.l.length-1].mot;_pc.propose=true;}}
+  }
   document.getElementById('pc-tit').textContent=fr?'La pièce et le carton':'Piece and box';
   _pcRendre();
   document.getElementById('ov-pc').classList.add('show');
@@ -26679,6 +26763,7 @@ function _pcRendre(){
       return '<button type="button" class="pcf-mot'+(m===c.mot?' on':'')+'" data-mot="'+escH(m)+'" onclick="pcMot(this.getAttribute(\'data-mot\'))">'+_iconeCont(m)+escH(m)+'</button>';
     }).join('')+'</div>';
   var nb=(_PC_NB[txtNorm(c.mot)]||[6,12,15,20,24,48]).slice();
+  if(c.propose)h+='<div class="pcf-note pcf-prop">'+escH(fr?('D\'habitude : 1 '+c.mot+' = '+fmtQ(c.n)+' '+_pcUnite(c)+'. Corrige si chez toi c\'est autrement.'):('Usually: 1 '+c.mot+' = '+fmtQ(c.n)+'. Change it if needed.'))+'</div>';
   h+='<div class="pcf-ch" style="grid-template-columns:repeat(6,minmax(0,1fr));gap:5px">'+nb.map(function(x){
       return '<button type="button" class="pcf-b'+(x===c.n?' on':'')+'" onclick="pcNb('+x+')">'+fmtQ(x)+'</button>';
     }).join('')+'</div>'
@@ -26690,6 +26775,7 @@ function _pcRendre(){
     +'<div class="pcf-res" id="pc-res"></div><div id="pc-alerte"></div>'
     +'<div class="pied-collant"><button type="button" class="bnxt" id="pc-ok" onclick="pcEnregistrer()">'+(fr?'Enregistrer':'Save')+'</button></div>';
   if(c.dejaLa)h+='<button type="button" class="pcf-sans" onclick="pcSansCarton()">'+escH(fr?('Il ne vient pas en '+c.mot):('No '+c.mot))+'</button>';
+  else if(c.n>1)h+='<button type="button" class="pcf-sans" onclick="pcPasDeCarton()">'+escH(fr?('Je ne le vends pas en '+c.mot):('I don\'t sell it by the '+c.mot))+'</button>';
   document.getElementById('pc-cont').innerHTML=h;
   _pcMaj();
 }
@@ -26725,6 +26811,9 @@ function _pcMaj(){
   if(c.px>0)t+=' · '+(fr?'soit ':'that is ')+fmt(Math.round(c.px/c.n))+' '+(_pcMes(c)==='kg'?(fr?'le kilo':'per kg'):_pcMes(c)==='L'?(fr?'le litre':'per litre'):(fr?'la pièce':'each'))+(pu>0?(fr?(' (au détail '+fmt(pu)+')'):(' (retail '+fmt(pu)+')')):'');
   r.textContent=t;
 }
+// 25.31 — la proposition (ou son nombre tapé) n'est pas encore écrite : on
+// l'efface de la feuille, rien d'autre.
+function pcPasDeCarton(){if(!_pc)return;_pc.n=0;_pc.px=0;_pc.propose=false;_pcRendre();}
 function pcTaille(t){if(!_pc)return;_pc.taille=t||'';_pcRendre();}
 function pcTailleAutre(){
   if(!_pc)return;
