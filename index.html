@@ -9285,7 +9285,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.36'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.37'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -49318,24 +49318,43 @@ function _dateHist(h){
   try{var p=parseDateFR(h.date);if(p&&!isNaN(p.getTime()))return p;}catch(e){}
   return null;
 }
+// ⚠️ 25.37 — L'ARGENT RENDU N'EST PAS RÉCUPÉRÉ. Le patron, 27/12 : « Je ne
+// pense pas qu'il y ait des dettes à récupérer », devant « 1 400 F, 2
+// paiements ». Dans sa boutique : Moussa a bien remboursé 900 F le 04/12 ; mais
+// les 500 F de Kodji Geremie (15/12) ont été RENDUS cinq minutes plus tard,
+// quand la vente à crédit a été annulée (encaissement « rendu » de −500). On
+// retire donc chaque remboursement rendu : même client, même montant, même mois.
 function dettesRecupereesMois(debut){
-  var d0=debut||(function(){var n=new Date();return new Date(n.getFullYear(),n.getMonth(),1);})(),tot=0,nb=0;
+  var d0=debut||(function(){var n=new Date();return new Date(n.getFullYear(),n.getMonth(),1);})();
+  var pay=[],cliDeVente={};
+  (DB.ventes||[]).forEach(function(v){if(v&&v.id!=null&&v.clientId!=null)cliDeVente[String(v.id)]=String(v.clientId);});
   (DB.clients||[]).forEach(function(c){
     (c&&Array.isArray(c.hist)?c.hist:[]).forEach(function(h){
-      if(!h||h.type!=='payment'||h.annul)return;
+      if(!h||h.type!=='payment'||h.annul||h.retour)return;
       var d=_dateHist(h);if(!d||d<d0)return;
-      var a=Number(h.amt)||0;if(a>0){tot+=a;nb++;}
+      var a=Number(h.amt)||0;if(a>0)pay.push({c:String(c.id),a:a,ok:true});
     });
   });
-  return {tot:Math.round(tot),nb:nb};
+  var tot=0;pay.forEach(function(x){tot+=x.a;});
+  (DB.encaissements||[]).forEach(function(e){
+    if(!e||!e.rendu||e.annule)return;
+    var a=-(Number(e.amt)||0);if(!(a>0))return;
+    var d=_dateHist(e);if(!d||d<d0)return;
+    var c=(e.vente!=null)?cliDeVente[String(e.vente)]:null;if(c==null)return;
+    var x=pay.find(function(p){return p.ok&&p.c===c&&p.a===a;});
+    if(x){x.ok=false;tot-=a;}
+  });
+  var nb=pay.filter(function(x){return x.ok;}).length;
+  return {tot:Math.max(0,Math.round(tot)),nb:nb};
 }
 function _proJourMaj(){
   var b=document.getElementById('pro-jour');if(!b||!DB)return;
   if(role!=='patron'&&!hasPerm('rapports')){b.innerHTML='';return;}
   var fr=(lang!=='en'),h='',r=dettesRecupereesMois();
-  if(r.tot>0)h+='<button type="button" class="pj-c pj-rec" onclick="navTo(\'clients\')"><i aria-hidden="true">💰</i><span>'
+  // Rien de récupéré ce mois : pas de ligne (jamais « 0 F récupérés »).
+  if(r.tot>0&&r.nb>0)h+='<button type="button" class="pj-c pj-rec" onclick="navTo(\'clients\')"><i aria-hidden="true">💰</i><span>'
     +(fr?('Dettes récupérées ce mois : '+fmt(r.tot)):('Debts recovered this month: '+fmt(r.tot)))
-    +'<small>'+(fr?(r.nb+' paiement'+(r.nb>1?'s':'')+' de clients à crédit · les rappels WhatsApp aident'):(r.nb+' payment(s) from credit customers'))+'</small></span></button>';
+    +'<small>'+(fr?(r.nb+' remboursement'+(r.nb>1?'s':'')+' de clients qui te devaient'):(r.nb+' repayment'+(r.nb>1?'s':'')+' from customers who owed you'))+'</small></span></button>';
   if(role==='patron'&&(DB.ventes||[]).length)h+='<button type="button" class="pj-c pj-rel" onclick="ouvrirReleve()"><i aria-hidden="true">🏦</i><span>'
     +(fr?'Relevé pour un prêteur':'Statement for a lender')
     +'<small>'+(fr?'tes ventes, à montrer à une EMF ou une tontine':'your sales, to show a lender')+'</small></span></button>';
