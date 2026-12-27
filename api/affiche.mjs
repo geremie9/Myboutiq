@@ -41,13 +41,15 @@ export async function GET(req) {
       return { nm: String(a.nm).slice(0, 22), photo, px, dp: !a.px && vr.length > 1, um: a.um || '' };
     });
     const choix = arts.filter(a => a.photo).concat(arts.filter(a => !a.photo)).slice(0, 4);
-    const carte = a => el('div', { display: 'flex', flexDirection: 'column', alignItems: 'center', width: 250, height: 262, background: '#fff', borderRadius: 26, padding: 14, boxShadow: '0 6px 18px rgba(0,0,0,.25)' }, [
-      a.photo ? img(a.photo, { width: 150, height: 150, objectFit: 'cover', borderRadius: 18 })
-        : el('div', { display: 'flex', width: 150, height: 150, borderRadius: 18, background: '#EDE9F6', color: '#9C90C0', fontSize: 80, fontWeight: 700, alignItems: 'center', justifyContent: 'center' }, a.nm.charAt(0).toUpperCase()),
+    const carte = a => el('div', { display: 'flex', flexDirection: 'column', alignItems: 'center', width: 245, height: 255, background: '#fff', borderRadius: 26, padding: 14, boxShadow: '0 6px 18px rgba(0,0,0,.25)' }, [
+      a.photo ? img(a.photo, { width: 140, height: 140, objectFit: 'cover', borderRadius: 18 })
+        : el('div', { display: 'flex', width: 140, height: 140, borderRadius: 18, background: '#EDE9F6', color: '#9C90C0', fontSize: 80, fontWeight: 700, alignItems: 'center', justifyContent: 'center' }, a.nm.charAt(0).toUpperCase()),
       el('div', { display: 'flex', marginTop: 10, fontSize: 26, fontWeight: 700, color: '#1A1A2E' }, a.nm),
       a.px ? el('div', { display: 'flex', marginTop: 4, fontSize: 30, fontWeight: 800, color: '#341764' }, (a.dp ? 'dès ' : '') + argent(a.px, sym) + (a.um ? ' / ' + a.um : '')) : el('div', { display: 'flex' }, '')
     ]);
-    const grille = el('div', { display: 'flex', flexWrap: 'wrap', width: 530, gap: 20, justifyContent: 'center' }, choix.map(carte));
+    // Deux rangées de deux, posées à la main : le dessin ne sait pas bien faire passer à la ligne.
+    const rangee = l => el('div', { display: 'flex', flexDirection: 'row', justifyContent: 'center', marginTop: 10, marginBottom: 10 }, l.map(a => el('div', { display: 'flex', marginLeft: 10, marginRight: 10 }, [carte(a)])));
+    const grille = el('div', { display: 'flex', flexDirection: 'column', width: 540, justifyContent: 'center' }, [rangee(choix.slice(0, 2))].concat(choix.length > 2 ? [rangee(choix.slice(2, 4))] : []));
     const gauche = el('div', { display: 'flex', flexDirection: 'column', justifyContent: 'center', width: 560, paddingRight: 30 }, [
       el('div', { display: 'flex', fontSize: 30, fontWeight: 700, color: '#F5A623' }, 'Ma boutique en ligne'),
       el('div', { display: 'flex', fontSize: nom.length > 18 ? 60 : 84, fontWeight: 800, color: '#fff', lineHeight: 1.05, marginTop: 8 }, nom),
