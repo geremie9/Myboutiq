@@ -2252,6 +2252,8 @@ body.ov-ouverte.ov-ouverte .retour-pouce{display:none}
 #s-caisse #pgrid .pcard .ppr-ov .pgv:active{filter:brightness(.9)}
 #s-caisse #pgrid .pcard .ppr-ov:has(.pgv){overflow:visible}
 .fbil .qct.qct-o{flex:1.5 1 0;font-size:15px;gap:6px}
+.fbil .qct.qct-gros{background:#B45309}
+.fbil .qct.qct-gros small{font-size:11px;font-weight:800;opacity:.9}
 .fbil .qct.qct-o small{font-size:12px;font-weight:800;opacity:.9}
 .fbil .bil{flex:0 1 92px;height:46px;font-size:18px;border-radius:10px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.2),0 6px 16px rgba(26,26,46,.18)}
 #fcart.avec-bil:not(.hide)~.micp{bottom:206px}
@@ -6127,6 +6129,7 @@ body.stk-a-faire .bnav .ni.ni-stock .ne::after,body.cli-a-faire .bnav .ni.ni-cli
       </div>
       <div id="stk-valeur" style="font-size:11.5px;font-weight:700;color:var(--M);margin-bottom:7px;line-height:1.45"></div>
       <div id="stk-ranger" class="stk-ranger" style="display:none" onclick="ouvrirRangerBoutique()"></div>
+      <div id="stk-gros" class="stk-ranger" style="display:none" onclick="ouvrirGrosBoutique()"></div>
       <div id="stk-photos" class="stk-photos" style="display:none" onclick="ouvrirPhotographier()"></div>
       <div id="stk-compte" style="font-size:11px;font-weight:700;color:var(--M);margin-bottom:9px"></div>
       <!-- 25.28 — c'était le plus gros bouton vert de l'écran Stock, pour un
@@ -9273,7 +9276,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.32'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.33'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -26739,7 +26742,7 @@ function ouvrirPieceCarton(pid,vid,o){
        // devinette du catalogue : « bidon » pour toute huile, c'était le
        // générique qu'il montrait du doigt.
        mot:(cible.umCont||(v&&p.umCont)||(_umDe(p)?(lang!=='en'?'sac':'bag'):(lang!=='en'?'carton':'box'))),n:n>1?n:0,px:Number(cible.pxGros)||0,dejaLa:n>1,vendre:!!o.vendre,
-       fiche:!!o.fiche,apres:o.apres||null};
+       fiche:!!o.fiche,apres:o.apres||null,retirer:o.retirer||null,suite:(o.suite!=null?o.suite:null)};
   // 25.31 — rien d'écrit : on part de ce qui se vend d'habitude (COND_TYPES),
   // le carton entier en pièces. Il corrige, ou dit qu'il n'en vend pas.
   if(!_pc.dejaLa){
@@ -26822,6 +26825,7 @@ function _pcRendre(){
     +'<div class="pied-collant"><button type="button" class="bnxt" id="pc-ok" onclick="pcEnregistrer()">'+(fr?'Enregistrer':'Save')+'</button></div>';
   if(c.dejaLa)h+='<button type="button" class="pcf-sans" onclick="pcSansCarton()">'+escH(fr?('Il ne vient pas en '+c.mot):('No '+c.mot))+'</button>';
   else if(c.n>1)h+='<button type="button" class="pcf-sans" onclick="pcPasDeCarton()">'+escH(fr?('Je ne le vends pas en '+c.mot):('I don\'t sell it by the '+c.mot))+'</button>';
+  if(c.suite!=null)h+='<button type="button" class="pcf-sans" onclick="pcPasser()">'+escH(fr?('Passer'+(c.suite>0?(' · encore '+c.suite):'')+' ›'):'Skip ›')+'</button>';
   document.getElementById('pc-cont').innerHTML=h;
   _pcMaj();
 }
@@ -26859,7 +26863,14 @@ function _pcMaj(){
 }
 // 25.31 — la proposition (ou son nombre tapé) n'est pas encore écrite : on
 // l'efface de la feuille, rien d'autre.
-function pcPasDeCarton(){if(!_pc)return;_pc.n=0;_pc.px=0;_pc.propose=false;_pcRendre();}
+function pcPasDeCarton(){if(!_pc)return;
+  // 25.33 — venu de la barre de vente ou du « Régler » du Stock : il a
+  // répondu, on ne le lui reproposera plus (rien d'autre ne change).
+  if(_pc.vendre||_pc.suite!=null){var c=_pc,cb=c.v||c.p;cb.gpGros=false;save();closeSheet('ov-pc');_pc=null;
+    try{majBandeauGros();}catch(e){}if(c.apres){try{c.apres();}catch(e){}}return;}
+  _pc.n=0;_pc.px=0;_pc.propose=false;_pcRendre();}
+// 25.33 — « Passer » dans le « Régler » du Stock : rien n'est écrit.
+function pcPasser(){if(!_pc)return;var c=_pc;closeSheet('ov-pc');_pc=null;if(c.apres){try{c.apres();}catch(e){}}}
 function pcTaille(t){if(!_pc)return;_pc.taille=t||'';_pcRendre();}
 function pcTailleAutre(){
   if(!_pc)return;
@@ -26962,7 +26973,16 @@ function pcEnregistrer(){
   if(c.vendre&&!seulUnite){
     var pp=DB.articles.find(function(x){return x.id===p.id;})||p;
     var vv=v?((pp.vr||[]).find(function(x){return x.id===v.id;})||null):null;
-    try{if(vv)_ajouterLotVariante(pp,vv,c.n,c.mot);else _ajouterLot(pp,c.n,c.mot);}catch(e){}
+    // 25.33 — le kilo qu'il venait de poser devient le sac (pas « 1 kg + 1 sac »).
+    try{var r=c.retirer;if(r&&panier[r.key]>0){var lt=0;((_grosPanier[r.key]||{}).lots||[]).forEach(function(l){lt+=Number(l.n)||0;});
+      if(panier[r.key]-lt>=r.q-1e-9){panier[r.key]=Math.round((panier[r.key]-r.q)*1000)/1000;if(!(panier[r.key]>0)){delete panier[r.key];try{delete _grosPanier[r.key];}catch(x){}}
+        }}}catch(e){}
+    try{if(vv){
+      // comme _cartonAjouter : la famille relit le panier avant d'y poser le sac
+      varArtCours=pp;(pp.vr||[]).forEach(function(x){varQtys[x.id]=panier[pp.id+'-'+x.id]||0;});
+      _ajouterLotVariante(pp,vv,c.n,c.mot);
+      if(varArtCours===pp&&!_varBox&&!_varCercle)_varVersPanier(pp);
+    }else _ajouterLot(pp,c.n,c.mot);}catch(e){}
   }
   if(c.apres){try{c.apres();}catch(e){}}
   _pc=null;
@@ -27069,16 +27089,22 @@ function _barreMaj(nb,total){
   }
   var oc=(nb>0)?_offreCartonBarre():null;
   var om=(nb>0)?_offreMesureBarre():null;
+  var og=(nb>0&&!oc)?_offreGrosBarre():null;
   var L=(nb>0&&_venteSansQuestion())?_billetsBarre(calcAPayer()):[];
   var fr=(lang!=='en');
   if(oc)L=L.slice(0,2);
   if(om)L=L.slice(0,oc?0:1);
+  if(og)L=L.slice(0,om?0:1);
   var _u=om?(function(){try{return uniteArt(om.p);}catch(e){return 'kg';}})():'';
+  if(om&&og)om.alt=om.alt.slice(0,1);
   box.innerHTML=(om?(om.alt.map(function(x){
       // 25.08 — « 2 cuvette » : le pluriel des mesures du marché (kg et L ne s'accordent pas).
       var _ux=(x>1&&_u!=='kg'&&_u!=='L'&&!/[sxz]$/i.test(_u))?_u+'s':_u;
       return '<button type="button" class="qct qct-m" onclick="mesureBarre('+x+')">⚖ '+escH(_qteCourt(x))+' <small>'+escH(_ux)+'</small></button>';
     }).join('')+'<button type="button" class="qct qct-m qct-n" onclick="mesureBarre()">⚖ '+escH(fr?'Autre':'Other')+'</button>'):'')
+    // 25.33 — « 📦 sac » : vendre en gros un article qui n'a pas encore son sac à prix.
+    +(og?('<button type="button" class="qct qct-o qct-gros" onclick="grosBarre()" aria-label="'+escH((fr?'Vendre en ':'Sell by ')+og.o.mot)+'">'+(function(){try{return _iconeCont(og.o.mot);}catch(e){return '📦';}})()
+      +' '+escH(og.o.mot)+' <small>'+escH(fr?'prix ?':'price?')+'</small></button>'):'')
     // 25.13 — « carton 14 000 » ne disait pas DE QUOI (sa capture : trois
     // articles au panier, une barre sans nom). La photo de l'article, ou
     // son nom s'il n'en a pas, ouvre le bouton.
@@ -27087,7 +27113,7 @@ function _barreMaj(nb,total){
     +L.map(function(x){
     return '<button type="button" class="bil" data-v="'+x[0]+'" style="background:'+x[1]+'" onclick="barreBillet('+x[0]+')" aria-label="'+(fr?'Le client donne ':'Customer gives ')+x[0]+'">'+fmtQ(x[0]).replace(/(\d)(?=(\d{3})+$)/g,'$1 ')+'</button>';
   }).join('');
-  var vu=L.length>0||!!oc||!!om;
+  var vu=L.length>0||!!oc||!!om||!!og;
   box.classList.toggle('show',vu);
   fc.classList.toggle('avec-bil',vu);
   document.body.classList.toggle('avec-bil',vu&&nb>0);
@@ -29299,6 +29325,7 @@ function photPrise(ev){
 // ── La bande du Stock : il voit combien il en manque, et y va d'un toucher ──
 function majBandeauPhotos(){
   try{majBandeauRanger();}catch(e){}
+  try{majBandeauGros();}catch(e){}
   var b=document.getElementById('stk-photos');if(!b)return;
   var fr=(lang==='fr'),n=_sansPhoto().length;
   var peut=(role==='patron'||hasPerm('produits'));
@@ -37237,6 +37264,80 @@ function majBandeauRanger(){
   b.style.display='flex';
   b.innerHTML=ico('stock',18)+'<span>'+(fr?(n+' article'+(n>1?'s':'')+' à ranger : prix et quantité'):(n+' item'+(n>1?'s':'')+' to set up: price and quantity'))+'</span><b>'+(fr?'Ranger ›':'Set up ›')+'</b>';
 }
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 25.33 — VENDRE EN GROS LES ARTICLES DÉJÀ LÀ
+//  Le patron, le 27/12, sa capture du riz : « Ce riz je n'arrive pas à le
+//  vendre en gros ». La barre ne proposait que « ½ kg · 2 kg · Autre » : son
+//  riz n'a pas de sac (les formats de la 25.31 ne servaient qu'à la
+//  création), et un sac sans prix n'était proposé qu'en boutique de gros.
+//  · sur la barre de vente, après la touche : « 📦 sac » — le sac connu sans
+//    prix, ou celui d'habitude (COND_TYPES). La feuille « La pièce et le
+//    carton » s'ouvre, déjà remplie ; il met le prix, « Enregistrer » : le
+//    sac part au panier À LA PLACE du kilo qu'il venait de poser.
+//  · dans le Stock : « N articles peuvent aussi se vendre en gros › » — la
+//    même feuille, article après article. Rien ne s'écrit sans
+//    « Enregistrer » ; « Je ne le vends pas en carton » le laisse tel quel.
+// ══════════════════════════════════════════════════════════════════
+function _grosAProposer(p,v){
+  if(!p)return null;
+  if((v&&v.gpGros===false)||p.gpGros===false)return null;   // il a dit « je ne le vends pas en gros »
+  var g=null;try{g=_grosDe(p,v||null);}catch(e){}
+  if(g&&g.n>1)return g.px>0?null:{n:g.n,mot:g.mot,connu:true};
+  var pr=null;try{pr=_condProposition(p.nm+(v?(' '+(v.nm||'')):''),_umDe(p)||'');}catch(e){}
+  if(!pr||!pr.l.length)return null;
+  var tot=_condTotal(pr.l);if(!(tot>1))return null;
+  return {n:tot,mot:pr.l[pr.l.length-1].mot,connu:false};
+}
+function _grosListe(){
+  return (DB.articles||[]).filter(function(p){
+    if(!p||p.horsVente)return false;
+    return !!_grosAProposer(p,null);
+  }).map(function(p){return p.id;});
+}
+function majBandeauGros(){
+  var b=document.getElementById('stk-gros');if(!b||!DB)return;
+  var fr=(lang!=='en'),n=0;try{n=_grosListe().length;}catch(e){}
+  if(!(role==='patron'||hasPerm('produits'))||n<1){b.style.display='none';return;}
+  b.style.display='flex';
+  b.innerHTML='<span style="font-size:18px">📦</span><span>'+(fr?(n+' article'+(n>1?'s':'')+' peu'+(n>1?'vent':'t')+' aussi se vendre en gros (sac, carton…)'):(n+' item'+(n>1?'s':'')+' can also sell wholesale'))+'</span><b>'+(fr?'Régler ›':'Set up ›')+'</b>';
+}
+var _gb=null;
+function ouvrirGrosBoutique(){
+  if(!(role==='patron'||hasPerm('produits'))){showToast('🔒 '+(lang!=='en'?'Réservé au patron':'Owner only'));return;}
+  _gb={ids:_grosListe(),i:0};
+  _gbSuivant();
+}
+function _gbSuivant(){
+  if(!_gb)return;
+  var fr=(lang!=='en');
+  while(_gb.i<_gb.ids.length){
+    var id=_gb.ids[_gb.i++],p=(DB.articles||[]).find(function(x){return x.id===id;});
+    if(p&&_grosAProposer(p,null)){
+      ouvrirPieceCarton(p.id,null,{fiche:false,suite:(_gb.ids.length-_gb.i),apres:function(){setTimeout(_gbSuivant,250);}});
+      return;
+    }
+  }
+  _gb=null;
+  try{majBandeauGros();}catch(e){}
+  showToast('✅ '+(fr?'C\'est fait : tes articles se vendent aussi en gros.':'Done.'));
+}
+// La barre de vente : l'article qu'il vient de toucher, sans sac à prix.
+function _offreGrosBarre(){
+  var d=_toucheBarre;if(!d)return null;
+  if(!(role==='patron'||hasPerm('produits')))return null;
+  var p=(DB.articles||[]).find(function(a){return String(a.id)===String(d.pid);});if(!p)return null;
+  var v=d.vid!=null?(p.vr||[]).find(function(x){return String(x.id)===String(d.vid);}):null;
+  if(d.vid!=null&&!v)return null;
+  var key=p.id+'-'+(v?v.id:0);if(!(panier[key]>0))return null;
+  try{var gp=_grosPanier[key];if(gp&&gp.lots&&gp.lots.length)return null;}catch(e){}
+  var o=_grosAProposer(p,v);if(!o)return null;
+  return {p:p,v:v,key:key,q:panier[key],o:o};
+}
+function grosBarre(){
+  var c=_offreGrosBarre();if(!c)return;
+  try{eclairStop();}catch(e){}
+  ouvrirPieceCarton(c.p.id,c.v?c.v.id:null,{vendre:true,retirer:{key:c.key,q:c.q}});
+}
 // ⚠️ `ouvrirRanger` et `#ov-ranger` existent déjà : c'est « Regrouper mes
 // articles ». Deux fonctions du même nom, et la seconde écrase la première
 // sans rien dire (mesuré au banc : ma feuille ouvrait le regroupement).
@@ -37473,6 +37574,7 @@ function rgArreter(){
   try{renderProd(DB.articles);}catch(e){}
   try{renderStock(DB.articles);}catch(e){}
   try{majBandeauRanger();}catch(e){}
+  try{majBandeauGros();}catch(e){}
   try{_apresMouvementStock();}catch(e){}
 }
 function ouvrirInventaire(){
