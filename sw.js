@@ -1,4 +1,4 @@
-const CACHE_NAME='myboutiq-v541';
+const CACHE_NAME='myboutiq-v542';
 const IMG_CACHE='myboutiq-images-v1';
 // ⚠️ Les polices vivaient hors du cache : chaque ouverture repartait les
 // chercher chez Google, et hors ligne la boutique s'affichait dans une police
@@ -9,7 +9,7 @@ const FONT_CACHE='myboutiq-polices-v1';
 const DT_CACHE='myboutiq-detoure-v1';
 // photos-catalogue.json fait partie de la coquille : la boutique doit pouvoir
 // décider hors ligne quelle photo poser, sans redemander au serveur.
-const APP_SHELL=['./index.html','./manifest.json','./icon-192.png','./icon-512.png','./badge-96.png','./photos-catalogue.json','./catalogue-600.json'];
+const APP_SHELL=['./index.html','./boutique.html','./manifest.json','./icon-192.png','./icon-512.png','./badge-96.png','./photos-catalogue.json','./catalogue-600.json'];
 const SUPABASE_STORAGE_HOST='bbncilovxzkcvlxvoqtg.supabase.co';
 
 self.addEventListener('install',function(e){
@@ -143,6 +143,19 @@ self.addEventListener('fetch',function(e){
   }
 
   if(url.origin!==location.origin)return;
+  // ⭐ 25.42 — LA VITRINE D'UNE BOUTIQUE N'EST JAMAIS LA CAISSE. Sa remarque :
+  // « quand on suit le lien, ça nous ramène dans la boutique d'exemple ». Un
+  // lien /b/<slug> ouvert sur un téléphone où MyBoutiQ est installé passe par
+  // ici ; sans réseau, la règle du bas répondait index.html — la caisse, et la
+  // boutique d'exemple pour qui n'en a pas. Ici : le réseau d'abord, et sinon
+  // la page de la vitrine gardée (qui dit « pas de connexion »), jamais la caisse.
+  if(/^\/b\/[a-z0-9-]{6,60}\/?$/.test(url.pathname)||url.pathname==='/boutique.html'){
+    e.respondWith(fetch(e.request).then(function(res){
+      if(res&&res.status===200){var cp=res.clone();caches.open(CACHE_NAME).then(function(c){c.put('./boutique.html',cp);});}
+      return res;
+    }).catch(function(){return caches.match('./boutique.html').then(function(g){return g||Response.error();});}));
+    return;
+  }
 
   // ⚠️ AVANT : « réseau d'abord ». L'app attendait 216 Ko à CHAQUE ouverture
   // avant d'afficher le moindre pixel — même pour un commerçant qui l'a

@@ -30,6 +30,7 @@ function page(o) {
     + '<meta property="og:description" content="' + esc(o.desc) + '">'
     + '<meta property="og:url" content="' + esc(o.url) + '">'
     + '<meta property="og:image" content="' + esc(o.img) + '">'
+    + '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
     + '<meta name="twitter:card" content="summary_large_image">'
     + '<link rel="canonical" href="' + esc(o.url) + '">'
     + '</head><body style="font-family:system-ui,sans-serif;text-align:center;padding:30px 16px">'
@@ -70,7 +71,8 @@ module.exports = async (req, res) => {
           // Le patron, 27/12 : « avec la mention touche l'article que tu veux pour commander ».
           // Elle passe en premier : WhatsApp coupe la description après deux lignes.
           desc: '👉 Touchez l\'article que vous voulez pour commander.' + (noms ? ' ' + noms + (arts.length > 5 ? '…' : '.') : ''),
-          img: img || general.img, url
+          // L'affiche dessinée (api/affiche.js) : le nom, la mention, quatre articles.
+          img: SITE + '/api/affiche?slug=' + slug, url
         };
       }
     } catch (e) { o = general; }
