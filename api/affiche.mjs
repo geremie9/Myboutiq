@@ -45,7 +45,7 @@ export async function GET(req) {
       a.photo ? img(a.photo, { width: 124, height: 124, objectFit: 'cover', borderRadius: 18 })
         : el('div', { display: 'flex', width: 124, height: 124, borderRadius: 18, background: '#EDE9F6', color: '#9C90C0', fontSize: 70, fontWeight: 700, alignItems: 'center', justifyContent: 'center' }, a.nm.charAt(0).toUpperCase()),
       el('div', { display: 'flex', marginTop: 8, fontSize: 24, fontWeight: 700, color: '#1A1A2E' }, a.nm),
-      a.px ? el('div', { display: 'flex', marginTop: 4, fontSize: 26, fontWeight: 800, color: '#341764' }, (a.dp ? 'à partir de ' : '') + argent(a.px, sym) + (a.um ? ' / ' + a.um : '')) : el('div', { display: 'flex' }, '')
+      a.px ? (() => { const t = (a.dp ? 'à partir de ' : '') + argent(a.px, sym) + (a.um ? ' / ' + a.um : ''); return el('div', { display: 'flex', marginTop: 4, fontSize: t.length > 17 ? 20 : 26, fontWeight: 800, color: '#341764' }, t); })() : el('div', { display: 'flex' }, '')
     ]);
     // Deux rangées de deux, posées à la main : le dessin ne sait pas bien faire passer à la ligne.
     const rangee = l => el('div', { display: 'flex', flexDirection: 'row', justifyContent: 'center', marginTop: 8, marginBottom: 8 }, l.map(a => el('div', { display: 'flex', marginLeft: 8, marginRight: 8 }, [carte(a)])));
