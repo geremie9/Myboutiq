@@ -45,21 +45,30 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
 .rayons{display:flex;gap:7px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
 .rayons button{flex:none;border:1.5px solid var(--ligne);background:var(--carte);color:var(--txt);border-radius:999px;padding:7px 13px;font:inherit;font-weight:800;font-size:13px;cursor:pointer}
 .rayons button.on{background:var(--vio);border-color:var(--vio);color:#fff}
-.grille{max-width:860px;margin:0 auto;padding:8px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
-.art{background:var(--carte);border:1px solid var(--ligne);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
-.art .ph{aspect-ratio:1/1;background:#EDE9F6;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:900;color:#B7AED0;overflow:hidden}
+/* ⭐ 25.39 — « LA VITRINE PREND TROP D'ESPACE, LE CLIENT DOIT METTRE DANS
+   SON PANIER D'UNE TOUCHE, COMME AU COMPTOIR » (le patron, 27/12). Trois
+   cartes par ligne sur un téléphone au lieu de deux, une photo plus basse,
+   et toute la carte est la touche : un toucher = un de plus. */
+.grille{max-width:860px;margin:0 auto;padding:8px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.art{position:relative;background:var(--carte);border:1.5px solid var(--ligne);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;cursor:pointer;-webkit-user-select:none;user-select:none;transition:transform .08s}
+.art:active{transform:scale(.97)}
+.art.pris{border-color:var(--vio);box-shadow:0 0 0 1.5px var(--vio)}
+.art .ph{position:relative;aspect-ratio:1/1;background:#EDE9F6;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#B7AED0;overflow:hidden}
 .art .ph img{width:100%;height:100%;object-fit:cover;display:block}
-.art .co{padding:9px 10px 10px;display:flex;flex-direction:column;gap:5px;flex:1}
-.px{font-size:19px;font-weight:900;color:var(--vio)}
+.art .nb{position:absolute;top:5px;right:5px;min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:var(--vio);color:#fff;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.art .pl{position:absolute;bottom:5px;right:5px;width:30px;height:30px;border-radius:50%;background:var(--vio);color:#fff;font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none}
+.art .co{padding:6px 7px 7px;display:flex;flex-direction:column;gap:3px;flex:1}
+.px{font-size:15px;font-weight:900;color:var(--vio);line-height:1.15}
+.px small{font-size:11px}
 @media (prefers-color-scheme:dark){.px{color:#C9B6FF}}
-.an{font-size:14px;font-weight:700;line-height:1.25;word-break:break-word}
-.dispo{font-size:11.5px;font-weight:800;color:var(--vert)}
+.an{font-size:12.5px;font-weight:700;line-height:1.2;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dispo{font-size:10.5px;font-weight:800;color:var(--vert)}
 .dispo.cmd{color:var(--doux)}
-.sortes{display:flex;flex-wrap:wrap;gap:5px}
-.sortes button{border:1.5px solid var(--ligne);background:transparent;color:var(--txt);border-radius:9px;padding:4px 8px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+.sortes{display:flex;flex-wrap:wrap;gap:4px}
+.sortes button{border:1.5px solid var(--ligne);background:transparent;color:var(--txt);border-radius:8px;padding:3px 6px;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer}
 .sortes button.on{border-color:var(--vio);background:var(--vio);color:#fff}
-.qte{display:flex;align-items:center;gap:6px;margin-top:auto}
-.qte button{width:38px;height:38px;border-radius:12px;border:none;background:var(--vio);color:#fff;font-size:20px;font-weight:900;cursor:pointer}
+.qte{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:auto}
+.qte button{width:34px;height:32px;border-radius:10px;border:none;background:var(--vio);color:#fff;font-size:18px;font-weight:900;cursor:pointer}
 .qte button.moins{background:var(--ligne);color:var(--txt)}
 .qte b{min-width:22px;text-align:center;font-size:16px}
 .vide{max-width:860px;margin:30px auto;padding:0 16px;text-align:center;color:var(--doux);font-weight:700;line-height:1.5}
@@ -179,13 +188,17 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
       if(q&&sans(a.nm+' '+(a.cat||'')+' '+(a.vr||[]).map(function(s){return s.nm;}).join(' ')).indexOf(q)<0)return;
       var p=panier[i], c=choixDe(i), img=imgSure(c.s&&c.s.img||a.img);
       var px=c.px||prixMin(a), apartir=!c.px&&!a.px&&(a.vr||[]).length>1;
-      h.push('<article class="art" data-i="'+i+'">'
-        +'<div class="ph">'+(img?'<img loading="lazy" alt="'+esc(a.nm)+'" src="'+esc(img)+'">':esc(String(a.nm).charAt(0).toUpperCase()))+'</div>'
+      var q=p&&p.q>0?p.q:0;
+      h.push('<article class="art'+(q?' pris':'')+'" data-i="'+i+'" role="button" aria-label="'+esc(T('Ajouter ','Add ')+a.nm)+'">'
+        +'<div class="ph">'+(img?'<img loading="lazy" alt="'+esc(a.nm)+'" src="'+esc(img)+'">':esc(String(a.nm).charAt(0).toUpperCase()))
+        +(q?'<span class="nb">'+esc(String(q).replace('.',','))+(a.um?' '+esc(a.um):'')+'</span>':'')
+        +'<span class="pl" aria-hidden="true">+</span></div>'
         +'<div class="co"><div class="px">'+(apartir?esc(T('dès ','from ')):'')+esc(argent(px))+(a.um?' <small>/ '+esc(a.um)+'</small>':'')+'</div>'
         +'<div class="an">'+esc(a.nm)+'</div>'
         +'<div class="dispo'+(a.ok?'':' cmd')+'">'+esc(a.ok?T('● En stock','● In stock'):T('Sur commande','On order'))+'</div>'
         +((a.vr||[]).length?'<div class="sortes">'+a.vr.map(function(s,k){return '<button data-s="'+k+'" class="'+(p&&p.s===k?'on':'')+'">'+esc(s.nm)+'</button>';}).join('')+'</div>':'')
-        +'<div class="qte">'+(p&&p.q>0?'<button class="moins" data-q="-1" aria-label="−">−</button><b>'+esc(String(p.q).replace('.',','))+'</b>':'')+'<button data-q="1" aria-label="+">+</button></div>'
+        // Le « − » seulement quand il y en a : le « + », c'est toute la carte.
+        +(q?'<div class="qte"><button class="moins" data-q="-1" aria-label="−">−</button><b>'+esc(String(q).replace('.',','))+'</b><button data-q="1" aria-label="+">+</button></div>':'')
         +'</div></article>');
     });
     $('v-grille').innerHTML=h.join('');
@@ -196,15 +209,17 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
   }
   $('v-grille').onclick=function(e){
     var art=e.target.closest('.art');if(!art)return;
-    var i=Number(art.getAttribute('data-i')), a=V.articles[i], b=e.target.closest('button');if(!b)return;
+    var i=Number(art.getAttribute('data-i')), a=V.articles[i], b=e.target.closest('button');
     var p=panier[i]||{q:0,s:null};
-    if(b.hasAttribute('data-s')){p.s=Number(b.getAttribute('data-s'));if(!p.q)p.q=1;}
+    if(b&&b.hasAttribute('data-s')){p.s=Number(b.getAttribute('data-s'));if(!p.q)p.q=1;}
     else{
       // Une sorte d'abord quand il y en a plusieurs (taille, couleur).
       if((a.vr||[]).length>1&&p.s==null){var s0=art.querySelector('.sortes');if(s0){s0.style.outline='2px solid #F5A623';s0.style.borderRadius='9px';}return;}
       if((a.vr||[]).length===1&&p.s==null)p.s=0;
-      var pas=a.um?0.5:1;
-      p.q=Math.max(0,Math.round((p.q+pas*Number(b.getAttribute('data-q')))*100)/100);
+      // Toucher la carte : un de plus (1 pièce, 1 kg), comme au comptoir. Les
+      // petits « − » et « + » de la carte vont par demi au kilo.
+      var pas=b?(a.um?0.5:1):1,sens=b?Number(b.getAttribute('data-q')):1;
+      p.q=Math.max(0,Math.round((p.q+pas*sens)*100)/100);
     }
     if(p.q>0)panier[i]=p;else delete panier[i];
     grille();
