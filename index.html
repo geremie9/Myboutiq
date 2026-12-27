@@ -28713,9 +28713,12 @@ var _obEtapes=null,_obI=0,_obVeille=null,_obJusqua=0;
 function _obCle(){var d=false;try{d=estDemo();}catch(e){}return d?'mb_onglets_vus_ex':'mb_onglets_vus';}
 function _obFait(){try{return localStorage.getItem(_obCle())==='1';}catch(e){return true;}}
 function _obMarquer(){try{localStorage.setItem(_obCle(),'1');}catch(e){}}
+// ⚠️ La barre et les écrans sont en position fixe : offsetParent y vaut
+// toujours null. On regarde la place qu'ils prennent à l'écran.
+function _obVu(el){if(!el)return false;var r=el.getBoundingClientRect();return r.width>0&&r.height>0;}
 function _obBarre(){
   var l=document.querySelectorAll('.bnav');
-  for(var i=0;i<l.length;i++){if(l[i].offsetParent!==null&&l[i].getBoundingClientRect().height>0)return l[i];}
+  for(var i=0;i<l.length;i++){if(_obVu(l[i]))return l[i];}
   return null;
 }
 // Appelé après chaque vente (_navChiffres, regroupé) : la première vente
@@ -28743,7 +28746,7 @@ function _ongletsEssayer(){
   var sc=document.getElementById('succ');if(sc&&sc.classList.contains('show'))return;
   try{if(_guide)return;}catch(e){}
   var db=document.getElementById('demo-bulle');if(db&&db.style.display!=='none')return;
-  var cs=document.getElementById('s-caisse');if(!cs||cs.offsetParent===null)return;
+  var cs=document.getElementById('s-caisse');if(!_obVu(cs))return;
   var bn=_obBarre();if(!bn)return;
   clearInterval(_obVeille);_obVeille=null;
   _ongletsTour();
@@ -28765,7 +28768,7 @@ function _ongletsTour(){
     if(k==='rapports'&&!(pat||hasPerm('rapports')))return;
     if(k==='clients'&&!(pat||hasPerm('clients')))return;
     var b=bn.querySelector('.ni[onclick*="navTo(\''+k+'\'"]');
-    if(b&&b.offsetParent!==null)_obEtapes.push({k:k,t:txt[k]});
+    if(_obVu(b))_obEtapes.push({k:k,t:txt[k]});
   });
   if(!_obEtapes.length){_obEtapes=null;_obMarquer();return;}
   _obMarquer();                           // vue une fois, même s'il la coupe
