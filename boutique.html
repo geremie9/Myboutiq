@@ -67,7 +67,17 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
 .sortes{display:flex;flex-wrap:wrap;gap:4px}
 .sortes button{border:1.5px solid var(--ligne);background:transparent;color:var(--txt);border-radius:8px;padding:3px 6px;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer}
 .sortes button.on{border-color:var(--vio);background:var(--vio);color:#fff}
-.qte{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:auto}
+.sortes button i{font-style:normal;background:#fff;color:var(--vio);border-radius:7px;padding:0 5px;margin-left:3px}
+.sortes.montre{animation:montre 1.2s ease}
+@keyframes montre{0%,60%{outline:2.5px solid #F5A623;outline-offset:2px;border-radius:9px}100%{outline:2.5px solid transparent}}
+.px .dp{display:block;font-size:10.5px;font-weight:800;color:var(--doux)}
+.qs{font-size:11px;font-weight:800;color:var(--doux);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qb{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.dit{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);width:calc(100% - 32px);max-width:420px;padding:11px 14px;border-radius:14px;background:#1F1236;color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:2px;font-size:15px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:10}
+.dit.haut{bottom:96px}
+.dit.on{opacity:1;transform:translate(-50%,0)}
+.dit span{font-size:13px;opacity:.85}
+.qte{display:flex;flex-direction:column;gap:3px;margin-top:auto}
 .qte button{width:34px;height:32px;border-radius:10px;border:none;background:var(--vio);color:#fff;font-size:18px;font-weight:900;cursor:pointer}
 .qte button.moins{background:var(--ligne);color:var(--txt)}
 .qte b{min-width:22px;text-align:center;font-size:16px}
@@ -95,6 +105,7 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
 <main class="grille" id="v-grille"></main>
 <div class="vide" id="v-vide" style="display:none"></div>
 <div class="pied" id="v-pied"></div>
+<div class="dit" id="v-dit" role="status" aria-live="polite"></div>
 <div class="barre" id="v-barre"><a id="v-cmd" target="_blank" rel="noopener"></a></div>
 
 <script>
@@ -112,7 +123,7 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
   }
   var m=location.pathname.match(/^\/b\/([a-z0-9-]{6,60})\/?$/)||[null,(new URLSearchParams(location.search).get('b')||'').toLowerCase()];
   var slug=/^[a-z0-9-]{6,60}$/.test(m[1]||'')?m[1]:null;
-  var V=null, panier={}, rayon='', EN=false;
+  var V=null, panier={}, dern={}, rayon='', EN=false;
   function T(fr,en){return EN?en:fr;}
   function argent(n){
     var x=Math.round(Number(n)||0), s=String(x).replace(/\B(?=(\d{3})+(?!\d))/g,' '), sym=(V&&V.sym)||'F';
@@ -147,7 +158,13 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
   xhr.send(JSON.stringify({p_slug:slug}));
 
   // Le prix d'un article tel qu'on le commande : celui de la sorte choisie, sinon le sien.
-  function choixDe(i){var a=V.articles[i],p=panier[i];var s=p&&p.s!=null?a.vr[p.s]:null;return {a:a,s:s,px:s&&s.px?s.px:a.px};}
+  // 25.40 : une ligne du panier par sorte (« 3 » = l'article 3, « 3:1 » = sa 2e sorte),
+  // pour qu'un client prenne du riz étuvé ET du riz au kilo, chacun d'une touche.
+  function cle(i,s){return s==null?String(i):i+':'+s;}
+  function choixDe(k){var t=String(k).split(':'),a=V.articles[Number(t[0])],s=t.length>1?(a.vr||[])[Number(t[1])]||null:null;return {a:a,s:s,px:s&&s.px?s.px:a.px};}
+  function qDe(i){var n=0;Object.keys(panier).forEach(function(k){if(k.split(':')[0]===String(i))n+=panier[k];});return Math.round(n*100)/100;}
+  function nb(x){return String(x).replace('.',',');}
+  function nomDe(c){return c.s&&c.s.nm&&c.s.nm!==c.a.nm?c.a.nm+' ('+c.s.nm+')':c.a.nm;}
   function prixMin(a){
     if(a.px)return a.px;
     var m=null;(a.vr||[]).forEach(function(s){if(s.px&&(m==null||s.px<m))m=s.px;});return m||0;
@@ -186,19 +203,21 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
     V.articles.forEach(function(a,i){
       if(rayon&&a.cat!==rayon)return;
       if(q&&sans(a.nm+' '+(a.cat||'')+' '+(a.vr||[]).map(function(s){return s.nm;}).join(' ')).indexOf(q)<0)return;
-      var p=panier[i], c=choixDe(i), img=imgSure(c.s&&c.s.img||a.img);
-      var px=c.px||prixMin(a), apartir=!c.px&&!a.px&&(a.vr||[]).length>1;
-      var q=p&&p.q>0?p.q:0;
-      h.push('<article class="art'+(q?' pris':'')+'" data-i="'+i+'" role="button" aria-label="'+esc(T('Ajouter ','Add ')+a.nm)+'">'
+      var q=qDe(i), nv=(a.vr||[]).length;
+      // La ligne que règlent « − » et « + » : la dernière touchée, sinon la première prise.
+      var kk=dern[i]&&panier[dern[i]]>0?dern[i]:Object.keys(panier).filter(function(k){return k.split(':')[0]===String(i);})[0];
+      var c=kk?choixDe(kk):{a:a,s:null,px:a.px}, img=imgSure(c.s&&c.s.img||a.img);
+      var px=c.px||prixMin(a), apartir=!c.px&&!a.px&&nv>1;
+      h.push('<article class="art'+(q?' pris':'')+'" data-i="'+i+'"'+(kk?' data-k="'+kk+'"':'')+' role="button" aria-label="'+esc(T('Ajouter ','Add ')+a.nm)+'">'
         +'<div class="ph">'+(img?'<img loading="lazy" alt="'+esc(a.nm)+'" src="'+esc(img)+'">':esc(String(a.nm).charAt(0).toUpperCase()))
-        +(q?'<span class="nb">'+esc(String(q).replace('.',','))+(a.um?' '+esc(a.um):'')+'</span>':'')
+        +(q?'<span class="nb">'+esc(nb(q))+(a.um?' '+esc(a.um):'')+'</span>':'')
         +'<span class="pl" aria-hidden="true">+</span></div>'
-        +'<div class="co"><div class="px">'+(apartir?esc(T('dès ','from ')):'')+esc(argent(px))+(a.um?' <small>/ '+esc(a.um)+'</small>':'')+'</div>'
+        +'<div class="co"><div class="px">'+(apartir?'<small class="dp">'+esc(T('à partir de','from'))+'</small>':'')+esc(argent(px))+(a.um?' <small>/ '+esc(a.um)+'</small>':'')+'</div>'
         +'<div class="an">'+esc(a.nm)+'</div>'
         +'<div class="dispo'+(a.ok?'':' cmd')+'">'+esc(a.ok?T('● En stock','● In stock'):T('Sur commande','On order'))+'</div>'
-        +((a.vr||[]).length?'<div class="sortes">'+a.vr.map(function(s,k){return '<button data-s="'+k+'" class="'+(p&&p.s===k?'on':'')+'">'+esc(s.nm)+'</button>';}).join('')+'</div>':'')
+        +(nv>1?'<div class="sortes">'+a.vr.map(function(s,k){var n=panier[cle(i,k)]||0;return '<button data-s="'+k+'" class="'+(n?'on':'')+'" aria-label="'+esc(T('Choisir ','Choose ')+s.nm)+'">'+esc(s.nm)+(n?' <i>'+esc(nb(n))+'</i>':'')+'</button>';}).join('')+'</div>':'')
         // Le « − » seulement quand il y en a : le « + », c'est toute la carte.
-        +(q?'<div class="qte"><button class="moins" data-q="-1" aria-label="−">−</button><b>'+esc(String(q).replace('.',','))+'</b><button data-q="1" aria-label="+">+</button></div>':'')
+        +(kk?'<div class="qte">'+(nv>1&&c.s?'<span class="qs">'+esc(c.s.nm)+'</span>':'')+'<div class="qb"><button class="moins" data-q="-1" aria-label="'+esc(T('Enlever un','Remove one'))+'">−</button><b>'+esc(nb(panier[kk]))+'</b><button data-q="1" aria-label="'+esc(T('Ajouter un','Add one'))+'">+</button></div></div>':'')
         +'</div></article>');
     });
     $('v-grille').innerHTML=h.join('');
@@ -209,28 +228,40 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
   }
   $('v-grille').onclick=function(e){
     var art=e.target.closest('.art');if(!art)return;
-    var i=Number(art.getAttribute('data-i')), a=V.articles[i], b=e.target.closest('button');
-    var p=panier[i]||{q:0,s:null};
-    if(b&&b.hasAttribute('data-s')){p.s=Number(b.getAttribute('data-s'));if(!p.q)p.q=1;}
+    var i=Number(art.getAttribute('data-i')), a=V.articles[i], b=e.target.closest('button'), nv=(a.vr||[]).length, k, pas=1, sens=1;
+    if(b&&b.hasAttribute('data-s'))k=cle(i,Number(b.getAttribute('data-s')));   // toucher une sorte : elle va au panier
+    else if(b&&b.hasAttribute('data-q')){k=art.getAttribute('data-k');pas=a.um?0.5:1;sens=Number(b.getAttribute('data-q'));}
     else{
-      // Une sorte d'abord quand il y en a plusieurs (taille, couleur).
-      if((a.vr||[]).length>1&&p.s==null){var s0=art.querySelector('.sortes');if(s0){s0.style.outline='2px solid #F5A623';s0.style.borderRadius='9px';}return;}
-      if((a.vr||[]).length===1&&p.s==null)p.s=0;
-      // Toucher la carte : un de plus (1 pièce, 1 kg), comme au comptoir. Les
-      // petits « − » et « + » de la carte vont par demi au kilo.
-      var pas=b?(a.um?0.5:1):1,sens=b?Number(b.getAttribute('data-q')):1;
-      p.q=Math.max(0,Math.round((p.q+pas*sens)*100)/100);
+      // Plusieurs sortes : on ne devine pas laquelle, on demande.
+      if(nv>1){var s0=art.querySelector('.sortes');if(s0){s0.classList.remove('montre');void s0.offsetWidth;s0.classList.add('montre');}
+        dire(T('Touchez celui que vous voulez : ','Tap the one you want: ')+a.vr.map(function(x){return x.nm;}).join(', '),'');return;}
+      k=cle(i,nv===1?0:null);
     }
-    if(p.q>0)panier[i]=p;else delete panier[i];
-    grille();
+    if(!k)return;
+    var n=Math.max(0,Math.round(((panier[k]||0)+pas*sens)*100)/100);
+    if(n>0)panier[k]=n;else delete panier[k];
+    dern[i]=k;grille();
+    var c=choixDe(k), u=a.um?' '+a.um:'';
+    if(n>0&&sens>0)dire('✅ '+T('Vous avez choisi : ','You chose: ')+nomDe(c),T('Dans votre panier : ','In your basket: ')+nb(n)+u);
+    else if(n>0)dire(T('Vous avez enlevé un ','You removed one ')+nomDe(c),T('Il en reste ','Left: ')+nb(n)+u);
+    else dire(T('Vous avez enlevé ','You removed ')+nomDe(c)+T(' du panier',' from your basket'),'');
   };
+
+  // Le mot qui confirme chaque touche, au-dessus du bouton WhatsApp.
+  var tDire=null;
+  function dire(l1,l2){
+    var d=$('v-dit');if(!d)return;
+    d.innerHTML='<b>'+esc(l1)+'</b>'+(l2?'<span>'+esc(l2)+'</span>':'');
+    d.classList.toggle('haut',$('v-barre').classList.contains('on'));
+    d.classList.add('on');clearTimeout(tDire);tDire=setTimeout(function(){d.classList.remove('on');},2600);
+  }
 
   function barre(){
     var lignes=[], tot=0;
     Object.keys(panier).forEach(function(k){
-      var c=choixDe(Number(k)), p=panier[k];if(!(p.q>0)||!c.px)return;
-      tot+=c.px*p.q;
-      lignes.push('• '+String(p.q).replace('.',',')+(c.a.um?' '+c.a.um:'')+' × '+c.a.nm+(c.s?' ('+c.s.nm+')':'')+' — '+argent(c.px*p.q));
+      var c=choixDe(k), q=panier[k];if(!(q>0)||!c.px)return;
+      tot+=c.px*q;
+      lignes.push('• '+nb(q)+(c.a.um?' '+c.a.um:'')+' × '+nomDe(c)+' — '+argent(c.px*q));
     });
     var wa=numeroWa();
     if(!lignes.length||!wa){$('v-barre').classList.remove('on');return;}
