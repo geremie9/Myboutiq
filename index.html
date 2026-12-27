@@ -37289,10 +37289,14 @@ function _grosAProposer(p,v){
   return {n:tot,mot:pr.l[pr.l.length-1].mot,connu:false};
 }
 function _grosListe(){
-  return (DB.articles||[]).filter(function(p){
-    if(!p||p.horsVente)return false;
-    return !!_grosAProposer(p,null);
-  }).map(function(p){return p.id;});
+  // Une famille se règle sorte par sorte : chacune a son sac et son prix.
+  var L=[];
+  (DB.articles||[]).forEach(function(p){
+    if(!p||p.horsVente)return;
+    if(p.vr&&p.vr.length){(p.vr||[]).forEach(function(v){if(v&&!v.horsVente&&_grosAProposer(p,v))L.push([p.id,v.id]);});}
+    else if(_grosAProposer(p,null))L.push([p.id,null]);
+  });
+  return L;
 }
 function majBandeauGros(){
   var b=document.getElementById('stk-gros');if(!b||!DB)return;
@@ -37311,9 +37315,10 @@ function _gbSuivant(){
   if(!_gb)return;
   var fr=(lang!=='en');
   while(_gb.i<_gb.ids.length){
-    var id=_gb.ids[_gb.i++],p=(DB.articles||[]).find(function(x){return x.id===id;});
-    if(p&&_grosAProposer(p,null)){
-      ouvrirPieceCarton(p.id,null,{fiche:false,suite:(_gb.ids.length-_gb.i),apres:function(){setTimeout(_gbSuivant,250);}});
+    var x=_gb.ids[_gb.i++],p=(DB.articles||[]).find(function(a){return a.id===x[0];});
+    var v=(p&&x[1]!=null)?((p.vr||[]).find(function(y){return y.id===x[1];})||null):null;
+    if(p&&(x[1]==null||v)&&_grosAProposer(p,v)){
+      ouvrirPieceCarton(p.id,v?v.id:null,{fiche:false,suite:(_gb.ids.length-_gb.i),apres:function(){setTimeout(_gbSuivant,250);}});
       return;
     }
   }
