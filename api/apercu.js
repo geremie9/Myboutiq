@@ -42,7 +42,7 @@ module.exports = async (req, res) => {
   const url = SITE + '/b/' + slug;
   const general = {
     titre: 'Ma boutique sur MyBoutiQ',
-    desc: 'Mes articles et mes prix. Choisis et commande sur WhatsApp.',
+    desc: '👉 Touchez l\'article que vous voulez pour commander sur WhatsApp.',
     img: SITE + '/partage.jpg', url: /^[a-z0-9-]{6,60}$/.test(slug) ? url : SITE
   };
   let o = general;
@@ -67,7 +67,9 @@ module.exports = async (req, res) => {
         const noms = arts.slice(0, 5).map(a => a.nm).join(', ');
         o = {
           titre: nom + ' — articles et prix',
-          desc: (noms ? noms + (arts.length > 5 ? '… ' : '. ') : '') + 'Touchez ce que vous voulez et commandez sur WhatsApp.',
+          // Le patron, 27/12 : « avec la mention touche l'article que tu veux pour commander ».
+          // Elle passe en premier : WhatsApp coupe la description après deux lignes.
+          desc: '👉 Touchez l\'article que vous voulez pour commander.' + (noms ? ' ' + noms + (arts.length > 5 ? '…' : '.') : ''),
           img: img || general.img, url
         };
       }
