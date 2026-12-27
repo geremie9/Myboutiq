@@ -29,7 +29,7 @@ const r = await p.evaluate(() => {
 t(r.rec.tot === 3000 && r.rec.nb === 1, `dettes récupérées ce mois : 3 000, sans l'annulé ni l'ancien (${r.rec.tot})`);
 t(/Dettes récupérées ce mois/.test(r.pj) && /Relevé pour un prêteur/.test(r.pj), 'Ma journée montre les dettes récupérées et le relevé');
 t(r.ouvert, 'le bouton de Ma journée ouvre le relevé pour un prêteur');
-t(/Récupère tes dettes/.test(r.cartes) && /100 F|100\s?F/.test(r.cartes.replace(/&nbsp;|\u202f|\u00a0/g, ' ')), 'la carte Pro commence par les dettes et montre les durées');
+t(/Récupère tes dettes/.test(r.cartes) && !/par jour|\/jour/.test(r.cartes), 'la carte Pro commence par les dettes, prix au mois seulement (25.35)');
 t(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 await ctx.close(); await b.close(); s.close();
 fin();
