@@ -8199,6 +8199,7 @@ body.stk-a-faire .bnav .ni.ni-stock .ne::after,body.cli-a-faire .bnav .ni.ni-cli
         <button class="bnxt" style="flex:1 1 100%;margin:0;background:#25D366;color:#fff" onclick="vitrinePartager()">📤 <span id="vit-l-part">Partager sur WhatsApp</span></button>
         <button class="bnxt" style="flex:1 1 100%;margin:0;background:#1877F2;color:#fff" onclick="vitrinePartagerFb()">📘 <span id="vit-l-fb">Partager sur Facebook</span></button>
         <button class="bnxt" style="flex:1 1 100%;margin:0;background:#EDE9F6;color:#341764" onclick="vitrineReponse()">💬 <span id="vit-l-rep">Copier ma réponse aux clients</span></button>
+        <button class="bnxt" style="flex:1 1 100%;margin:0;background:#CCFBF1;color:#134E4A" onclick="ouvrirPrixDiscuter()">🤝 <span id="vit-l-neg">Prix à discuter</span></button>
         <button class="eg-btn2" style="flex:1;margin:0" onclick="vitrineCopier()">📋 <span id="vit-l-cop">Copier</span></button>
         <button class="eg-btn2" style="flex:1;margin:0" onclick="vitrineVoir()">👀 <span id="vit-l-voir">Voir</span></button>
         <button class="bnxt" style="flex:1 1 100%;margin:0;background:#F0A93E;color:#1A1A2E" onclick="ouvrirImageJour()">📸 <span id="vit-l-img">Image du jour pour mon statut</span></button>
@@ -9348,7 +9349,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.46'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.47'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -34748,7 +34749,7 @@ function ouvrirVitrine(){
   if(estDemo()){showToast(fr?'La boutique de démonstration n\'a pas de vitrine.':'The demo shop has no shop page.');return;}
   var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
   document.getElementById('vit-tel').value=_vitNumero();
-  if(!fr){[['vit-tit','My shop page online'],['vit-l-part','Share on WhatsApp'],['vit-l-fb','Share on Facebook'],['vit-l-cop','Copy'],['vit-l-rep','Copy my reply to customers'],['vit-l-voir','View'],['vit-l-img','Picture of the day for my status'],['vit-l-tel','📱 WhatsApp for orders'],['vit-l-hor','🕘 Opening hours (optional)'],['vit-l-liv','🛵 Delivery: areas and prices (optional)'],['vit-l-ok','Save']]
+  if(!fr){[['vit-tit','My shop page online'],['vit-l-part','Share on WhatsApp'],['vit-l-fb','Share on Facebook'],['vit-l-cop','Copy'],['vit-l-rep','Copy my reply to customers'],['vit-l-neg','Negotiable prices'],['vit-l-voir','View'],['vit-l-img','Picture of the day for my status'],['vit-l-tel','📱 WhatsApp for orders'],['vit-l-hor','🕘 Opening hours (optional)'],['vit-l-liv','🛵 Delivery: areas and prices (optional)'],['vit-l-ok','Save']]
     .forEach(function(x){var e=document.getElementById(x[0]);if(e)e.textContent=x[1];});}
   document.getElementById('vit-hor').value=String(a.horaires||'');
   document.getElementById('vit-liv').value=String(a.livraison||'');
@@ -34836,6 +34837,52 @@ function vitrineReponse(){
   var s=_vitReponseTexte();
   var ok=function(){showToast(fr?'📋 Réponse copiée. Colle-la quand un client demande les prix, sur WhatsApp ou Messenger.':'📋 Reply copied. Paste it when a customer asks for prices, on WhatsApp or Messenger.');};
   try{navigator.clipboard.writeText(s).then(ok,function(){_vitCopierVieux(s);ok();});}catch(e){_vitCopierVieux(s);ok();}
+}
+// ⭐ 25.47 — « PRIX À DISCUTER » (le patron, 28/12 : « Les négociations de
+// prix, comment gérer ça ? »). Le commerçant coche, une fois, les articles
+// dont le prix se discute (pagne, téléphone, chaussures…). La vitrine montre
+// « 🤝 Prix à discuter » sur la case, et le client peut écrire son prix dans
+// le panier. Le champ est article.neg (true), lu par vitrine_lire ; il suit
+// l'article dans la synchro comme son prix (empreinte de l'article).
+function _negArticles(){
+  return (DB.articles||[]).filter(function(p){return p&&!p.supprime&&!p.archive&&(Number(p.px)>0||(p.vr||[]).some(function(v){return v&&Number(v.px)>0;}));});
+}
+function ouvrirPrixDiscuter(){
+  var fr=lang==='fr';
+  if(role!=='patron'){showToast('🔒 '+(fr?'Réservé au patron':'Owner only'));return;}
+  if(estDemo())return;
+  var ov=document.getElementById('ov-vitneg');
+  if(!ov){
+    ov=document.createElement('div');ov.className='ov';ov.id='ov-vitneg';
+    ov.setAttribute('onclick',"closeOv(event,'ov-vitneg')");
+    ov.innerHTML='<div class="bsht" style="max-height:92vh"><div class="shndl"></div><div class="shhdr"><div class="shtit" id="vn-tit"></div><button class="bcl" onclick="closeSheet(\'ov-vitneg\')">✕</button></div>'
+      +'<div class="pstps" style="overflow-y:auto;max-height:80vh"><div class="agc-bil" id="vn-ex" style="margin:0 0 12px;font-size:13.5px"></div><div id="vn-l"></div></div></div>';
+    document.body.appendChild(ov);
+  }
+  document.getElementById('vn-tit').textContent='🤝 '+(fr?'Prix à discuter':'Negotiable prices');
+  document.getElementById('vn-ex').textContent=fr?'Touche les articles dont le prix se discute. Sur ta vitrine, le client verra « Prix à discuter » et pourra proposer son prix. Tu restes libre d\'accepter ou non.'
+    :'Tap the items whose price can be discussed. On your shop page, customers will see « Price negotiable » and can offer a price. You decide.';
+  _negRendre();
+  ov.classList.add('show');
+}
+function _negRendre(){
+  var fr=lang==='fr',z=document.getElementById('vn-l');if(!z)return;
+  var L=_negArticles();
+  if(!L.length){z.textContent=fr?'Pas encore d\'article avec un prix.':'No item with a price yet.';return;}
+  z.innerHTML=L.map(function(p){
+    var on=p.neg===true;
+    return '<button type="button" class="vq-big" style="display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;font-size:16px;padding:12px 14px;margin-bottom:8px;'
+      +(on?'background:#CCFBF1;color:#134E4A;border:2px solid #14B8A6':'background:var(--W,#fff);color:var(--T,#111);border:2px solid #D1D5DB')+'" onclick="basculerPrixDiscuter('+jsStr(String(p.id))+')">'
+      +'<span>'+escH(p.nm)+'<br><small style="font-weight:700;opacity:.75">'+escH(Number(p.px)>0?fmt(p.px):(fr?'plusieurs sortes':'several kinds'))+'</small></span>'
+      +'<span style="flex:none;font-size:14px">'+(on?(fr?'🤝 À discuter':'🤝 Negotiable'):(fr?'Prix fixe':'Fixed price'))+'</span></button>';
+  }).join('');
+}
+function basculerPrixDiscuter(id){
+  if(role!=='patron'||estDemo())return;
+  var p=(DB.articles||[]).filter(function(a){return a&&String(a.id)===String(id);})[0];if(!p)return;
+  if(p.neg===true)delete p.neg;else p.neg=true;
+  save();_negRendre();
+  if(navigator.vibrate)navigator.vibrate(15);
 }
 function _vitCopierVieux(s){try{var ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}catch(e){}}
 function vitrineVoir(){var l=vitrineLien();if(l)window.open(l,'_blank');}
@@ -35157,7 +35204,8 @@ function _vcBarre(){
   var o=L[0],n=_vcNbArt(o),autres=L.length-1;
   b.innerHTML='<div class="vc-t">🛒 '+(fr?'Commande de ta vitrine':'Order from your shop page')+' · <b>'+escH(String(o.code||''))+'</b></div>'
     +'<div class="vc-d">'+n+' '+(fr?(n>1?'articles':'article'):(n>1?'items':'item'))+(Number(o.total)>0?' · '+escH(fmt(o.total)):'')
-    +(autres>0?' · <b>+'+autres+' '+(fr?(autres>1?'autres':'autre'):'more')+'</b>':'')+'</div>'
+    +(autres>0?' · <b>+'+autres+' '+(fr?(autres>1?'autres':'autre'):'more')+'</b>':'')
+    +(_vcNbProp(o)?' · 🤝 '+(fr?(_vcNbProp(o)>1?_vcNbProp(o)+' prix proposés':'prix proposé'):(_vcNbProp(o)>1?_vcNbProp(o)+' prices offered':'price offered')):'')+'</div>'
     +'<div class="vc-b"><button class="vc-ok" onclick="vitCmdPrendre('+Number(o.id)+')">'+(fr?'Mettre au panier':'Add to basket')+'</button>'
     +'<button class="vc-non" onclick="vitCmdPlusTard('+Number(o.id)+')" aria-label="'+(fr?'Plus tard':'Later')+'">'+(fr?'Plus tard':'Later')+'</button>'
     +'<button class="vc-non" onclick="vitCmdRefuser('+Number(o.id)+')">'+(fr?'Effacer':'Delete')+'</button></div>';
@@ -35167,6 +35215,7 @@ function _vcTraiter(id,etat){
   try{if(supa&&_shopPin&&DB.cfg.code)supa.rpc('vitrine_commande_traiter',{p_code:DB.cfg.code,p_pin:String(_shopPin),p_id:Number(id),p_etat:etat}).then(function(){},function(){});}catch(e){}
   _vcListe=_vcListe.filter(function(o){return Number(o.id)!==Number(id);});_vcBarre();
 }
+function _vcNbProp(o){return (o.lignes||[]).filter(function(l){return l&&Number(l.pp)>0;}).length;}
 function vitCmdRefuser(id){
   var fr=lang==='fr',o=_vcListe.filter(function(x){return Number(x.id)===Number(id);})[0];if(!o)return;
   // ⚠️ Effacer ne se reprend pas : on le dit, une fois.
@@ -35177,11 +35226,12 @@ function vitCmdRefuser(id){
 var _vcConfirme=null;
 function vitCmdPrendre(id){
   var fr=lang==='fr',o=_vcListe.filter(function(x){return Number(x.id)===Number(id);})[0];if(!o)return;
-  var net={},manque=[];
+  var net={},manque=[],prop={};
   (o.lignes||[]).forEach(function(l){
     var t=_vcTrouver(l),q=Math.round((Number(l&&l.q)||0)*100)/100;
     if(!t||!(q>0)){manque.push(String(l&&l.nm||'')+(l&&l.so?' ('+l.so+')':''));return;}
     net[t.key]=Math.round(((net[t.key]||0)+q)*100)/100;
+    var pp=Math.round(Number(l&&l.pp)||0);if(pp>0)prop[t.key]={pp:pp,code:String(o.code||''),ts:Date.now()};
   });
   if(!Object.keys(net).length){showToast(fr?'Aucun article de cette commande n\'est dans ta caisse.':'None of these items are in your till.');return;}
   var mis=null;
@@ -35195,6 +35245,31 @@ function vitCmdPrendre(id){
     +(manque.length?(' · '+(fr?'pas trouvé : ':'not found: ')+manque.slice(0,3).join(', ')):'')
     +(mis?(' · '+(fr?('client '+mis.num+' mis de côté'):('customer '+mis.num+' aside'))):''));
   try{ouvrirPanier();document.getElementById('ov-pan').classList.add('show');}catch(e){}
+  // 25.47 — le client a proposé un prix : la feuille « Prix négocié » s'ouvre
+  // sur la première ligne, avec SA proposition déjà tapée. Le commerçant
+  // touche « Appliquer » pour l'accepter, ou ferme pour garder son prix.
+  _vcProp=prop;
+  var kp=Object.keys(prop).filter(function(k){return panier[k]>0;});
+  if(kp.length&&_peutRemise())setTimeout(function(){try{ouvrirNego(kp[0]);}catch(e){}},700);
+}
+// ⭐ 25.47 — LE PRIX PROPOSÉ PAR LE CLIENT (vitrine, « prix à discuter »).
+// Gardé le temps de cette commande seulement : clé du panier → {pp, code, ts}.
+// Ce n'est qu'une proposition : rien ne baisse tant que le commerçant n'a
+// pas touché « Appliquer » dans la feuille qu'il connaît déjà (vente à perte,
+// droits du vendeur : tout y est vérifié comme d'habitude).
+var _vcProp={};
+function _vcPropDe(key){
+  var r=_vcProp[key];
+  if(!r||!(r.pp>0)||!(panier[key]>0)||Date.now()-(Number(r.ts)||0)>6*3600e3)return null;
+  return r;
+}
+function _vcPropNego(key){
+  var r=_vcPropDe(key);if(!r||!_negoArt)return;
+  var fr=lang==='fr',qty=panier[key],tot=Math.round(r.pp*qty*100)/100;
+  var sub=document.getElementById('ng-sub');
+  if(sub)sub.textContent+=' · 🤝 '+(fr?('Le client propose '+fmt(r.pp)+(qty!==1?(' l\'unité ('+fmt(tot)+')'):'')):('The customer offers '+fmt(r.pp)+(qty!==1?(' each ('+fmt(tot)+')'):'')));
+  var i=document.getElementById('ng-inp');
+  if(i&&_negoDe(key)===null&&tot<_negoArt.normal){i.value=String(tot);calcNego();}
 }
 setInterval(function(){try{vitCmdVerifier();}catch(e){}},60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden){try{vitCmdVerifier();}catch(e){}}});
@@ -43965,6 +44040,7 @@ function ouvrirNego(key){
   if(_kb)_kb.style.display='block';
   _champClavierTel(i,_app);
   _clavierVers('ng-inp');
+  try{_vcPropNego(key);}catch(e){}
   // Quand le clavier de l'app est là, on n'appelle personne.
   if(!_app)setTimeout(function(){try{i.focus();}catch(e){}},150);
 }

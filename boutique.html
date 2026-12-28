@@ -138,6 +138,18 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
 .fin-c p{color:var(--doux);font-weight:700;font-size:14px;margin-top:6px;line-height:1.4}
 .fin-c .go{margin:16px 0 0}
 .fin-c .vous{margin:18px 0 0;padding:0}
+/* ⭐ 25.47 — « LES NÉGOCIATIONS DE PRIX, COMMENT GÉRER ÇA ? » (le patron,
+   28/12). Sur les articles que le commerçant a cochés « prix à discuter »,
+   la case le dit, et le panier laisse le client écrire SON prix. Le prix
+   proposé part dans le message (et dans la commande de la caisse) ; le total
+   reste celui de la boutique : c'est une proposition, la boutique répond. */
+.so.neg{color:#0F766E}
+@media (prefers-color-scheme:dark){.so.neg{color:#5EEAD4}}
+.lg.neg{flex-wrap:wrap}
+.pp{flex:1 1 100%;display:flex;align-items:center;gap:8px;margin:2px 0 0 60px}
+.pp label{font-size:13px;font-weight:800;color:#0F766E;white-space:nowrap}
+.pp input{flex:1;min-width:0;border:1.5px solid #99F6E4;background:var(--carte);color:var(--txt);border-radius:12px;padding:9px 11px;font:inherit;font-size:15px;font-weight:700}
+.pp small{font-size:12px;font-weight:700;color:var(--doux);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -178,6 +190,7 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
   var m=location.pathname.match(/^\/b\/([a-z0-9-]{6,60})\/?$/)||[null,(new URLSearchParams(location.search).get('b')||'').toLowerCase()];
   var slug=/^[a-z0-9-]{6,60}$/.test(m[1]||'')?m[1]:null;
   var V=null, panier={}, dern={}, rayon='', EN=false;
+  var propose={};   // 25.47 — clé du panier → prix proposé par le client, pour UNE unité
   // ⭐ 25.44 — LE COMPTEUR DE LA VITRINE (le patron, 28/12 : « Les deux »).
   // Le commerçant voit dans sa caisse combien de gens regardent sa vitrine,
   // touchent ses articles et commandent (vitrine_compter, base-de-donnees/
@@ -209,7 +222,7 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
   // attendre le serveur : WhatsApp s'ouvre tout de suite, réseau lent ou pas.
   // ⚠️ Rien du client (ni nom ni numéro) : ils arrivent par WhatsApp.
   var codeCmd={sig:'',code:''};
-  function sigPanier(){return Object.keys(panier).sort().map(function(k){return k+'='+panier[k];}).join('&');}
+  function sigPanier(){return Object.keys(panier).sort().map(function(k){return k+'='+panier[k]+(propose[k]?'~'+propose[k]:'');}).join('&');}
   function codeDuPanier(){
     var sig=sigPanier();
     if(sig&&codeCmd.sig!==sig){
@@ -223,7 +236,8 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
   function envoyerCommande(code){
     try{
       var L=Object.keys(panier).filter(function(k){return panier[k]>0;}).map(function(k){
-        var c=choixDe(k);return {nm:c.a.nm,so:c.s&&c.s.nm&&c.s.nm!==c.a.nm?c.s.nm:null,q:panier[k],px:Math.round(c.px||0)};
+        var c=choixDe(k),o={nm:c.a.nm,so:c.s&&c.s.nm&&c.s.nm!==c.a.nm?c.s.nm:null,q:panier[k],px:Math.round(c.px||0)},pp=ppDe(k);
+        if(pp)o.pp=Math.round(pp);return o;
       });
       fetch(SUPA+'/rest/v1/rpc/vitrine_commande_envoyer',{method:'POST',keepalive:true,
         headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},
@@ -347,6 +361,7 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
       +'<div class="an">'+esc(nm)+'</div>'
       +(px?'<div class="px">'+(apartir?'<small class="dp">'+esc(T('à partir de','from'))+'</small>':'')+esc(argent(px))+(a.um?' <small>/ '+esc(a.um)+'</small>':'')+'</div>':'')
       +(!s&&nv>1?'<div class="so">'+esc(T(nv+' choix','{n} choices').replace('{n}',nv))+'</div>':(a.ok?'':'<div class="so cmd">'+esc(T('Sur commande','On order'))+'</div>'))
+      +(a.neg===true?'<div class="so neg">🤝 '+esc(T('Prix à discuter','Price negotiable'))+'</div>':'')
       +'</div>';
   }
   function ajouter(k,sens){
@@ -391,11 +406,24 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
     $('v-pa-t').textContent=T('Mon panier','My basket');
     $('v-pa-l').innerHTML=L.map(function(x){
       var img=imgSure(x.c.s&&x.c.s.img||x.c.a.img), u=x.c.a.um?' '+x.c.a.um:'';
-      return '<div class="lg" data-k="'+esc(x.k)+'"><div class="ph">'+(img?'<img alt="" src="'+esc(img)+'">':esc(String(x.c.a.nm).charAt(0).toUpperCase()))+'</div>'
+      var ng=x.c.a.neg===true, pu=x.c.a.um?T('le ','per ')+x.c.a.um:T('l\'unité','each');
+      return '<div class="lg'+(ng?' neg':'')+'" data-k="'+esc(x.k)+'"><div class="ph">'+(img?'<img alt="" src="'+esc(img)+'">':esc(String(x.c.a.nm).charAt(0).toUpperCase()))+'</div>'
         +'<div class="d"><b>'+esc(nomDe(x.c))+'</b><span>'+esc(nb(x.q)+u+' · '+argent((x.c.px||0)*x.q))+'</span></div>'
-        +'<div class="qt"><button class="m" type="button" data-q="-1" aria-label="'+esc(T('Enlever un','Remove one'))+'">−</button><b>'+esc(nb(x.q))+'</b><button type="button" data-q="1" aria-label="'+esc(T('Ajouter un','Add one'))+'">+</button></div></div>';
+        +'<div class="qt"><button class="m" type="button" data-q="-1" aria-label="'+esc(T('Enlever un','Remove one'))+'">−</button><b>'+esc(nb(x.q))+'</b><button type="button" data-q="1" aria-label="'+esc(T('Ajouter un','Add one'))+'">+</button></div>'
+        +(ng?'<div class="pp"><label>🤝 '+esc(T('Mon prix','My price'))+'</label><input type="text" inputmode="numeric" maxlength="9" data-pp="'+esc(x.k)+'" placeholder="'+esc(T('Proposer mon prix','Offer my price'))+'" value="'+esc(propose[x.k]||'')+'"><small>'+esc(pu)+'</small></div>':'')
+        +'</div>';
     }).join('');
   }
+  // 25.47 — le prix proposé : des chiffres seulement, et seulement s'il est
+  // plus bas que celui de la boutique (sinon ce n'est pas une proposition).
+  $('v-pa-l').oninput=function(e){
+    var k=e.target.getAttribute&&e.target.getAttribute('data-pp');if(k==null)return;
+    var v=String(e.target.value||'').replace(/\D/g,'').slice(0,9);
+    if(e.target.value!==v)e.target.value=v;
+    if(v&&Number(v)>0)propose[k]=Number(v);else delete propose[k];
+    barre();
+  };
+  function ppDe(k){var c=choixDe(k),v=Number(propose[k]||0);return v>0&&c.a.neg===true&&(!c.px||v<c.px)?v:0;}
   $('v-pa-l').onclick=function(e){var b=e.target.closest('button[data-q]');if(!b)return;var l=b.closest('.lg');ajouter(l.getAttribute('data-k'),Number(b.getAttribute('data-q')));dessinerPanier();};
   $('v-voir').onclick=ouvrirPanier;
   // 25.46 : la première fois, « Commander » ouvre d'abord le panier, où le
@@ -423,6 +451,8 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
       var c=choixDe(k), q=panier[k];if(!(q>0)||!c.px)return;
       tot+=c.px*q;
       lignes.push('• '+nb(q)+(c.a.um?' '+c.a.um:'')+' × '+nomDe(c)+' — '+argent(c.px*q));
+      var pp=ppDe(k);
+      if(pp)lignes.push('   🤝 '+T('Je propose ','I offer ')+argent(pp)+' '+(c.a.um?T('le ','per ')+c.a.um:T('l\'unité','each'))+(q!==1?' ('+argent(pp*q)+')':''));
     });
     var wa=numeroWa();
     if(!lignes.length||!wa){$('v-barre').classList.remove('on');fermer('v-ov-panier');return;}
