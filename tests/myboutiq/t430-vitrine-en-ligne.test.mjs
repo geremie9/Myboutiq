@@ -111,7 +111,7 @@ t(r.imgs.length === 1 && /supabase\.co\/storage/.test(r.imgs[0]), 'seule l\'imag
 t(/8 h - 20 h/.test(r.infos) && /Orange Money/.test(r.infos) && /Akwa 1 000 F/.test(r.infos), 'horaires, livraison et paiement sont montrés');
 t(r.dispo[0] && /En stock/.test(r.dispo[0]) && /Sur commande/.test(r.dispo[1]), '« En stock » / « Sur commande » — jamais « épuisé »');
 t(/8 000 F/.test(r.px[0]) && /dès/.test(r.px[2]) && /15 000/.test(r.px[2]), 'les prix se lisent comme dans la caisse (« 8 000 F ») ; plusieurs sortes : « dès 15 000 F »');
-t(r.crea === '/?site&p=AB12CD', 'le pied invite à créer sa vitrine, avec le code d\'invitation du reçu');
+t(r.crea === '/index.html?entrer=nouveau&src=vitrine&p=AB12CD', '« Vous aussi ? » mène droit à la création, avec le code d\'invitation du reçu');
 t(r.ecrire === 'https://wa.me/237677112233', '« Écrire à la boutique » ouvre WhatsApp avec l\'indicatif du pays ajouté');
 // La commande.
 await w.q.click('.art[data-i="0"] [data-q="1"]'); await w.q.click('.art[data-i="0"] [data-q="1"]');

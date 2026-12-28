@@ -8198,6 +8198,7 @@ body.stk-a-faire .bnav .ni.ni-stock .ne::after,body.cli-a-faire .bnav .ni.ni-cli
       <div id="vit-actions" style="display:none;gap:8px;flex-wrap:wrap;margin-bottom:14px">
         <button class="bnxt" style="flex:1 1 100%;margin:0;background:#25D366;color:#fff" onclick="vitrinePartager()">📤 <span id="vit-l-part">Partager sur WhatsApp</span></button>
         <button class="bnxt" style="flex:1 1 100%;margin:0;background:#1877F2;color:#fff" onclick="vitrinePartagerFb()">📘 <span id="vit-l-fb">Partager sur Facebook</span></button>
+        <button class="bnxt" style="flex:1 1 100%;margin:0;background:#EDE9F6;color:#341764" onclick="vitrineReponse()">💬 <span id="vit-l-rep">Copier ma réponse aux clients</span></button>
         <button class="eg-btn2" style="flex:1;margin:0" onclick="vitrineCopier()">📋 <span id="vit-l-cop">Copier</span></button>
         <button class="eg-btn2" style="flex:1;margin:0" onclick="vitrineVoir()">👀 <span id="vit-l-voir">Voir</span></button>
         <button class="bnxt" style="flex:1 1 100%;margin:0;background:#F0A93E;color:#1A1A2E" onclick="ouvrirImageJour()">📸 <span id="vit-l-img">Image du jour pour mon statut</span></button>
@@ -9347,7 +9348,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.45'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.46'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -34747,7 +34748,7 @@ function ouvrirVitrine(){
   if(estDemo()){showToast(fr?'La boutique de démonstration n\'a pas de vitrine.':'The demo shop has no shop page.');return;}
   var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
   document.getElementById('vit-tel').value=_vitNumero();
-  if(!fr){[['vit-tit','My shop page online'],['vit-l-part','Share on WhatsApp'],['vit-l-fb','Share on Facebook'],['vit-l-cop','Copy'],['vit-l-voir','View'],['vit-l-img','Picture of the day for my status'],['vit-l-tel','📱 WhatsApp for orders'],['vit-l-hor','🕘 Opening hours (optional)'],['vit-l-liv','🛵 Delivery: areas and prices (optional)'],['vit-l-ok','Save']]
+  if(!fr){[['vit-tit','My shop page online'],['vit-l-part','Share on WhatsApp'],['vit-l-fb','Share on Facebook'],['vit-l-cop','Copy'],['vit-l-rep','Copy my reply to customers'],['vit-l-voir','View'],['vit-l-img','Picture of the day for my status'],['vit-l-tel','📱 WhatsApp for orders'],['vit-l-hor','🕘 Opening hours (optional)'],['vit-l-liv','🛵 Delivery: areas and prices (optional)'],['vit-l-ok','Save']]
     .forEach(function(x){var e=document.getElementById(x[0]);if(e)e.textContent=x[1];});}
   document.getElementById('vit-hor').value=String(a.horaires||'');
   document.getElementById('vit-liv').value=String(a.livraison||'');
@@ -34819,6 +34820,22 @@ function vitrineCopier(){
   var fr=lang==='fr',lien=vitrineLien();if(!lien)return;
   var ok=function(){showToast(fr?'📋 Lien copié':'📋 Link copied');};
   try{navigator.clipboard.writeText(lien).then(ok,function(){_vitCopierVieux(lien);ok();});}catch(e){_vitCopierVieux(lien);ok();}
+}
+// ⭐ 25.46 — « FLUIDIFIER LA VENTE PAR WHATSAPP » (le patron, 28/12). Le
+// client écrit « c'est combien ? », « vous avez quoi ? » : au lieu de dix
+// photos et dix prix, le commerçant colle UNE réponse avec son lien. La même
+// marche dans la boîte privée Facebook (Messenger). Dans WhatsApp Business,
+// il la garde en « réponse rapide » : il tape « / » et elle sort toute seule.
+function _vitReponseTexte(){
+  var fr=lang==='fr',l=vitrineLien();
+  return fr?('Bonjour ! 👋 Tous mes articles et mes prix sont ici 👉 '+l+'\nTouchez ce que vous voulez : la commande m\'arrive directement sur WhatsApp, avec le total.')
+           :('Hello! 👋 All my items and prices are here 👉 '+l+'\nTap what you want: the order comes straight to my WhatsApp, with the total.');
+}
+function vitrineReponse(){
+  var fr=lang==='fr';if(!vitrineAllumee())return;
+  var s=_vitReponseTexte();
+  var ok=function(){showToast(fr?'📋 Réponse copiée. Colle-la quand un client demande les prix, sur WhatsApp ou Messenger.':'📋 Reply copied. Paste it when a customer asks for prices, on WhatsApp or Messenger.');};
+  try{navigator.clipboard.writeText(s).then(ok,function(){_vitCopierVieux(s);ok();});}catch(e){_vitCopierVieux(s);ok();}
 }
 function _vitCopierVieux(s){try{var ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}catch(e){}}
 function vitrineVoir(){var l=vitrineLien();if(l)window.open(l,'_blank');}
