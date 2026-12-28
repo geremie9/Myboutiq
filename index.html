@@ -8200,7 +8200,9 @@ body.stk-a-faire .bnav .ni.ni-stock .ne::after,body.cli-a-faire .bnav .ni.ni-cli
         <button class="bnxt" style="flex:1 1 100%;margin:0;background:#1877F2;color:#fff" onclick="vitrinePartagerFb()">📘 <span id="vit-l-fb">Partager sur Facebook</span></button>
         <button class="eg-btn2" style="flex:1;margin:0" onclick="vitrineCopier()">📋 <span id="vit-l-cop">Copier</span></button>
         <button class="eg-btn2" style="flex:1;margin:0" onclick="vitrineVoir()">👀 <span id="vit-l-voir">Voir</span></button>
+        <button class="bnxt" style="flex:1 1 100%;margin:0;background:#F0A93E;color:#1A1A2E" onclick="ouvrirImageJour()">📸 <span id="vit-l-img">Image du jour pour mon statut</span></button>
       </div>
+      <div id="vit-stats" style="display:none;margin:0 0 14px"></div>
       <div class="pig"><label class="pl" id="vit-l-tel">📱 WhatsApp des commandes</label><input class="pi sm" type="tel" id="vit-tel" maxlength="20" placeholder="ex : 677 11 22 33"></div>
       <div class="pig"><label class="pl" id="vit-l-hor">🕘 Horaires (facultatif)</label><input class="pi sm" type="text" id="vit-hor" maxlength="120" placeholder="ex : 8 h – 20 h, fermé le dimanche"></div>
       <div class="pig"><label class="pl" id="vit-l-liv">🛵 Livraison : quartiers et prix (facultatif)</label><textarea class="pi sm" id="vit-liv" maxlength="300" rows="2" placeholder="ex : Akwa 1 000 F, Bonamoussadi 1 500 F"></textarea></div>
@@ -8209,6 +8211,33 @@ body.stk-a-faire .bnav .ni.ni-stock .ne::after,body.cli-a-faire .bnav .ni.ni-cli
     </div>
   </div>
 </div>
+<!-- ⭐ 25.44 — L'IMAGE DU JOUR : un article et son prix, pour le statut -->
+<div class="ov" id="ov-imgjour" onclick="closeOv(event,'ov-imgjour')">
+  <div class="bsht" style="max-height:94vh"><div class="shndl"></div>
+    <div class="shhdr"><div class="shtit">📸 <span id="ij-tit">Image du jour</span></div><button class="bcl" onclick="closeSheet('ov-imgjour')">✕</button></div>
+    <div class="pstps" style="overflow-y:auto;max-height:84vh">
+      <div id="ij-vue" style="text-align:center;margin:0 0 10px"></div>
+      <div id="ij-boutons" style="display:none;gap:8px;flex-wrap:wrap;margin:0 0 12px">
+        <button class="bnxt" style="flex:1 1 100%;margin:0;background:#25D366;color:#fff" onclick="imageJourPartager()">📤 <span id="ij-l-part">Mettre dans mon statut</span></button>
+        <button class="eg-btn2" style="flex:1;margin:0" onclick="imageJourEnregistrer()">⬇️ <span id="ij-l-enr">Enregistrer l'image</span></button>
+      </div>
+      <div id="ij-q" style="font-weight:800;font-size:14px;margin:4px 0 8px"></div>
+      <div id="ij-grille" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px"></div>
+    </div>
+  </div>
+</div>
+<style>
+.ij-c{border:2px solid var(--BD);border-radius:12px;background:#fff;padding:6px;text-align:center;cursor:pointer;font-size:12px;line-height:1.25}
+.ij-c.on{border-color:#25D366;box-shadow:0 0 0 2px #25D36655}
+.ij-c .ph{width:100%;aspect-ratio:1;border-radius:9px;background:var(--BG);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:var(--M);overflow:hidden;margin-bottom:4px}
+.ij-c .ph img{width:100%;height:100%;object-fit:cover}
+.ij-c b{display:block;color:#047857}
+.vs-ch{display:flex;gap:6px}
+.vs-ch div{flex:1;background:var(--BG);border-radius:12px;padding:8px 4px;text-align:center;font-size:11.5px;color:var(--M);font-weight:700}
+.vs-ch b{display:block;font-size:22px;color:var(--T)}
+.vs-top{margin-top:8px;font-size:12.5px;color:var(--T)}
+.vs-top span{display:inline-block;background:#FFF7E6;border:1px solid #F0A93E66;border-radius:20px;padding:3px 9px;margin:3px 4px 0 0;font-weight:700}
+</style>
 <!-- ⭐ 24.89 — MYVENDEUR : le patron joue au client -->
 <div class="ov" id="ov-agt-essai" onclick="closeOv(event,'ov-agt-essai')">
   <div class="bsht" style="max-height:92vh"><div class="shndl"></div>
@@ -9308,7 +9337,7 @@ function save(){
 }
 
 // ── SUPABASE ──
-var APP_BUILD='25.43'; // version affichée dans Réglages — à incrémenter à chaque déploiement
+var APP_BUILD='25.44'; // version affichée dans Réglages — à incrémenter à chaque déploiement
 // 23.09 — la version se lit aussi à la porte (ligne de confiance), dès la lecture du script.
 try{var _lgv=document.getElementById('lg-ver');if(_lgv)_lgv.textContent=' · v'+APP_BUILD;}catch(e){}
 var SUPA_URL='https://bbncilovxzkcvlxvoqtg.supabase.co';
@@ -34699,7 +34728,8 @@ function _vitNumero(){var v=_vitCfg();return String((v&&v.wa)||(DB&&DB.cfg&&DB.c
 function _vitLigne(){
   var s=document.getElementById('st-vit-s');if(!s)return;
   var fr=lang==='fr';
-  s.textContent=vitrineAllumee()?('🟢 '+(fr?'Allumée · ':'On · ')+vitrineLien().replace('https://','')):(fr?'Tes articles et tes prix sur internet · commande WhatsApp':'Your items and prices online · WhatsApp orders');
+  var _vu=null;try{var _l=_vsLu();if(_l&&vitrineAllumee())_vu=_vsTotaux(_l.d).vues;}catch(e){}
+  s.textContent=vitrineAllumee()?('🟢 '+(fr?'Allumée · ':'On · ')+(_vu?('👀 '+_vu+(fr?' visites en 7 jours':' visits in 7 days')):vitrineLien().replace('https://',''))):(fr?'Tes articles et tes prix sur internet · commande WhatsApp':'Your items and prices online · WhatsApp orders');
 }
 function ouvrirVitrine(){
   var fr=lang==='fr';
@@ -34707,12 +34737,13 @@ function ouvrirVitrine(){
   if(estDemo()){showToast(fr?'La boutique de démonstration n\'a pas de vitrine.':'The demo shop has no shop page.');return;}
   var a=(DB.cfg.agent&&typeof DB.cfg.agent==='object')?DB.cfg.agent:{};
   document.getElementById('vit-tel').value=_vitNumero();
-  if(!fr){[['vit-tit','My shop page online'],['vit-l-part','Share on WhatsApp'],['vit-l-fb','Share on Facebook'],['vit-l-cop','Copy'],['vit-l-voir','View'],['vit-l-tel','📱 WhatsApp for orders'],['vit-l-hor','🕘 Opening hours (optional)'],['vit-l-liv','🛵 Delivery: areas and prices (optional)'],['vit-l-ok','Save']]
+  if(!fr){[['vit-tit','My shop page online'],['vit-l-part','Share on WhatsApp'],['vit-l-fb','Share on Facebook'],['vit-l-cop','Copy'],['vit-l-voir','View'],['vit-l-img','Picture of the day for my status'],['vit-l-tel','📱 WhatsApp for orders'],['vit-l-hor','🕘 Opening hours (optional)'],['vit-l-liv','🛵 Delivery: areas and prices (optional)'],['vit-l-ok','Save']]
     .forEach(function(x){var e=document.getElementById(x[0]);if(e)e.textContent=x[1];});}
   document.getElementById('vit-hor').value=String(a.horaires||'');
   document.getElementById('vit-liv').value=String(a.livraison||'');
   _vitRendre();
   document.getElementById('ov-vitrine').classList.add('show');
+  vitrineStats();
 }
 function _vitRendre(){
   var fr=lang==='fr',on=vitrineAllumee(),lien=vitrineLien();
@@ -34723,6 +34754,7 @@ function _vitRendre(){
   document.getElementById('vit-bascule').textContent=on?(fr?'⏸️ Éteindre ma vitrine':'⏸️ Turn off my shop page'):(fr?'🌐 Mettre ma vitrine en ligne':'🌐 Put my shop page online');
   document.getElementById('vit-bascule').className=on?'eg-btn2':'bnxt';
   document.getElementById('vit-actions').style.display=on?'flex':'none';
+  if(!on){var _vs=document.getElementById('vit-stats');if(_vs)_vs.style.display='none';}
   _vitLigne();
 }
 function _vitInfos(){
@@ -34780,6 +34812,227 @@ function vitrineCopier(){
 }
 function _vitCopierVieux(s){try{var ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}catch(e){}}
 function vitrineVoir(){var l=vitrineLien();if(l)window.open(l,'_blank');}
+// ══════════════════════════════════════════════════════════════════
+//  ⭐ 25.44 — LE COMPTEUR DE LA VITRINE ET L'IMAGE DU JOUR (le patron,
+//  28/12 : « Les deux », après l'étude « comment faire payer » : « fais des
+//  améliorations, si ça peut attirer les commerçants en ligne »).
+//  · Le compteur : la vitrine compte les visites, les articles touchés et
+//    les commandes envoyées (boutique.html, vitrine_compter). Le patron les
+//    lit ici pour SA boutique (vitrine_stats_lire, code + PIN du patron,
+//    base-de-donnees/2026-12-28-vitrine-compteur.sql). Partager sans savoir
+//    si quelqu'un regarde, c'est partager une fois ; voir « 34 visites, 3
+//    commandes », c'est partager tous les jours.
+//  · Gratuit : les trois nombres. Pro (estPro) : les articles qui plaisent
+//    le plus. Avant le 1ᵉʳ mars 2027, tout le monde est Pro (rien ne ferme).
+//  · Hors ligne ou sans réponse : la dernière lecture reste affichée, sinon
+//    rien — jamais un « 0 » inventé.
+// ══════════════════════════════════════════════════════════════════
+function _vsCle(){return 'mb_vit_stats_'+String((DB&&DB.cfg&&DB.cfg.code)||'');}
+function _vsLu(){try{var o=JSON.parse(localStorage.getItem(_vsCle())||'null');return (o&&o.d&&Array.isArray(o.d.jours))?o:null;}catch(e){return null;}}
+function _vsTotaux(d){
+  var t={vues:0,touches:0,commandes:0};
+  (d&&d.jours||[]).forEach(function(j){t.vues+=Number(j.vues)||0;t.touches+=Number(j.touches)||0;t.commandes+=Number(j.commandes)||0;});
+  return t;
+}
+async function vitrineStats(){
+  var z=document.getElementById('vit-stats');if(!z)return;
+  if(!vitrineAllumee()||estDemo()||role!=='patron'){z.style.display='none';return;}
+  var lu=_vsLu();
+  if(lu)_vsRendre(lu.d);else z.style.display='none';
+  if(lu&&Date.now()-(Number(lu.t)||0)<5*60000)return;
+  if(!supa||!_shopPin||!DB.cfg.code)return;
+  try{
+    var r=await Promise.race([supa.rpc('vitrine_stats_lire',{p_code:DB.cfg.code,p_pin:String(_shopPin)}),
+      new Promise(function(ok,non){setTimeout(function(){non(new Error('delai'));},12000);})]);
+    if(r&&!r.error&&r.data&&Array.isArray(r.data.jours)){
+      try{localStorage.setItem(_vsCle(),JSON.stringify({t:Date.now(),d:r.data}));}catch(e){}
+      _vsRendre(r.data);try{_vitLigne();}catch(e){}
+    }
+  }catch(e){}
+}
+function _vsRendre(d){
+  var z=document.getElementById('vit-stats');if(!z)return;
+  var fr=lang==='fr',t=_vsTotaux(d),top=Array.isArray(d.top)?d.top:[];
+  var h='<div style="font-weight:800;font-size:13.5px;margin-bottom:6px">📊 '+(fr?'Ta vitrine ces 7 derniers jours':'Your shop page, last 7 days')+'</div>'
+    +'<div class="vs-ch"><div><b>'+_nbFr(t.vues)+'</b>👀 '+(fr?'visites':'visits')+'</div>'
+    +'<div><b>'+_nbFr(t.touches)+'</b>👆 '+(fr?'articles touchés':'items tapped')+'</div>'
+    +'<div><b>'+_nbFr(t.commandes)+'</b>💬 '+(fr?'commandes':'orders')+'</div></div>';
+  if(!t.vues&&!t.touches&&!t.commandes){
+    h+='<div class="vs-top">'+(fr?'Personne encore. Partage ta vitrine ou ton image du jour dans ton statut WhatsApp.':'Nobody yet. Share your shop page or your picture of the day in your WhatsApp status.')+'</div>';
+  }else if(top.length){
+    h+=estPro()
+      ?'<div class="vs-top">'+(fr?'Ce qui plaît le plus : ':'Most tapped: ')+top.map(function(x){return '<span>'+escH(String(x.nm||''))+' · '+_nbFr(x.n)+'</span>';}).join('')+'</div>'
+      :'<div class="vs-top">⭐ '+(fr?'Avec le Pro : les articles qui plaisent le plus à tes clients.':'With Pro: the items your customers like most.')+'</div>';
+  }
+  z.innerHTML=h;z.style.display='block';
+}
+// ══════════════════════════════════════════════════════════════════
+//  L'IMAGE DU JOUR : un article, sa photo et son prix en grand, au format
+//  du statut WhatsApp (1080 × 1920), avec le nom de la boutique et le lien
+//  de la vitrine. Dessinée ICI, dans le téléphone (canvas) : elle marche
+//  sans réseau, ne coûte rien au serveur et ne dépend pas de Vercel.
+//  · Partage : la feuille de partage du téléphone (image + texte avec le
+//    lien, que WhatsApp met en légende du statut). Sans elle (vieux
+//    téléphone) : l'image s'enregistre et le texte est copié.
+//  · ⚠️ Une photo d'un autre site sans autorisation « salit » le canvas et
+//    toBlob refuse : on redessine alors sans la photo (la grosse lettre),
+//    plutôt que de ne rien donner.
+//  · Gratuit : une image par jour (un article). Pro : autant que tu veux.
+// ══════════════════════════════════════════════════════════════════
+var _ij={p:null,blob:null,url:null};
+function _ijPrix(p){
+  var x=Number(p&&p.px)||0;if(x>0)return {px:x,dp:false};
+  var m=0;(p&&p.vr||[]).forEach(function(v){var y=Number(v&&v.px)||0;if(y>0&&(!m||y<m))m=y;});
+  return {px:m,dp:m>0};
+}
+// Les mêmes adresses que srcSure, sans l'échappement HTML (le canvas lit l'URL brute).
+function _ijImgSure(u){
+  u=String(u==null?'':u);
+  if(/^\/\//.test(u))return '';
+  if(/^https:\/\/bbncilovxzkcvlxvoqtg\.supabase\.co\/storage\/[A-Za-z0-9_\/.%-]+$/.test(u)||/^data:image\/[a-z0-9.+-]+;base64,/i.test(u)||/^(\.?\/)?[A-Za-z0-9_\/.%-]+$/.test(u))return u;
+  return '';
+}
+function _ijArticles(){
+  return (DB.articles||[]).filter(function(p){return p&&!p.supprime&&!p.archive&&String(p.nm||'').trim()&&_ijPrix(p).px>0;});
+}
+// L'article proposé : un article avec photo, qui change chaque jour.
+function _ijSuggestion(L){
+  var avec=L.filter(function(p){return !!_ijImgSure(p.img);}),pool=avec.length?avec:L;
+  if(!pool.length)return null;
+  var j=Math.floor((Date.now()+3600000)/86400000);   // jour de Douala (UTC+1)
+  return pool[j%pool.length];
+}
+function ouvrirImageJour(){
+  var fr=lang==='fr';
+  if(role!=='patron'){showToast('🔒 '+(fr?'Réservé au patron':'Owner only'));return;}
+  if(!vitrineAllumee()){showToast(fr?'🌐 Mets d\'abord ta vitrine en ligne : l\'image mène à elle.':'🌐 Put your shop page online first: the picture leads to it.');return;}
+  var L=_ijArticles();
+  if(!L.length){showToast(fr?'Ajoute d\'abord un article avec son prix.':'Add an item with its price first.');return;}
+  if(!fr){[['ij-tit','Picture of the day'],['ij-l-part','Put in my status'],['ij-l-enr','Save the picture']].forEach(function(x){var e=document.getElementById(x[0]);if(e)e.textContent=x[1];});}
+  document.getElementById('ij-q').textContent=fr?'👇 Touche un autre article pour changer':'👇 Tap another item to change';
+  var s=_ijSuggestion(L);
+  document.getElementById('ij-grille').innerHTML=L.slice(0,120).map(function(p){
+    var img=srcSure(p.img),pr=_ijPrix(p);
+    return '<div class="ij-c" data-id="'+escH(String(p.id))+'" onclick="imageJourChoisir(this.getAttribute(\'data-id\'))">'
+      +'<div class="ph">'+(img?'<img loading="lazy" alt="" src="'+img+'">':escH(String(p.nm).charAt(0).toUpperCase()))+'</div>'
+      +escH(String(p.nm))+'<b>'+escH(fmt(pr.px))+'</b></div>';
+  }).join('');
+  document.getElementById('ov-imgjour').classList.add('show');
+  imageJourChoisir(String(s.id));
+}
+async function imageJourChoisir(id){
+  var p=_ijArticles().filter(function(x){return String(x.id)===String(id);})[0];if(!p)return;
+  _ij.p=p;
+  Array.prototype.forEach.call(document.querySelectorAll('#ij-grille .ij-c'),function(e){e.classList.toggle('on',e.getAttribute('data-id')===String(id));});
+  var vue=document.getElementById('ij-vue');
+  vue.innerHTML='<div style="padding:40px 0;color:var(--M);font-weight:700">⏳</div>';
+  document.getElementById('ij-boutons').style.display='none';
+  var c=await _ijDessiner(p,true),blob=await _ijBlob(c);
+  if(!blob){c=await _ijDessiner(p,false);blob=await _ijBlob(c);}
+  if(_ij.p!==p)return;   // il a touché un autre article pendant le dessin
+  if(!blob){vue.innerHTML='';showToast(lang==='fr'?'Le téléphone n\'a pas pu faire l\'image.':'The phone could not make the picture.');return;}
+  if(_ij.url)try{URL.revokeObjectURL(_ij.url);}catch(e){}
+  _ij.blob=blob;_ij.url=URL.createObjectURL(blob);
+  vue.innerHTML='<img alt="" src="'+_ij.url+'" style="width:56%;max-width:240px;border-radius:14px;box-shadow:0 4px 18px #0003">';
+  document.getElementById('ij-boutons').style.display='flex';
+}
+function _ijBlob(c){
+  return new Promise(function(ok){
+    try{c.toBlob(function(b){ok(b||null);},'image/png');}catch(e){ok(null);}   // canvas « sali » : SecurityError
+  });
+}
+function _ijCharger(u){
+  return new Promise(function(ok){
+    if(!u){ok(null);return;}
+    var fini=false,im=new Image();
+    var fin=function(x){if(!fini){fini=true;ok(x);}};
+    if(/^https:/i.test(u))im.crossOrigin='anonymous';
+    im.onload=function(){fin(im);};im.onerror=function(){fin(null);};
+    setTimeout(function(){fin(null);},8000);
+    im.src=u;
+  });
+}
+function _ijRond(x,X,Y,W,H,r){x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+W,Y,X+W,Y+H,r);x.arcTo(X+W,Y+H,X,Y+H,r);x.arcTo(X,Y+H,X,Y,r);x.arcTo(X,Y,X+W,Y,r);x.closePath();}
+// Coupe un texte en lignes qui tiennent dans `max` pixels ; la dernière finit par « … ».
+function _ijLignes(x,txt,max,n){
+  var mots=String(txt||'').split(/\s+/).filter(Boolean),L=[],l='';
+  mots.forEach(function(m){var t=l?l+' '+m:m;if(x.measureText(t).width<=max||!l)l=t;else{L.push(l);l=m;}});
+  if(l)L.push(l);
+  if(L.length>n){L=L.slice(0,n);var d=L[n-1];while(d.length>1&&x.measureText(d+'…').width>max)d=d.slice(0,-1);L[n-1]=d+'…';}
+  return L.map(function(s){while(s.length>1&&x.measureText(s).width>max)s=s.slice(0,-1);return s;});
+}
+// La police qui tient : on part de `grand` et on descend jusqu'à ce que ça rentre.
+function _ijPolice(x,txt,poids,grand,petit,max){var t=grand;for(;t>petit;t-=4){x.font=poids+' '+t+'px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';if(x.measureText(txt).width<=max)break;}return t;}
+async function _ijDessiner(p,avecPhoto){
+  var fr=lang==='fr',W=1080,H=1920,c=document.createElement('canvas');c.width=W;c.height=H;
+  var x=c.getContext('2d'),F='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  var nom=String((DB.cfg&&DB.cfg.nom)||'').trim()||(fr?'Ma boutique':'My shop'),pr=_ijPrix(p);
+  var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#341764');g.addColorStop(1,'#14082A');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.textAlign='center';x.textBaseline='alphabetic';
+  x.fillStyle='#F0A93E';x.font='800 40px '+F;x.fillText(fr?'L\'ARTICLE DU JOUR':'ITEM OF THE DAY',W/2,120);
+  x.fillStyle='#FFFFFF';_ijPolice(x,nom,'800',76,40,960);x.fillText(nom,W/2,215);
+  // La carte blanche, la photo (ou la grosse lettre).
+  x.fillStyle='#FFFFFF';_ijRond(x,60,270,960,1290,48);x.fill();
+  var im=avecPhoto?await _ijCharger(_ijImgSure(p.img)):null;
+  x.save();_ijRond(x,120,330,840,780,36);x.clip();
+  if(im&&im.width&&im.height){
+    var k=Math.max(840/im.width,780/im.height),w=im.width*k,h=im.height*k;
+    x.drawImage(im,120+(840-w)/2,330+(780-h)/2,w,h);
+  }else{
+    x.fillStyle='#F0F2F5';x.fillRect(120,330,840,780);
+    x.fillStyle='#6E5A82';x.font='800 380px '+F;x.textBaseline='middle';x.fillText(String(p.nm||'?').trim().charAt(0).toUpperCase(),W/2,735);x.textBaseline='alphabetic';
+  }
+  x.restore();
+  // Le nom de l'article, sur deux lignes au plus.
+  x.fillStyle='#1A1A2E';x.font='800 66px '+F;
+  var L=_ijLignes(x,String(p.nm||''),840,2);
+  L.forEach(function(l,i){x.fillText(l,W/2,1205+i*76);});
+  // Le prix : c'est lui qu'on lit en premier.
+  var prix=fmt(pr.px)+(p.um?' / '+p.um:''),yP=L.length>1?1305:1250;
+  if(pr.dp){x.fillStyle='#625E70';x.font='700 40px '+F;x.fillText(fr?'à partir de':'from',W/2,yP+10);yP+=24;}
+  var tp=_ijPolice(x,prix,'900',130,64,760),lw=Math.min(900,x.measureText(prix).width+110);
+  x.fillStyle='#00A651';_ijRond(x,(W-lw)/2,yP+20,lw,tp+70,(tp+70)/2);x.fill();
+  x.fillStyle='#FFFFFF';x.textBaseline='middle';x.fillText(prix,W/2,yP+20+(tp+70)/2+4);x.textBaseline='alphabetic';
+  // Le bouton et le lien : le statut ne se touche pas, le lien est écrit en clair.
+  x.fillStyle='#25D366';_ijRond(x,120,1630,840,130,65);x.fill();
+  x.fillStyle='#FFFFFF';_ijPolice(x,fr?'Commandez sur WhatsApp':'Order on WhatsApp','800',58,36,780);
+  x.textBaseline='middle';x.fillText(fr?'Commandez sur WhatsApp':'Order on WhatsApp',W/2,1697);x.textBaseline='alphabetic';
+  var lien=vitrineLien().replace(/^https:\/\//,'');
+  x.fillStyle='#FFFFFF';_ijPolice(x,lien,'700',42,26,980);x.fillText(lien,W/2,1830);
+  x.fillStyle='#B9A8D6';x.font='600 30px '+F;x.fillText(fr?'Vitrine faite avec MyBoutiQ':'Shop page made with MyBoutiQ',W/2,1888);
+  return c;
+}
+function _ijMessage(){
+  var fr=lang==='fr',p=_ij.p,pr=_ijPrix(p);
+  return '🛍️ '+String(p.nm)+' : '+(pr.dp?(fr?'à partir de ':'from '):'')+fmt(pr.px)+'. '+(fr?'Commande ici 👉 ':'Order here 👉 ')+vitrineLien();
+}
+// Gratuit : un article par jour (le même peut repartir autant de fois).
+function _ijPermis(){
+  var fr=lang==='fr';if(!_ij.p||!_ij.blob)return false;
+  if(estPro())return true;
+  var j=_aujourdhuiIso(),o={};try{o=JSON.parse(localStorage.getItem('mb_ij_jour')||'{}')||{};}catch(e){}
+  if(o.j===j&&o.id&&String(o.id)!==String(_ij.p.id)){showToast(fr?'⭐ Gratuit : une image par jour. Avec le Pro, autant que tu veux.':'⭐ Free: one picture a day. With Pro, as many as you like.');return false;}
+  try{localStorage.setItem('mb_ij_jour',JSON.stringify({j:j,id:String(_ij.p.id)}));}catch(e){}
+  return true;
+}
+async function imageJourPartager(){
+  if(!_ijPermis())return;
+  var f=null;try{f=new File([_ij.blob],'image-du-jour.png',{type:'image/png'});}catch(e){}
+  if(f&&navigator.canShare&&navigator.canShare({files:[f]})){
+    try{await navigator.share({files:[f],text:_ijMessage()});return;}
+    catch(e){if(e&&e.name==='AbortError')return;}
+  }
+  imageJourEnregistrer(true);
+}
+function imageJourEnregistrer(deja){
+  var fr=lang==='fr';
+  if(deja!==true&&!_ijPermis())return;
+  try{var a=document.createElement('a');a.href=_ij.url;a.download='image-du-jour.png';document.body.appendChild(a);a.click();a.remove();}catch(e){}
+  var txt=_ijMessage();
+  try{navigator.clipboard.writeText(txt).catch(function(){_vitCopierVieux(txt);});}catch(e){_vitCopierVieux(txt);}
+  showToast(fr?'⬇️ Image enregistrée, lien copié. WhatsApp → Statut → choisis l\'image, colle le lien.':'⬇️ Picture saved, link copied. WhatsApp → Status → pick the picture, paste the link.');
+}
 // ══════════════════════════════════════════════════════════════════
 //  ⭐ 25.03 — RÉGLER SON VENDEUR EN 3 QUESTIONS (le patron : « crée juste un
 //  compte, on configure le reste ici, dans le chat ou dans MyBoutiQ » ; « la

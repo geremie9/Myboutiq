@@ -145,6 +145,33 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
   var m=location.pathname.match(/^\/b\/([a-z0-9-]{6,60})\/?$/)||[null,(new URLSearchParams(location.search).get('b')||'').toLowerCase()];
   var slug=/^[a-z0-9-]{6,60}$/.test(m[1]||'')?m[1]:null;
   var V=null, panier={}, dern={}, rayon='', EN=false;
+  // ⭐ 25.44 — LE COMPTEUR DE LA VITRINE (le patron, 28/12 : « Les deux »).
+  // Le commerçant voit dans sa caisse combien de gens regardent sa vitrine,
+  // touchent ses articles et commandent (vitrine_compter, base-de-donnees/
+  // 2026-12-28-vitrine-compteur.sql). On n'envoie QUE le slug, le mot et le
+  // nom de l'article : jamais le panier, le montant ni rien du client.
+  // · Une visite par téléphone et par jour (localStorage), une touche par
+  //   article et par page, une commande par panier différent : un client qui
+  //   revient dix fois sur la page ne gonfle pas les chiffres.
+  // · keepalive : la commande ouvre WhatsApp, la page part juste après.
+  // · Silencieux : sans réseau ou si le serveur refuse, la vitrine marche pareil.
+  var compte={t:{},c:{}};
+  function compter(quoi,nm){
+    try{
+      var corps={p_slug:slug,p_quoi:quoi};if(nm)corps.p_article=String(nm).slice(0,60);
+      fetch(SUPA+'/rest/v1/rpc/vitrine_compter',{method:'POST',keepalive:true,
+        headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(corps)}).catch(function(){});
+    }catch(e){}
+  }
+  function compterVue(){
+    try{var k='mbv_vu_'+slug,j=new Date().toISOString().slice(0,10);if(localStorage.getItem(k)===j)return;localStorage.setItem(k,j);}catch(e){}
+    compter('vue');
+  }
+  function compterTouche(nm){if(!nm||compte.t[nm])return;compte.t[nm]=1;compter('touche',nm);}
+  function compterCommande(){
+    var sig=Object.keys(panier).sort().map(function(k){return k+'='+panier[k];}).join('&');
+    if(!sig||compte.c[sig])return;compte.c[sig]=1;compter('commande');
+  }
   function T(fr,en){return EN?en:fr;}
   function argent(n){
     var x=Math.round(Number(n)||0), s=String(x).replace(/\B(?=(\d{3})+(?!\d))/g,' '), sym=(V&&V.sym)||'F';
@@ -173,7 +200,7 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
   xhr.onload=function(){
     var j=null;try{j=JSON.parse(xhr.responseText);}catch(e){}
     if(xhr.status!==200||!j||typeof j!=='object'||!Array.isArray(j.articles)){fini(T('Cette vitrine n\'existe pas ou la boutique l\'a fermée.','This shop page does not exist or was closed by the shop.'));return;}
-    V=j;EN=V.lang==='en';montrer();
+    V=j;EN=V.lang==='en';montrer();compterVue();
   };
   xhr.onerror=xhr.ontimeout=function(){fini(T('Pas de connexion. Réessaie dans un instant.','No connection. Try again in a moment.'));};
   xhr.send(JSON.stringify({p_slug:slug}));
@@ -253,6 +280,7 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
     if(n>0)panier[k]=n;else delete panier[k];
     dern[k.split(':')[0]]=k;grille();
     var u=c.a.um?' '+c.a.um:'';
+    if(sens>0)compterTouche(c.a.nm);
     if(sens>0)dire('✅ '+T('Vous avez choisi : ','You chose: ')+nomDe(c),T('Dans votre panier : ','In your basket: ')+nb(n)+u);
     else if(n>0)dire(T('Vous avez enlevé un ','You removed one ')+nomDe(c),T('Il en reste ','Left: ')+nb(n)+u);
     else dire(T('Vous avez enlevé ','You removed ')+nomDe(c),'');
@@ -295,6 +323,7 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
   }
   $('v-pa-l').onclick=function(e){var b=e.target.closest('button[data-q]');if(!b)return;var l=b.closest('.lg');ajouter(l.getAttribute('data-k'),Number(b.getAttribute('data-q')));dessinerPanier();};
   $('v-voir').onclick=ouvrirPanier;
+  $('v-cmd').addEventListener('click',compterCommande);$('v-pa-go').addEventListener('click',compterCommande);
 
   // Le mot qui confirme chaque touche, au-dessus du bouton WhatsApp.
   var tDire=null;
