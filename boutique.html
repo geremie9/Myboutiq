@@ -168,9 +168,39 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
     compter('vue');
   }
   function compterTouche(nm){if(!nm||compte.t[nm])return;compte.t[nm]=1;compter('touche',nm);}
+  // ⭐ 25.45 — LA COMMANDE ENTRE DANS LA CAISSE (le patron, 28/12 : « Oui,
+  // lance-la »). Chaque panier porte un petit code (« K7MQ »), écrit dans le
+  // message WhatsApp ; au toucher de « Commander », la même commande part
+  // aussi au serveur (vitrine_commande_envoyer), où la caisse du commerçant
+  // la trouve et la met au panier en une touche. Le code est tiré ICI, sans
+  // attendre le serveur : WhatsApp s'ouvre tout de suite, réseau lent ou pas.
+  // ⚠️ Rien du client (ni nom ni numéro) : ils arrivent par WhatsApp.
+  var codeCmd={sig:'',code:''};
+  function sigPanier(){return Object.keys(panier).sort().map(function(k){return k+'='+panier[k];}).join('&');}
+  function codeDuPanier(){
+    var sig=sigPanier();
+    if(sig&&codeCmd.sig!==sig){
+      var al='ABCDEFGHJKMNPQRSTUVWXYZ23456789',o=new Uint8Array(4),r='';
+      try{crypto.getRandomValues(o);}catch(e){for(var i=0;i<4;i++)o[i]=Math.floor(Math.random()*256);}
+      for(var k=0;k<4;k++)r+=al.charAt(o[k]%al.length);
+      codeCmd={sig:sig,code:r};
+    }
+    return sig?codeCmd.code:'';
+  }
+  function envoyerCommande(code){
+    try{
+      var L=Object.keys(panier).filter(function(k){return panier[k]>0;}).map(function(k){
+        var c=choixDe(k);return {nm:c.a.nm,so:c.s&&c.s.nm&&c.s.nm!==c.a.nm?c.s.nm:null,q:panier[k],px:Math.round(c.px||0)};
+      });
+      fetch(SUPA+'/rest/v1/rpc/vitrine_commande_envoyer',{method:'POST',keepalive:true,
+        headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},
+        body:JSON.stringify({p_slug:slug,p_code:code,p_lignes:L})}).catch(function(){});
+    }catch(e){}
+  }
   function compterCommande(){
-    var sig=Object.keys(panier).sort().map(function(k){return k+'='+panier[k];}).join('&');
+    var sig=sigPanier();
     if(!sig||compte.c[sig])return;compte.c[sig]=1;compter('commande');
+    var code=codeDuPanier();if(code)envoyerCommande(code);
   }
   function T(fr,en){return EN?en:fr;}
   function argent(n){
@@ -343,7 +373,8 @@ body{font-family:'Outfit',system-ui,sans-serif;background:var(--fond);color:var(
     });
     var wa=numeroWa();
     if(!lignes.length||!wa){$('v-barre').classList.remove('on');fermer('v-ov-panier');return;}
-    var msg=T('Bonjour, je veux commander :','Hello, I would like to order:')+'\n'+lignes.join('\n')+'\n'+T('Total : ','Total: ')+argent(tot)+'\n('+T('vu sur ta vitrine MyBoutiQ','seen on your MyBoutiQ shop page')+')';
+    var code=codeDuPanier();
+    var msg=T('Bonjour, je veux commander :','Hello, I would like to order:')+'\n'+lignes.join('\n')+'\n'+T('Total : ','Total: ')+argent(tot)+'\n('+T('vu sur ta vitrine MyBoutiQ','seen on your MyBoutiQ shop page')+(code?' · '+T('commande ','order ')+code:'')+')';
     var lien='https://wa.me/'+wa+'?text='+encodeURIComponent(msg), nArt=lignes.length;
     $('v-cmd').href=lien;$('v-pa-go').href=lien;
     $('v-cmd').textContent=T('Commander · ','Order · ')+argent(tot);
